@@ -1,20 +1,30 @@
 # reelfx
 
-**Free, local, one-sentence video edits for Claude Code.** Drop in a raw clip, say what you want, get a finished MP4.
+**Free, local, one-sentence 3D video effects for Claude Code.** Drop in a raw talking-head clip, name an effect, get a finished vertical MP4.
 Everything runs on your machine: no subscription, no upload, no watermark.
 
-Two packs:
+The trick: every effect is a real Three.js scene split at the speaker's depth. One canvas sits **behind** the person cutout and one **in front**, so light, rings, letters and particles genuinely wrap around the body.
 
-| Pack | Look | Command |
+## 3D effects pack
+
+| Effect | What it does | Command |
 |---|---|---|
-| **Clean**: for podcast clippers and talking heads | Giant word behind your head, word-by-word karaoke captions, punch-in zooms with a small shake on emphasis words, silence cuts, SFX on the beats, 9 colour themes | `reelfx clean clip.mp4` |
-| **Crazy**: VFX nobody else ships | **World swap**: a portal tears open next to your head and you're standing in an AI-generated world (flash, sparks, shake, rim light, grade shift, letterbox) | `reelfx worldswap clip.mp4 --prompt "a neon city rooftop at night"` |
+| **DNA Helix** | A double helix of light twists around you, in front of your face and behind your head; it spins harder on every beat | `reelfx fx helix clip.mp4` |
+| **Orbit** | Tilted rings, planets with light trails, and the words you say flying in to circle your head | `reelfx fx orbit clip.mp4` |
+| **Warp Tunnel** | On a beat the room flashes away and you hyper-jump through a light tunnel; streaks rush past in front of you | `reelfx fx warp clip.mp4` |
+| **Hologram Grid** | The room de-rezzes into a neon holodeck (grid floor, horizon, wireframes); you flicker into a hologram with laser scans | `reelfx fx holo clip.mp4` |
+| **Comic Panels** | Your own key moments become inked comic panels that burst out from behind you and stack up in 3D | `reelfx fx comic clip.mp4` |
+| **Impact Letters** | Heavy 3D chrome letters slam down behind your head on key words: sparks, dust, molten cracks, frame shake | `reelfx fx impact clip.mp4` |
+
+Every effect also does word-by-word captions, silence cuts, a 9:16 reframe for 16:9 clips, and synthesised SFX on the beats.
 
 In Claude Code you just say it:
 
-> make ~/Downloads/podcast.mp4 into a reel, red theme
+> put a DNA helix around me in ~/Downloads/clip.mp4
 
-> world swap ~/Downloads/me.mov. On "let's go", put me on a mountain road at sunset
+> make my podcast clip go into a warp tunnel on "and that's when it hit me"
+
+Also in the repo (earlier work, still usable): `reelfx clean` (giant word behind the head + karaoke captions + punch-ins) and `reelfx worldswap` (portal into an AI-generated world).
 
 ## How it works
 
@@ -69,22 +79,25 @@ reelfx worldswap IN.mp4 --bg my-photo.jpg              # use your own background
 reelfx prep IN.mp4                                     # transcript + cut + cutout only
 ```
 
-Skills: [`skills/reelfx-clean`](skills/reelfx-clean/SKILL.md), [`skills/reelfx-worldswap`](skills/reelfx-worldswap/SKILL.md).
+```bash
+reelfx fx helix IN.mp4 -o out.mp4                      # helix | orbit | warp | holo | comic | impact
+reelfx fx impact IN.mp4 --words "AI,TAKEOVER"          # choose the words yourself
+reelfx fx orbit IN.mp4 --no-render                     # project + snapshots only, then tune build/plan_fx_orbit.json
+```
 
-## Roadmap: next crazy effects
+Skills (one per effect): `skills/reelfx-helix`, `reelfx-orbit`, `reelfx-warp`, `reelfx-holo`, `reelfx-comic`, `reelfx-impact`, plus `reelfx-clean` and `reelfx-worldswap`.
 
-Ported from hand-built reels, in this order:
+## Roadmap
 
-- **Devil mode**: glowing eyes tracked from the cutout matte, a blue aura, lightning, a yellow outline rim, night grade.
-- **Wand beam**: a beam fired from a tracked hand/object that hits the wall and opens the world swap portal.
-- **Laugh explosion**: on a laugh, a shockwave, confetti burst and speed lines with a camera kick.
-
-Also planned: more clean styles (paper/collage, minimal subtitles), B-roll inserts, music bed with ducking, a speaker-tracking reframe (the current one is a fixed crop).
+- **Shatter**: the speaker explodes into thousands of 3D shards on a beat and reassembles.
+- More 3D effects in the same front/behind system (light trails drawn by your hands, particle aura, depth-of-field dolly).
+- Clean/podcast pack polish (more caption styles, B-roll inserts, music bed with ducking) and a speaker-tracking reframe.
 
 ## Known limits
 
 - The cutout model (`u2net_human_seg`) is a human segmenter: artwork or posters of people right behind you can be picked up as "you". reelfx keeps only the matte connected to the bottom of the frame and mattes 16:9 sources at full width (much cleaner), but a plain background still gives the best result.
 - When you lean right into the lens there's no room behind your head, so that beat's giant word moves in front of you automatically.
+- **Impact Letters** renders with software WebGL (SwiftShader), because headless Chrome on macOS loses the hardware WebGL context on it. It's slower but identical; reelfx switches automatically.
 - Built and tested on an Apple Silicon Mac. Linux should work with CPU background removal; Windows is untested.
 
 ## Credits and licences
@@ -95,6 +108,7 @@ reelfx is MIT-licensed (see `LICENSE`). It calls these tools as separate program
 |---|---|---|
 | [HyperFrames](https://github.com/heygen-com/hyperframes) CLI (`hyperframes@0.9.46`, run via npx) | HTML→video render, snapshots, checks, `remove-background` | Apache-2.0 |
 | U-2-Net `u2net_human_seg` (downloaded by HyperFrames) | person matte | Apache-2.0 |
+| [Three.js](https://threejs.org) 0.181 (loaded from jsDelivr in the composition) | 3D effects | MIT |
 | [GSAP](https://gsap.com) 3.15 (loaded from jsDelivr in the composition) | animation timeline | GSAP "Standard No Charge" licence: free, including commercial use, but not OSI open source; not bundled here |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) + OpenAI Whisper weights | word-level transcription | MIT / MIT |
 | [mflux](https://github.com/filipstrand/mflux) + FLUX.1 [schnell] | world-swap backgrounds | MIT / Apache-2.0 |

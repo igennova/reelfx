@@ -26,14 +26,21 @@ def check(work):
     return r.returncode == 0
 
 
+def software_gl(work):
+    """Some 3D effects lose the hardware WebGL context in headless Chrome on macOS; they opt into SwiftShader."""
+    return os.path.exists(f'{work}/.software-gl')
+
+
 def snapshot(work, times):
     out = f'{work}/snapshots'
-    npx_hf('snapshot', work, '--at', ','.join(f'{t:.2f}' for t in times), '--no-end', '-o', out, stdout=subprocess.DEVNULL)
+    npx_hf('snapshot', work, '--at', ','.join(f'{t:.2f}' for t in times), '--no-end', '-o', out,
+           *(['--no-browser-gpu'] if software_gl(work) else []), stdout=subprocess.DEVNULL)
     return out
 
 
 def render(work, out_mp4, quality='looks'):
-    npx_hf('render', work, '-o', os.path.abspath(out_mp4), '-q', quality, '--quiet', heavy=True)
+    npx_hf('render', work, '-o', os.path.abspath(out_mp4), '-q', quality, '--quiet',
+           *(['--no-browser-gpu'] if software_gl(work) else []), heavy=True)
     log('rendered', out_mp4)
     return out_mp4
 

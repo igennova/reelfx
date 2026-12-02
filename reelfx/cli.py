@@ -37,10 +37,15 @@ def main(argv=None):
     w.add_argument('--seed', type=int, default=7)
     w.add_argument('--no-captions', action='store_true')
 
+    f = sub.add_parser('fx', help='3D effects pack: helix | orbit | warp | holo | comic | impact'); f.add_argument('effect', choices=['helix', 'orbit', 'warp', 'holo', 'comic', 'impact'])
+    common(f)
+    f.add_argument('--no-captions', action='store_true')
+    f.add_argument('--words', help='comma-separated words for impact/orbit (default: picked from the transcript)')
+
     p = sub.add_parser('prep', help='shared pipeline only'); common(p)
 
     a = ap.parse_args(argv)
-    look = a.cmd
+    look = a.cmd if a.cmd != 'fx' else a.effect
     base = os.path.splitext(os.path.abspath(a.input))[0]
     work = os.path.abspath(a.work or f'{base}.reelfx/{look}')
     out = os.path.abspath(a.output or f'{base}.{look}.mp4')
@@ -51,7 +56,11 @@ def main(argv=None):
     r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end)
     if look == 'prep':
         print(work); return
-    if look == 'clean':
+    if a.cmd == 'fx':
+        from .looks import fx3d
+        times = fx3d.build(r, effect=a.effect, replan=a.replan, captions=not a.no_captions,
+                           words=[w.strip() for w in a.words.split(',')] if a.words else None)
+    elif look == 'clean':
         from .looks import clean
         times = clean.build(r, theme=a.theme, replan=a.replan, captions=not a.no_captions)
     else:
