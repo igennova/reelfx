@@ -1,0 +1,81 @@
+"""Small helpers: running tools, probing media, the optional heavy-job lock, config from env."""
+import json, os, shlex, shutil, subprocess, sys
+
+PKG = os.path.dirname(os.path.abspath(__file__))
+HF = os.environ.get('REELFX_HYPERFRAMES', 'hyperframes@0.9.46')   # pinned HyperFrames CLI (npx)
+FPS = 30
+
+
+def log(*a):
+    print('[reelfx]', *a, file=sys.stderr, flush=True)
+
+
+def run(cmd, heavy=False, quiet=False, **kw):
+    """Run a command. heavy=True wraps it in $REELFX_LOCK (e.g. a script that holds a machine-wide build lock)."""
+    if heavy and os.environ.get('REELFX_LOCK'):
+        cmd = shlex.split(os.environ['REELFX_LOCK']) + list(cmd)
+    if not quiet:
+        log('$', ' '.join(shlex.quote(str(c)) for c in cmd)[:300])
+    return subprocess.run([str(c) for c in cmd], check=True, **kw)
+
+
+def npx_hf(*args, heavy=False, **kw):
+    return run(['npx', '--yes', HF, *args], heavy=heavy, **kw)
+
+
+def probe(path):
+    """-> dict(w, h, dur, fps, audio) with rotation applied (phone footage is often stored sideways)."""
+    out = subprocess.run(['ffprobe', '-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', path],
+                         capture_output=True, text=True, check=True).stdout
+    d = json.loads(out)
+    v = next(s for s in d['streams'] if s['codec_type'] == 'video')
+    w, h = int(v['width']), int(v['height'])
+    rot = 0
+    for sd in v.get('side_data_list', []) or []:
+        if 'rotation' in sd:
+            rot = int(float(sd['rotation']))
+    rot = int(v.get('tags', {}).get('rotate', rot))
+    if abs(rot) % 180 == 90:
+        w, h = h, w
+    num, den = (v.get('avg_frame_rate') or '30/1').split('/')
+    fps = float(num) / float(den or 1) if float(den or 1) else 30.0
+    return dict(w=w, h=h, dur=float(d['format']['duration']), fps=fps,
+                audio=any(s['codec_type'] == 'audio' for s in d['streams']))
+
+
+def which_or(env, *candidates):
+    if os.environ.get(env):
+        return os.path.expanduser(os.environ[env])
+    for c in candidates:
+        p = shutil.which(c) if '/' not in c else (os.path.expanduser(c) if os.path.exists(os.path.expanduser(c)) else None)
+        if p:
+            return p
+    return None
+
+
+def whisper_model():
+    m = os.environ.get('REELFX_WHISPER_MODEL')
+    if m:
+        return os.path.expanduser(m)
+    for d in ['~/.cache/whisper', '~/.cache/reelfx', '~/models', '/opt/homebrew/share/whisper-cpp']:
+        for name in ['ggml-large-v3.bin', 'ggml-large-v3-turbo.bin', 'ggml-medium.en.bin', 'ggml-medium.bin',
+                     'ggml-small.en.bin', 'ggml-base.en.bin']:
+            p = os.path.expanduser(os.path.join(d, name))
+            if os.path.exists(p):
+                return p
+    sys.exit('reelfx: no whisper.cpp model found. Set REELFX_WHISPER_MODEL=/path/to/ggml-*.bin (see README).')
+
+
+def theme(name):
+    from .themes import THEMES
+    if name not in THEMES:
+        sys.exit(f'reelfx: unknown theme {name!r}. Pick one of: {", ".join(THEMES)}')
+    return THEMES[name]
+
+
+def fresh(target, *sources):
+    """True if target exists and is newer than every source (lets steps be cached between runs)."""
+    if not os.path.exists(target):
+        return False
+    t = os.path.getmtime(target)
+    return all(not os.path.exists(s) or os.path.getmtime(s) <= t for s in sources)

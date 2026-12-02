@@ -1,0 +1,5 @@
+#!/bin/sh
+# reelfx launcher: uses the repo's .venv if present.
+D="$(cd "$(dirname "$0")/.." && pwd)"
+PY="$D/.venv/bin/python"; [ -x "$PY" ] || PY=python3
+PYTHONPATH="$D${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m reelfx.cli "$@"

@@ -1,0 +1,71 @@
+"""reelfx command line.
+
+  reelfx clean     IN.mp4 -o out.mp4 [--theme yellow] [--format 9:16|16:9|source]
+  reelfx worldswap IN.mp4 -o out.mp4 --prompt "a neon city rooftop at night" [--at 4.2]
+  reelfx prep      IN.mp4 [--format ...]        # transcribe + cut + cutout only (cached)
+"""
+import argparse, os, sys
+from .util import log
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog='reelfx', description='Free, local, one-command reel effects (HyperFrames + Whisper).')
+    sub = ap.add_subparsers(dest='cmd', required=True)
+
+    def common(p):
+        p.add_argument('input')
+        p.add_argument('-o', '--output', help='output MP4 (default: <input>.<look>.mp4 next to the input)')
+        p.add_argument('--format', default='9:16', choices=['9:16', '16:9', 'source'],
+                       help='9:16 (default; a 16:9 source is reframed around the speaker), 16:9, or keep the source shape')
+        p.add_argument('--start', type=float, help='use the source from this second')
+        p.add_argument('--end', type=float, help='use the source up to this second')
+        p.add_argument('--no-cut', action='store_true', help='keep silences / dead air')
+        p.add_argument('--work', help='project folder (default: <input>.reelfx/<look>)')
+        p.add_argument('--no-render', action='store_true', help='build the HyperFrames project + snapshots only')
+        p.add_argument('--draft', action='store_true', help='fast draft-quality render')
+        p.add_argument('--replan', action='store_true', help='regenerate the editable plan_*.json')
+
+    c = sub.add_parser('clean', help='giant word behind the head + karaoke captions + punch-ins + SFX'); common(c)
+    from .themes import THEMES
+    c.add_argument('--theme', default='yellow', choices=list(THEMES))
+    c.add_argument('--no-captions', action='store_true')
+
+    w = sub.add_parser('worldswap', help='portal reveal into an AI-generated world behind you'); common(w)
+    w.add_argument('--prompt', help='what the new world looks like (generated locally with FLUX)')
+    w.add_argument('--bg', help='use this image instead of generating one')
+    w.add_argument('--at', type=float, help='reveal time in OUTPUT seconds (default: auto, on a strong word ~35%% in)')
+    w.add_argument('--seed', type=int, default=7)
+    w.add_argument('--no-captions', action='store_true')
+
+    p = sub.add_parser('prep', help='shared pipeline only'); common(p)
+
+    a = ap.parse_args(argv)
+    look = a.cmd
+    base = os.path.splitext(os.path.abspath(a.input))[0]
+    work = os.path.abspath(a.work or f'{base}.reelfx/{look}')
+    out = os.path.abspath(a.output or f'{base}.{look}.mp4')
+    if look == 'worldswap' and not (a.prompt or a.bg):
+        sys.exit('reelfx worldswap: give --prompt "..." or --bg image.png')
+
+    from . import prep, project
+    r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end)
+    if look == 'prep':
+        print(work); return
+    if look == 'clean':
+        from .looks import clean
+        times = clean.build(r, theme=a.theme, replan=a.replan, captions=not a.no_captions)
+    else:
+        from .looks import worldswap
+        times = worldswap.build(r, prompt=a.prompt, bg=a.bg, at=a.at, seed=a.seed, replan=a.replan, captions=not a.no_captions)
+    project.check(work)
+    snaps = project.snapshot(work, times)
+    log('snapshots ->', snaps)
+    if not a.no_render:
+        project.render(work, out, 'draft' if a.draft else 'looks')
+        print(out)
+    else:
+        print(work)
+
+
+if __name__ == '__main__':
+    main()
