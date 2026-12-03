@@ -2,6 +2,7 @@
 
 Every step caches its output in <work>/build so re-running a look (or trying a new theme) is fast.
 All times after cutting are in OUTPUT seconds (the cut timeline)."""
+import re
 import json, math, os, re, subprocess, wave, array
 from .util import FPS, log, run, npx_hf, probe, whisper_model, fresh
 
@@ -93,41 +94,71 @@ def to_cut(t, m, total):
 
 
 # ---------------------------------------------------------------- reframe
+def shot_cuts(src, thresh=0.1):
+    """Source times of hard camera cuts (multi-cam talks and podcasts), from ffmpeg scene detection."""
+    r = subprocess.run(['ffmpeg', '-v', 'info', '-i', src, '-vf', f"scale=320:-2,select='gt(scene,{thresh})',showinfo", '-an', '-f', 'null', '-'],
+                       capture_output=True, text=True)
+    ts = [float(x) for x in re.findall(r'pts_time:([0-9.]+)', r.stderr)]
+    out = []
+    for t in ts:                                     # ignore flashes: shots shorter than 0.4 s
+        if not out or t - out[-1] > 0.4:
+            out.append(round(t, 3))
+    return out
+
+
 def speaker_x(src, b, info):
-    """Fraction (0-1) of frame width where the speaker's head/shoulders are, from a 6-frame person-matte probe."""
+    """Where the speaker is, as [[shot start (source s), fraction of frame width], ...]: one entry per camera shot."""
     out = f'{b}/speaker_x.json'
     if fresh(out, src):
-        return json.load(open(out))['x']
-    n = 6
-    ts = [info['dur'] * (k + 0.5) / n for k in range(n)]
-    sel = '+'.join(f'between(t,{t:.2f},{t + 0.04:.2f})' for t in ts)
-    run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-vf', f"select='{sel}',scale=-2:360,setpts=N/1/TB", '-r', '1',
-         '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', f'{b}/probe.mp4'])
+        d = json.load(open(out))
+        if 'shots' in d:
+            return d['shots']
+    starts = [0.0] + [t for t in shot_cuts(src) if 0.3 < t < info['dur'] - 0.3]
+    ends = starts[1:] + [info['dur']]
+    ts, owner = [], []
+    for k, (a, e) in enumerate(zip(starts, ends)):    # a probe every ~0.5 s inside each shot, so the crop can follow the head
+        n = max(1, int(round((e - a) / 0.5)))
+        for j in range(n):
+            ts.append(a + (e - a) * (j + 0.5) / n); owner.append(k)
+    for i, t in enumerate(ts):                         # exactly one frame per probe time
+        run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t:.3f}', '-i', src, '-frames:v', '1', '-vf', 'scale=-2:360', f'{b}/probe_{i:03d}.png'])
+    run(['ffmpeg', '-v', 'error', '-y', '-framerate', '1', '-i', f'{b}/probe_%03d.png', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '1', f'{b}/probe.mp4'])
     npx_hf('remove-background', f'{b}/probe.mp4', '-o', f'{b}/probe.webm', heavy=True, stdout=subprocess.DEVNULL)
     import numpy as np
     w = round(360 * info['w'] / info['h'] / 2) * 2
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-c:v', 'libvpx-vp9', '-i', f'{b}/probe.webm', '-vf', f'scale={w}:360,format=rgba',
                           '-f', 'rawvideo', '-'], capture_output=True).stdout
     A = np.frombuffer(raw, np.uint8).reshape(-1, 360, w, 4)[..., 3].astype(np.float32) / 255
-    xs = []
-    for a in A:
+    per = {}
+    for k, a in zip(owner, A):
         rows = np.where(a.sum(axis=1) > 3)[0]
         if len(rows) == 0:
             continue
-        top = a[rows[0]:rows[0] + max(8, int((rows[-1] - rows[0]) * 0.35))]   # head + shoulders
+        top = a[rows[0]:rows[0] + max(8, int(a.shape[0] * 0.14))]            # the head (close-ups: shoulders would pull it off-centre)
         col = top.sum(axis=0)
-        xs.append(float((col * np.arange(w)).sum() / col.sum()) / w)
-    x = float(np.median(xs)) if xs else 0.5
-    json.dump({'x': x, 'samples': xs}, open(out, 'w'))
-    log(f'speaker centred at {x:.2f} of frame width')
-    return x
+        per.setdefault(k, []).append(float((col * np.arange(w)).sum() / col.sum()) / w)
+    allx = [x for v in per.values() for x in v]
+    fallback = float(np.median(allx)) if allx else 0.5
+    # keyframes [source t, x, shot]; within a shot the x is smoothed (median of 3, then a 1-2-1 blur) and eased by the crop
+    keys, j = [], 0
+    for k, (a, e) in enumerate(zip(starts, ends)):
+        got = per.get(k) or []
+        own = [t for t, o in zip(ts, owner) if o == k]
+        vals = got if len(got) == len(own) else [float(np.median(got))] * len(own) if got else [fallback] * len(own)
+        med = [float(np.median(vals[max(0, i - 1):i + 2])) for i in range(len(vals))]
+        sm = [(med[max(i - 1, 0)] + 2 * med[i] + med[min(i + 1, len(med) - 1)]) / 4 for i in range(len(med))]
+        keys += [[round(t, 3), round(x, 3), k] for t, x in zip(own, sm)]
+        keys[-len(own)][0] = round(a, 3)                  # each shot starts exactly at its cut
+    json.dump({'shots': keys}, open(out, 'w'))
+    log(f'speaker keyframes: {len(keys)} over {len(starts)} shot(s)')
+    return keys
 
 
 # ---------------------------------------------------------------- cam render
 def render_cam(src, b, assets, info, segs, W, H, cx):
     out = f'{assets}/cam.mp4'
     key = f'{b}/cam.key'
-    sig = json.dumps([segs, W, H, round(cx, 3)])
+    sig = json.dumps([segs, W, H, cx if isinstance(cx, list) else round(cx, 3)])
     if os.path.exists(out) and os.path.exists(key) and open(key).read() == sig and fresh(out, src):
         return out
     sw, sh = info['w'], info['h']
@@ -135,8 +166,18 @@ def render_cam(src, b, assets, info, segs, W, H, cx):
     if sw / sh > W / H + 0.01:                       # source wider than target -> crop around the speaker
         fh = min(sh, 1080) // 2 * 2; fw = int(sw * fh / sh) // 2 * 2
         cw = int(fh * W / H) // 2 * 2
-        x = int(min(max(cx * fw - cw / 2, 0), fw - cw)) // 2 * 2
-        geo = f'crop={cw}:{fh}:{x}:0,scale={W}:{H}:flags=lanczos'
+        keys = cx if isinstance(cx, list) else [[0.0, cx, 0]]
+        keys = [k if len(k) == 3 else [k[0], k[1], i] for i, k in enumerate(keys)]
+        m, total = cutmap(segs)
+        xs = [(to_cut(a, m, total), int(min(max(f * fw - cw / 2, 0), fw - cw)), sh) for a, f, sh in keys]
+        # crop x (output time): glides between keyframes of the same shot, jumps at camera cuts
+        expr = str(xs[-1][1])
+        for k in range(len(xs) - 2, -1, -1):
+            (t0, x0, s0), (t1, x1, s1) = xs[k], xs[k + 1]
+            seg = f'{x0}+({x1 - x0})*(t-{t0:.3f})/{max(t1 - t0, 0.01):.3f}' if s0 == s1 else str(x0)
+            expr = f'if(lt(t,{t1:.3f}),{seg},{expr})'
+        expr = f'trunc(({expr})/2)*2'
+        geo = f"crop={cw}:{fh}:'{expr}':0,scale={W}:{H}:flags=lanczos"
         pre = f'scale={fw}:{fh}:flags=lanczos,fps={FPS},setsar=1,format=yuv420p,split[vf][vs];[vs]'
         # the person matte is cut on this full frame (segmentation is much cleaner with the whole scene in view)
         open(f'{b}/matte_geo.txt', 'w').write(geo)

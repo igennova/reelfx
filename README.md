@@ -9,6 +9,7 @@ The trick: every effect is a real Three.js scene split at the speaker's depth. O
 
 | Effect | What it does | Command |
 |---|---|---|
+| **Light Timeline** | A glowing neon 3D timeline runs behind you with every word as a milestone; hero words fly out from behind you and SLAM in (RGB split, halo shockwave, flash, shake, boom) | `reelfx fx timeline clip.mp4 --words "FAMILIAR,SURPRISING"` |
 | **Word Coil** | A glowing 3D spiral made of your own words: each word lands at your collar as you say it, and everything said winds up around you and behind your head (neon rails, sparks, bloom) | `reelfx fx coil clip.mp4` |
 | **DNA Helix** | A double helix of light twists around you, in front of your face and behind your head; it spins harder on every beat | `reelfx fx helix clip.mp4` |
 | **Orbit** | Tilted rings, planets with light trails, and the words you say flying in to circle your head | `reelfx fx orbit clip.mp4` |
@@ -20,6 +21,8 @@ The trick: every effect is a real Three.js scene split at the speaker's depth. O
 Every effect also does word-by-word captions, silence cuts, a 9:16 reframe for 16:9 clips, and synthesised SFX on the beats.
 
 In Claude Code you just say it:
+
+> clip 7:21 of this YouTube talk where he says "to sell something familiar…" and edit it like crazy with a light timeline
 
 > put a glowing spiral of his words around him in ~/Downloads/podcast.mp4
 
@@ -37,7 +40,7 @@ raw clip ─► Whisper (word timestamps) ─► cut silences / dead air ─► 
         ─► look builder writes a HyperFrames composition (HTML + GSAP) ─► check ─► snapshots ─► render MP4
 ```
 
-- 16:9 podcast clips are reframed to 9:16 around the speaker. Use `--format 16:9` or `--format source` to keep the shape.
+- 16:9 podcast clips are reframed to 9:16 around the speaker. Multi-camera footage is handled: camera cuts are detected and the crop follows the head inside each shot. Use `--format 16:9` or `--format source` to keep the shape.
 - Every step is cached in `<clip>.reelfx/<look>/`, so re-running after an edit takes seconds.
 - Each look writes an editable plan (`build/plan_clean.json`, `build/plan_worldswap.json`) where you, or Claude, can change the giant words, punch-in times, caption spelling, reveal time or portal position, then re-run.
 - `--no-render` builds the project and snapshots only (`snapshots/contact-sheet.jpg`); `--draft` renders fast.
@@ -83,12 +86,12 @@ reelfx prep IN.mp4                                     # transcript + cut + cuto
 ```
 
 ```bash
-reelfx fx helix IN.mp4 -o out.mp4                      # coil | helix | orbit | warp | holo | comic | impact
+reelfx fx helix IN.mp4 -o out.mp4                      # timeline | coil | helix | orbit | warp | holo | comic | impact
 reelfx fx impact IN.mp4 --words "AI,TAKEOVER"          # choose the words yourself
 reelfx fx orbit IN.mp4 --no-render                     # project + snapshots only, then tune build/plan_fx_orbit.json
 ```
 
-Skills (one per effect): `skills/reelfx-coil`, `reelfx-helix`, `reelfx-orbit`, `reelfx-warp`, `reelfx-holo`, `reelfx-comic`, `reelfx-impact`, plus `reelfx-clean` and `reelfx-worldswap`.
+Skills (one per effect): `skills/reelfx-timeline`, `reelfx-coil`, `reelfx-helix`, `reelfx-orbit`, `reelfx-warp`, `reelfx-holo`, `reelfx-comic`, `reelfx-impact`, plus `reelfx-clean` and `reelfx-worldswap`.
 
 ## Roadmap
 
