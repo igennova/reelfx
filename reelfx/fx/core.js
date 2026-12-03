@@ -23,6 +23,10 @@ function makeRenderer(id, keepFront) {
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = FX.exposure || 1.0;
   r.localClippingEnabled = true;
   r.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 0, keepFront ? 1 : -1), 0)];
+  if (FX.bloom) {                                  // bloom: a blurred, downscaled copy of the canvas screened on top of it
+    const g = document.createElement("canvas"); g.className = "fx"; g.width = Math.round(W / 3); g.height = Math.round(H / 3);
+    canvas.after(g); r.userData = { glow: g.getContext("2d"), src: canvas };
+  }
   return r;
 }
 export const back = makeRenderer("back", false);
@@ -48,7 +52,8 @@ export function person(t) {
   const u = b[0] > a[0] ? clamp((t - a[0]) / (b[0] - a[0]), 0, 1) : 0;
   const L = (k) => a[k] + (b[k] - a[k]) * u;
   const [x, top] = toWorld(L(1), L(2));
-  return { x, top, w: px2w(L(3)), bottom: -VH / 2 };
+  const neck = a.length > 4 ? toWorld(0, L(4))[1] : top - px2w(L(3)) * 0.6;   // where the head meets the shoulders
+  return { x, top, w: px2w(L(3)), neck, bottom: -VH / 2 };
 }
 // a smooth 0..1 "kick" for each beat (spin bursts, pulses)
 export function kicks(t, beats, len = 0.6) { let s = 0; for (const b of beats) s += smooth((t - b) / len); return s; }
@@ -86,6 +91,14 @@ export function run(update) {
     update(t);
     back.render(scene, camera);
     front.render(scene, camera);
+    if (FX.bloom) for (const r of [back, front]) {
+      const g = r.userData.glow, w = g.canvas.width, h = g.canvas.height;
+      g.globalCompositeOperation = "source-over"; g.filter = "none"; g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = FX.bloom; g.filter = `blur(${(w / 90).toFixed(1)}px)`; g.drawImage(r.userData.src, 0, 0, w, h);
+      g.globalAlpha = FX.bloom * 0.7; g.filter = `blur(${(w / 30).toFixed(1)}px)`; g.drawImage(r.userData.src, 0, 0, w, h);
+      g.globalAlpha = 1;
+    }
   };
   // compile every material up front (also for objects that first appear mid-clip), so no program is built mid-seek
   const hidden = []; scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });

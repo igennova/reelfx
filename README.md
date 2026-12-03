@@ -9,6 +9,7 @@ The trick: every effect is a real Three.js scene split at the speaker's depth. O
 
 | Effect | What it does | Command |
 |---|---|---|
+| **Word Coil** | A glowing 3D spiral made of your own words: each word lands at your collar as you say it, and everything said winds up around you and behind your head (neon rails, sparks, bloom) | `reelfx fx coil clip.mp4` |
 | **DNA Helix** | A double helix of light twists around you, in front of your face and behind your head; it spins harder on every beat | `reelfx fx helix clip.mp4` |
 | **Orbit** | Tilted rings, planets with light trails, and the words you say flying in to circle your head | `reelfx fx orbit clip.mp4` |
 | **Warp Tunnel** | On a beat the room flashes away and you hyper-jump through a light tunnel; streaks rush past in front of you | `reelfx fx warp clip.mp4` |
@@ -19,6 +20,8 @@ The trick: every effect is a real Three.js scene split at the speaker's depth. O
 Every effect also does word-by-word captions, silence cuts, a 9:16 reframe for 16:9 clips, and synthesised SFX on the beats.
 
 In Claude Code you just say it:
+
+> put a glowing spiral of his words around him in ~/Downloads/podcast.mp4
 
 > put a DNA helix around me in ~/Downloads/clip.mp4
 
@@ -80,12 +83,12 @@ reelfx prep IN.mp4                                     # transcript + cut + cuto
 ```
 
 ```bash
-reelfx fx helix IN.mp4 -o out.mp4                      # helix | orbit | warp | holo | comic | impact
+reelfx fx helix IN.mp4 -o out.mp4                      # coil | helix | orbit | warp | holo | comic | impact
 reelfx fx impact IN.mp4 --words "AI,TAKEOVER"          # choose the words yourself
 reelfx fx orbit IN.mp4 --no-render                     # project + snapshots only, then tune build/plan_fx_orbit.json
 ```
 
-Skills (one per effect): `skills/reelfx-helix`, `reelfx-orbit`, `reelfx-warp`, `reelfx-holo`, `reelfx-comic`, `reelfx-impact`, plus `reelfx-clean` and `reelfx-worldswap`.
+Skills (one per effect): `skills/reelfx-coil`, `reelfx-helix`, `reelfx-orbit`, `reelfx-warp`, `reelfx-holo`, `reelfx-comic`, `reelfx-impact`, plus `reelfx-clean` and `reelfx-worldswap`.
 
 ## Roadmap
 

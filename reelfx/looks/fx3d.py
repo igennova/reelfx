@@ -13,6 +13,7 @@ from .clean import plan as clean_plan
 
 EFFECTS = {
     # blend: screen = glowing light on black, composited with screen; normal = solid lit objects
+    'coil':   dict(blend='screen', colors=['#4FE8FF', '#FFB23F'], bg='brightness(0.5) saturate(0.8)', title='Word Coil', bloom=0.85),
     'helix':  dict(blend='screen', colors=['#36E7FF', '#FF3D9A'], bg='brightness(0.62) saturate(0.85)', title='DNA Helix'),
     'orbit':  dict(blend='normal', colors=['#FFC24B', '#5CE1FF'], bg='brightness(0.6) saturate(0.85)', title='Orbit'),
     'warp':   dict(blend='screen', colors=['#7FD8FF', '#FF6AD5'], bg='brightness(0.7)', title='Warp Tunnel'),
@@ -35,9 +36,14 @@ def track(cut, W, H, dur, step=0.25):
         cx = float((band * np.arange(a.shape[1])).sum() / max(band.sum(), 1e-6))
         sh = a[min(a.shape[0] - 1, top + int(a.shape[0] * 0.22)):min(a.shape[0], top + int(a.shape[0] * 0.3))]
         wd = float((sh > 0.5).sum(axis=1).mean()) if sh.size else a.shape[1] * 0.4
-        out.append([round(float(t), 3), cx * s, top * s, wd * s])
+        # neck line: first row below the head where the silhouette gets much wider than the head (shoulders)
+        widths = (a > 0.5).sum(axis=1); n = a.shape[0]
+        hw = float(np.median(widths[top + int(n * 0.03):top + int(n * 0.08)] if top + int(n * 0.08) < n else widths[top:]) or 1)
+        below = np.where(widths[top + int(n * 0.05):] > hw * 1.8)[0]
+        neck = top + int(n * 0.05) + int(below[0]) if len(below) else top + int(n * 0.2)
+        out.append([round(float(t), 3), cx * s, top * s, wd * s, neck * s])
     arr = np.array(out)
-    for k in (1, 2, 3):                                   # 3-tap smoothing so effects don't jitter with the matte
+    for k in (1, 2, 3, 4):                                   # 3-tap smoothing so effects don't jitter with the matte
         v = arr[:, k].copy(); arr[1:-1, k] = (v[:-2] + v[1:-1] * 2 + v[2:]) / 4
     return [[round(x, 1) for x in r] for r in arr.tolist()]
 
@@ -58,6 +64,8 @@ def frames(cam, times, b, trk, W, H, w=600):
 
 def build(r, effect='helix', replan=False, captions=True, words=None):
     E = EFFECTS[effect]
+    if effect == 'coil':
+        captions = False                           # the coil already spells out every word
     W, H, dur, work, A, b = r['W'], r['H'], r['dur'], r['work'], r['assets'], r['build']
     tlj = json.load(open(f'{b}/timeline.json'))
     os.makedirs(f'{A}/fx', exist_ok=True)
@@ -75,14 +83,14 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
         json.dump(P, open(pf, 'w'), indent=1)
     P = json.load(open(pf))
     trk_f = f'{b}/track.json'
-    if not os.path.exists(trk_f) or os.path.getmtime(trk_f) < os.path.getmtime(f'{A}/cutout.webm'):
+    if not os.path.exists(trk_f) or os.path.getmtime(trk_f) < os.path.getmtime(f'{A}/cutout.webm') or len(json.load(open(trk_f))[0]) < 5:
         json.dump(track(f'{A}/cutout.webm', W, H, dur), open(trk_f, 'w'))
     shake_js = []
     if effect in ('warp', 'holo') and 'swap' not in P:          # moment the room disappears
         P['swap'] = next((x for x in P['beats'] if 0.9 <= x <= dur * 0.5), round(min(1.2, dur * 0.3), 2))
         json.dump(P, open(pf, 'w'), indent=1)
     cfg = dict(effect=effect, swap=P.get('swap', 0), W=W, H=H, dur=dur, blend=E['blend'], colors=P['colors'], beats=P['beats'], words=P['words'],
-               intro=P.get('intro', 0.15), track=json.load(open(trk_f)),
+               intro=P.get('intro', 0.15), track=json.load(open(trk_f)), bloom=P.get('bloom', E.get('bloom', 0)),
                glyphs=''.join(sorted({c for w in tlj['words'] for c in clean(w['w']).upper() if c.isalnum()})) or '01')
     if effect == 'impact':                         # one slam per beat, on the key word nearest to it
         if 'impacts' not in P:
@@ -97,13 +105,17 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
         amp = W * 0.012                            # whole-frame shake on every slam
         kf = ','.join(f'{{x:{amp * a:.1f}, y:{amp * b:.1f}, duration:0.035}}' for a, b in [(1, -1.2), (-1, 0.9), (0.7, 0.6), (-0.5, -0.5), (0.3, 0.3), (-0.15, 0.1), (0, 0)])
         shake_js = [f'tl.to("#stage", {{keyframes:[{kf}], ease:"none"}}, {x["t"]:.3f});' for x in P['impacts']]
+    if effect == 'coil':                           # every spoken word, in order, becomes part of the coil
+        cfg['stream'] = [dict(t=round(w['t0'], 3), w=clean(w['w']).strip('-').upper()) for w in tlj['words'] if clean(w['w']).strip('-')]
+        cfg['turns'] = P.get('turns', 2.3)
+        cfg['words'] = [dict(t=x['t'], word=x['word'].strip('-')) for x in P['words']]
     if effect == 'comic':
         ts = [x['t'] + 0.3 for x in P['words']][:6] or [dur * 0.3]
         cfg['panels'] = frames(f'{A}/cam.mp4', [min(t, dur - 0.1) for t in ts], b, cfg['track'], W, H)
 
     snd = SFX.write_all(A)
     sounds = [(0.1, snd['riser'], 1.6, 0.25)] if effect != 'impact' else []
-    hit = {'helix': ('whoosh', 0.35), 'orbit': ('whoosh', 0.3), 'warp': ('whoosh', 0.45), 'holo': ('pop', 0.3),
+    hit = {'coil': ('whoosh', 0.3), 'helix': ('whoosh', 0.35), 'orbit': ('whoosh', 0.3), 'warp': ('whoosh', 0.45), 'holo': ('pop', 0.3),
            'comic': ('punch', 0.4), 'impact': ('boom', 0.6)}[effect]
     for t in ([x['t'] for x in P['impacts']] if effect == 'impact' else P['beats']):
         sounds.append((max(t - (0.08 if hit[0] == 'whoosh' else 0), 0), snd[hit[0]], 2.4 if hit[0] == 'boom' else 0.5, hit[1]))
