@@ -37,7 +37,7 @@ def main(argv=None):
     w.add_argument('--seed', type=int, default=7)
     w.add_argument('--no-captions', action='store_true')
 
-    f = sub.add_parser('fx', help='3D effects pack: timeline | coil | helix | orbit | warp | holo | comic | impact'); f.add_argument('effect', choices=['timeline', 'coil', 'helix', 'orbit', 'warp', 'holo', 'comic', 'impact'])
+    f = sub.add_parser('fx', help='3D effects pack: split | timeline | coil | helix | orbit | warp | holo | comic | impact'); f.add_argument('effect', choices=['split', 'timeline', 'coil', 'helix', 'orbit', 'warp', 'holo', 'comic', 'impact'])
     common(f)
     f.add_argument('--no-captions', action='store_true')
     f.add_argument('--words', help='comma-separated words for impact/orbit (default: picked from the transcript)')

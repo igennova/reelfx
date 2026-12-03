@@ -14,6 +14,7 @@ from .clean import plan as clean_plan
 EFFECTS = {
     # blend: screen = glowing light on black, composited with screen; normal = solid lit objects
     'coil':   dict(blend='screen', colors=['#4FE8FF', '#FFB23F'], bg='brightness(0.5) saturate(0.8)', title='Word Coil', bloom=0.85),
+    'split':  dict(blend='normal', colors=['#FFB347', '#FF2BD6'], bg='brightness(0.7)', title='Split World', bloom=0.35),
     'timeline': dict(blend='normal', colors=['#38E1FF', '#FF3FA4'], bg='brightness(0.5) saturate(0.8)', title='Chrome Timeline', bloom=0.45),
     'helix':  dict(blend='screen', colors=['#36E7FF', '#FF3D9A'], bg='brightness(0.62) saturate(0.85)', title='DNA Helix'),
     'orbit':  dict(blend='normal', colors=['#FFC24B', '#5CE1FF'], bg='brightness(0.6) saturate(0.85)', title='Orbit'),
@@ -108,7 +109,9 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
         shake_js = [f'tl.to("#stage", {{keyframes:[{kf}], ease:"none"}}, {x["t"]:.3f});' for x in P['impacts']]
     if effect in ('coil', 'timeline'):             # every spoken word, in order
         cfg['stream'] = [dict(t=round(w['t0'], 3), w=clean(w['w']).strip('-').upper()) for w in tlj['words'] if clean(w['w']).strip('-')]
-    if effect == 'timeline':                       # hero words that slam in: every time a chosen word is said
+    if effect == 'split' and 'stream' not in cfg:
+        cfg['stream'] = [dict(t=round(w['t0'], 3), w=clean(w['w']).strip('-').upper()) for w in tlj['words'] if clean(w['w']).strip('-')]
+    if effect in ('timeline', 'split'):            # hero words that slam in: every time a chosen word is said
         if words or 'heroes' not in P:
             want = [w.upper() for w in words] if words else [x['word'].strip('-') for x in P['words']][:4]
             hs = [dict(t=x['t'], word=x['w']) for x in cfg['stream'] if x['w'] in want]
@@ -116,10 +119,22 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
                 hs = [h for i, h in enumerate(hs) if all(abs(h['t'] - g['t']) > 1.2 for g in hs[:i])]
             P['heroes'] = hs; json.dump(P, open(pf, 'w'), indent=1)
         cfg['heroes'] = P['heroes']
+        if words:                                  # first chosen word = the warm side, the rest = the neon side
+            cfg['sides'] = {w.upper(): (-1 if i == 0 else 1) for i, w in enumerate(words)}
         amp = W * 0.01
         kf = ','.join(f'{{x:{amp * a:.1f}, y:{amp * b:.1f}, duration:0.035}}' for a, b in [(1, -1.2), (-1, 0.9), (0.7, 0.6), (-0.5, -0.5), (0.3, 0.3), (0, 0)])
         shake_js = [f'tl.to("#stage", {{keyframes:[{kf}], ease:"none"}}, {x["t"]:.3f});' for x in P['heroes']]
-        shake_js += ['tl.set("#flash", {opacity:0}, 0);'] + [f'tl.to("#flash", {{opacity:0.35, duration:0.03}}, {x["t"]:.3f}); tl.to("#flash", {{opacity:0, duration:0.3}}, {x["t"] + 0.03:.3f});' for x in P['heroes']]
+        if effect == 'timeline':
+            shake_js += ['tl.set("#flash", {opacity:0}, 0);'] + [f'tl.to("#flash", {{opacity:0.35, duration:0.03}}, {x["t"]:.3f}); tl.to("#flash", {{opacity:0, duration:0.3}}, {x["t"] + 0.03:.3f});' for x in P['heroes']]
+        else:                                      # split: hero words are bold yellow blocks punching in at chest height
+            hs = P['heroes']; sides = cfg.get('sides', {})
+            for k, x in enumerate(hs):
+                sd = sides.get(x['word'], -1 if k == 0 else 1)
+                end = hs[k + 1]['t'] - 0.08 if k + 1 < len(hs) else min(x['t'] + 1.8, dur - 0.05)
+                shake_js += [f'tl.set("#hw{k}", {{xPercent:-50, yPercent:-50, opacity:0}}, 0);',
+                             f'tl.fromTo("#hw{k}", {{scale:2.6, opacity:0, rotation:{sd * 10}}}, {{scale:1, opacity:1, rotation:{sd * -3}, duration:0.24, ease:"back.out(2.2)"}}, {max(x["t"] - 0.06, 0):.3f});',
+                             f'tl.to("#hw{k}", {{scale:1.06, duration:{max(end - x["t"] - 0.3, 0.1):.3f}, ease:"none"}}, {x["t"] + 0.2:.3f});',
+                             f'tl.to("#hw{k}", {{opacity:0, scale:0.85, duration:0.12}}, {end:.3f});']
     if effect == 'coil':
         cfg['turns'] = P.get('turns', 2.3)
         cfg['words'] = [dict(t=x['t'], word=x['word'].strip('-')) for x in P['words']]
@@ -128,18 +143,21 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
         cfg['panels'] = frames(f'{A}/cam.mp4', [min(t, dur - 0.1) for t in ts], b, cfg['track'], W, H)
 
     snd = SFX.write_all(A)
-    sounds = [(0.1, snd['riser'], 1.6, 0.25)] if effect not in ('impact', 'timeline') else []
-    hit = {'timeline': ('click', 0.5), 'coil': ('whoosh', 0.3), 'helix': ('whoosh', 0.35), 'orbit': ('whoosh', 0.3), 'warp': ('whoosh', 0.45), 'holo': ('pop', 0.3),
+    sounds = [(0.1, snd['riser'], 1.6, 0.25)] if effect not in ('impact', 'timeline', 'split') else []
+    hit = {'split': ('click', 0.55), 'timeline': ('click', 0.5), 'coil': ('whoosh', 0.3), 'helix': ('whoosh', 0.35), 'orbit': ('whoosh', 0.3), 'warp': ('whoosh', 0.45), 'holo': ('pop', 0.3),
            'comic': ('punch', 0.4), 'impact': ('boom', 0.6)}[effect]
-    for t in ([x['t'] for x in P['impacts']] if effect == 'impact' else [x['t'] for x in P['heroes']] if effect == 'timeline' else P['beats']):
+    for t in ([x['t'] for x in P['impacts']] if effect == 'impact' else [x['t'] for x in P['heroes']] if effect in ('timeline', 'split') else P['beats']):
         sounds.append((max(t - (0.08 if hit[0] == 'whoosh' else 0), 0), snd[hit[0]], 2.4 if hit[0] == 'boom' else 0.5, hit[1]))
     if effect == 'timeline':
         sounds += [(x['t'], snd['tick'], 0.04, 0.18) for x in cfg['stream'] if x['t'] > 0.05]   # a soft tick per word
     if effect == 'comic':
         sounds += [(max(x['t'] - 0.02, 0), snd['pop'], 0.12, 0.35) for x in P['words']]
 
-    js = list(shake_js) if effect in ('impact', 'timeline') else []
+    js = list(shake_js) if effect in ('impact', 'timeline', 'split') else []
     extra = pre = ''
+    if effect == 'split':
+        fs = round(H * 0.13)
+        extra = ''.join(f'<div id="hw{k}" class="clip hw" data-start="0" data-duration="{dur:.3f}" data-track-index="{20 + k}" data-layout-allow-overlap><span>{x["word"]}</span></div>' for k, x in enumerate(P['heroes']))
     if effect == 'timeline':
         extra = f'<div id="flash" class="clip" data-start="0" data-duration="{dur:.3f}" data-track-index="16" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;background:#fff;opacity:0"></div>'
     if effect == 'comic':                          # halftone print texture on the background plate only
@@ -169,11 +187,13 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
     css = f'''      #cam {{ filter:{E['bg']}; }}
       canvas.fx {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; {blend} pointer-events:none; }}
       #vig {{ background:radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%); }}
-{caption_css(W, H, 0.74 if H > W else 0.82) if captions else ''}'''
+{caption_css(W, H, 0.74 if H > W else 0.82) if captions else ''}
+      .hw {{ position:absolute; left:{W // 2}px; top:{round(H * (0.6 if W > H else 0.56))}px; font-family:"Anton", Impact, sans-serif; font-size:{round(min(W, H) * 0.13)}px; line-height:1; white-space:nowrap; }}
+      .hw span {{ display:inline-block; background:#FFE14D; color:#0b0b0b; padding:0.04em 0.2em 0.02em; letter-spacing:0.01em; box-shadow:0.07em 0.07em 0 #000; }}'''
     cap_html, cap_js = ('', [])
     if captions:
         gs = [[dict(w=w['w'], t0=w['t0'], t1=w['t1']) for w in g] for g in groups(tlj['words'])]
-        cap_html, cap_js = caption_markup(gs, dur, P['colors'][0], 30)
+        cap_html, cap_js = caption_markup(gs, dur, '#FFE14D' if effect == 'split' else P['colors'][0], 30)
     body = f'''      <div id="stage" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px" data-layout-allow-overflow data-layout-allow-overlap>
       <video id="cam" class="clip full" src="assets/cam.mp4" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="1" data-has-audio="true"></video>
       {pre}
@@ -195,6 +215,6 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
         os.remove(sw)
     beats = P['beats']
     times = [0.3, 1.2] + [x + 0.2 for x in beats[1:3]] + [dur * 0.8] + ([P['swap'] - 0.2, P['swap'] + 0.5] if 'swap' in P else [])
-    if effect == 'timeline':
+    if effect in ('timeline', 'split'):
         times = [0.3] + [x['t'] + d for x in P['heroes'][:3] for d in (-0.12, 0.25)] + [dur * 0.9]
     return sorted({round(min(t, dur - 0.1), 2) for t in times})

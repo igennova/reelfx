@@ -9,6 +9,7 @@ The trick: every effect is a real Three.js scene split at the speaker's depth. O
 
 | Effect | What it does | Command |
 |---|---|---|
+| **Split World** | A glowing seam tears open behind your head: a warm golden world on one side, a glitchy neon world on the other; on each hero word its world floods the frame. Bold yellow-block hero words, clean white captions | `reelfx fx split clip.mp4 --words "FAMILIAR,SURPRISING"` |
 | **Chrome Timeline** | A big twisted silver pipe (wound with chrome cables) runs behind you and rolls as you talk; every word stands on it as a chrome milestone, and hero words fly out from behind you and slam in as chrome lettering (halo shockwave, sparks, soft clicks) | `reelfx fx timeline clip.mp4 --words "FAMILIAR,SURPRISING"` |
 | **Word Coil** | A glowing 3D spiral made of your own words: each word lands at your collar as you say it, and everything said winds up around you and behind your head (neon rails, sparks, bloom) | `reelfx fx coil clip.mp4` |
 | **DNA Helix** | A double helix of light twists around you, in front of your face and behind your head; it spins harder on every beat | `reelfx fx helix clip.mp4` |
@@ -87,12 +88,12 @@ reelfx prep IN.mp4                                     # transcript + cut + cuto
 ```
 
 ```bash
-reelfx fx helix IN.mp4 -o out.mp4                      # timeline | coil | helix | orbit | warp | holo | comic | impact
+reelfx fx helix IN.mp4 -o out.mp4                      # split | timeline | coil | helix | orbit | warp | holo | comic | impact
 reelfx fx impact IN.mp4 --words "AI,TAKEOVER"          # choose the words yourself
 reelfx fx orbit IN.mp4 --no-render                     # project + snapshots only, then tune build/plan_fx_orbit.json
 ```
 
-Skills (one per effect): `skills/reelfx-timeline`, `reelfx-coil`, `reelfx-helix`, `reelfx-orbit`, `reelfx-warp`, `reelfx-holo`, `reelfx-comic`, `reelfx-impact`, plus `reelfx-clean` and `reelfx-worldswap`.
+Skills (one per effect): `skills/reelfx-split`, `reelfx-timeline`, `reelfx-coil`, `reelfx-helix`, `reelfx-orbit`, `reelfx-warp`, `reelfx-holo`, `reelfx-comic`, `reelfx-impact`, plus `reelfx-clean` and `reelfx-worldswap`.
 
 ## Roadmap
 

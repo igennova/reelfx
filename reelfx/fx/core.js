@@ -22,6 +22,10 @@ function makeRenderer(id, keepFront) {
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = FX.exposure || 1.0;
   r.localClippingEnabled = true;
+  r.debug.onShaderError = (gl, prog, vs, fs) => {   // make shader compile errors visible in snapshots
+    const d = document.createElement("pre"); d.style.cssText = "position:absolute;left:0;top:0;z-index:99;color:#f33;font:22px monospace;white-space:pre-wrap;width:100%";
+    d.textContent = (gl.getShaderInfoLog(fs) || "") + (gl.getShaderInfoLog(vs) || "") + (gl.getProgramInfoLog(prog) || ""); document.body.appendChild(d);
+  };
   r.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 0, keepFront ? 1 : -1), 0)];
   if (FX.bloom) {                                  // bloom: a blurred, downscaled copy of the canvas screened on top of it
     const g = document.createElement("canvas"); g.className = "fx"; g.width = Math.round(W / 3); g.height = Math.round(H / 3);
