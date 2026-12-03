@@ -9,7 +9,7 @@ The trick: every effect is a real Three.js scene split at the speaker's depth. O
 
 | Effect | What it does | Command |
 |---|---|---|
-| **Split World** | A glowing seam tears open behind your head: a warm golden world on one side, a glitchy neon world on the other; on each hero word its world floods the frame. Bold yellow-block hero words, clean white captions | `reelfx fx split clip.mp4 --words "FAMILIAR,SURPRISING"` |
+| **Split World** | A glowing seam tears open behind your head: a warm golden world on one side, a glitchy neon world on the other; on each hero word its world floods the frame. Cinematic text: letterbox, thin wide-tracked titles that blur into focus, film subtitles | `reelfx fx split clip.mp4 --words "FAMILIAR,SURPRISING"` |
 | **Chrome Timeline** | A big twisted silver pipe (wound with chrome cables) runs behind you and rolls as you talk; every word stands on it as a chrome milestone, and hero words fly out from behind you and slam in as chrome lettering (halo shockwave, sparks, soft clicks) | `reelfx fx timeline clip.mp4 --words "FAMILIAR,SURPRISING"` |
 | **Word Coil** | A glowing 3D spiral made of your own words: each word lands at your collar as you say it, and everything said winds up around you and behind your head (neon rails, sparks, bloom) | `reelfx fx coil clip.mp4` |
 | **DNA Helix** | A double helix of light twists around you, in front of your face and behind your head; it spins harder on every beat | `reelfx fx helix clip.mp4` |

@@ -39,8 +39,11 @@ def groups(words, max_words=3, max_chars=18):
     return gs
 
 
-def caption_markup(gs, dur, hi, track, prefix='cg'):
-    """-> (html, js) for word-by-word karaoke captions. gs: list of groups of words (dicts w,t0,t1)."""
+def caption_markup(gs, dur, hi, track, prefix='cg', style='bold'):
+    """-> (html, js) for word-by-word karaoke captions. gs: list of groups of words (dicts w,t0,t1).
+    style 'bold' = punchy uppercase karaoke; 'cinema' = film subtitles (sentence case, words brighten as spoken)."""
+    if style == 'cinema':
+        return cinema_markup(gs, dur, track, prefix)
     body, js = [], []
     for i, g in enumerate(gs):
         t0 = g[0]['t0']
@@ -57,6 +60,31 @@ def caption_markup(gs, dur, hi, track, prefix='cg'):
             if k + 1 < len(g):
                 js.append(f'tl.to("#{prefix}{i}w{k}", {{color:"#FFFFFF", scale:1, duration:0.07}}, {end:.3f});')
     return '\n      '.join(body), js
+
+
+def cinema_markup(gs, dur, track, prefix):
+    body, js = [], []
+    for i, g in enumerate(gs):
+        t0 = g[0]['t0']
+        t1 = gs[i + 1][0]['t0'] if i + 1 < len(gs) else min(dur, g[-1]['t1'] + 0.8)
+        t1 = min(t1, g[-1]['t1'] + 1.0)
+        if t1 - t0 < 0.05:
+            continue
+        spans = ''.join(f'<span class="cw" id="{prefix}{i}w{k}">{html.escape(w["w"].strip())}</span> ' for k, w in enumerate(g))
+        body.append(f'<div id="{prefix}{i}" class="clip cap" data-start="{t0:.3f}" data-duration="{t1 - t0:.3f}" data-track-index="{track}">{spans}</div>')
+        js.append(f'tl.fromTo("#{prefix}{i}", {{opacity:0, y:6}}, {{opacity:1, y:0, duration:0.3, ease:"power2.out"}}, {max(t0 - 0.05, 0):.3f});')
+        for k, w in enumerate(g):
+            js.append(f'tl.fromTo("#{prefix}{i}w{k}", {{opacity:0.38}}, {{opacity:1, duration:0.18, ease:"power1.out", immediateRender:false}}, {w["t0"]:.3f});')
+            js.append(f'tl.set("#{prefix}{i}w{k}", {{opacity:0.38}}, 0);')
+    return '\n      '.join(body), js
+
+
+def cinema_css(W, H, y_frac=0.885):
+    fs = round(min(W, H) * 0.042)
+    return f'''      .cap {{ position:absolute; left:{round(W * 0.08)}px; width:{round(W * 0.84)}px; top:{round(H * y_frac)}px; text-align:center;
+              font-family:"Montserrat", sans-serif; font-weight:500; font-size:{fs}px; line-height:1.2; color:#f4f1ec;
+              letter-spacing:0.035em; text-shadow:0 2px 10px rgba(0,0,0,.8); }}
+      .cw {{ display:inline-block; margin:0 0.06em; }}'''
 
 
 def clean_cap(w):

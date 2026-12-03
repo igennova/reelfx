@@ -8,7 +8,7 @@ import numpy as np
 from .. import project, sfx as SFX
 from ..prep import alpha_at
 from ..util import PKG, log
-from .common import groups, caption_markup, caption_css, clean, score, STOP
+from .common import groups, caption_markup, caption_css, cinema_css, clean, score, STOP
 from .clean import plan as clean_plan
 
 EFFECTS = {
@@ -126,15 +126,16 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
         shake_js = [f'tl.to("#stage", {{keyframes:[{kf}], ease:"none"}}, {x["t"]:.3f});' for x in P['heroes']]
         if effect == 'timeline':
             shake_js += ['tl.set("#flash", {opacity:0}, 0);'] + [f'tl.to("#flash", {{opacity:0.35, duration:0.03}}, {x["t"]:.3f}); tl.to("#flash", {{opacity:0, duration:0.3}}, {x["t"] + 0.03:.3f});' for x in P['heroes']]
-        else:                                      # split: hero words are bold yellow blocks punching in at chest height
+        else:                                      # split: cinematic titles - thin, wide-tracked, blurring into focus between hairlines
             hs = P['heroes']; sides = cfg.get('sides', {})
             for k, x in enumerate(hs):
-                sd = sides.get(x['word'], -1 if k == 0 else 1)
-                end = hs[k + 1]['t'] - 0.08 if k + 1 < len(hs) else min(x['t'] + 1.8, dur - 0.05)
+                end = hs[k + 1]['t'] - 0.12 if k + 1 < len(hs) else min(x['t'] + 2.0, dur - 0.05)
+                t0 = max(x['t'] - 0.1, 0)
                 shake_js += [f'tl.set("#hw{k}", {{xPercent:-50, yPercent:-50, opacity:0}}, 0);',
-                             f'tl.fromTo("#hw{k}", {{scale:2.6, opacity:0, rotation:{sd * 10}}}, {{scale:1, opacity:1, rotation:{sd * -3}, duration:0.24, ease:"back.out(2.2)"}}, {max(x["t"] - 0.06, 0):.3f});',
-                             f'tl.to("#hw{k}", {{scale:1.06, duration:{max(end - x["t"] - 0.3, 0.1):.3f}, ease:"none"}}, {x["t"] + 0.2:.3f});',
-                             f'tl.to("#hw{k}", {{opacity:0, scale:0.85, duration:0.12}}, {end:.3f});']
+                             f'tl.fromTo("#hw{k}", {{opacity:0, filter:"blur(18px)", letterSpacing:"0.95em", scale:1.08}}, {{opacity:1, filter:"blur(0px)", letterSpacing:"0.42em", scale:1, duration:0.7, ease:"power3.out"}}, {t0:.3f});',
+                             f'tl.to("#hw{k}", {{scale:1.035, duration:{max(end - t0 - 0.7, 0.1):.3f}, ease:"none"}}, {t0 + 0.7:.3f});',
+                             f'tl.fromTo("#hw{k} i", {{scaleX:0}}, {{scaleX:1, duration:0.8, ease:"power3.out"}}, {t0 + 0.1:.3f});',
+                             f'tl.to("#hw{k}", {{opacity:0, filter:"blur(10px)", duration:0.3, ease:"power1.in"}}, {end - 0.2:.3f});']
     if effect == 'coil':
         cfg['turns'] = P.get('turns', 2.3)
         cfg['words'] = [dict(t=x['t'], word=x['word'].strip('-')) for x in P['words']]
@@ -157,7 +158,11 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
     extra = pre = ''
     if effect == 'split':
         fs = round(H * 0.13)
-        extra = ''.join(f'<div id="hw{k}" class="clip hw" data-start="0" data-duration="{dur:.3f}" data-track-index="{20 + k}" data-layout-allow-overlap><span>{x["word"]}</span></div>' for k, x in enumerate(P['heroes']))
+        sides = cfg.get('sides', {})
+        tint = lambda w, k: 'warm' if sides.get(w, -1 if k == 0 else 1) < 0 else 'cool'
+        extra = ''.join(f'<div id="hw{k}" class="clip hw {tint(x["word"], k)}" data-start="0" data-duration="{dur:.3f}" data-track-index="{20 + k}" data-layout-allow-overlap><i class="rule"></i><span>{x["word"]}</span><i class="rule"></i></div>' for k, x in enumerate(P['heroes']))
+        extra += (f'<div id="lbT" class="clip" data-start="0" data-duration="{dur:.3f}" data-track-index="18" style="position:absolute;left:0;top:0;width:{W}px;height:{round(H * 0.085)}px;background:#000"></div>'
+                  f'<div id="lbB" class="clip" data-start="0" data-duration="{dur:.3f}" data-track-index="19" style="position:absolute;left:0;top:{H - round(H * 0.085)}px;width:{W}px;height:{round(H * 0.085)}px;background:#000"></div>')
     if effect == 'timeline':
         extra = f'<div id="flash" class="clip" data-start="0" data-duration="{dur:.3f}" data-track-index="16" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;background:#fff;opacity:0"></div>'
     if effect == 'comic':                          # halftone print texture on the background plate only
@@ -187,13 +192,17 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
     css = f'''      #cam {{ filter:{E['bg']}; }}
       canvas.fx {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; {blend} pointer-events:none; }}
       #vig {{ background:radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%); }}
-{caption_css(W, H, 0.74 if H > W else 0.82) if captions else ''}
-      .hw {{ position:absolute; left:{W // 2}px; top:{round(H * (0.6 if W > H else 0.56))}px; font-family:"Anton", Impact, sans-serif; font-size:{round(min(W, H) * 0.13)}px; line-height:1; white-space:nowrap; }}
-      .hw span {{ display:inline-block; background:#FFE14D; color:#0b0b0b; padding:0.04em 0.2em 0.02em; letter-spacing:0.01em; box-shadow:0.07em 0.07em 0 #000; }}'''
+{(cinema_css(W, H) if effect == 'split' else caption_css(W, H, 0.74 if H > W else 0.82)) if captions else ''}
+      .hw {{ position:absolute; left:{W // 2}px; top:{round(H * (0.62 if W > H else 0.58))}px; font-family:"Montserrat", sans-serif; font-weight:300; font-size:{round(min(W, H) * 0.105)}px;
+             line-height:1; white-space:nowrap; text-align:center; color:#fff; letter-spacing:0.42em; padding-left:0.42em; text-transform:uppercase; }}
+      .hw span {{ display:block; padding:0.18em 0; }}
+      .hw.warm span {{ text-shadow:0 2px 3px rgba(0,0,0,.9), 0 0 24px rgba(40,14,0,.85), 0 0 14px rgba(255,190,110,.9), 0 0 60px rgba(255,150,60,.5); }}
+      .hw.cool span {{ text-shadow:0 2px 3px rgba(0,0,0,.9), 0 0 24px rgba(10,0,30,.85), 0 0 14px rgba(120,230,255,.9), 0 0 60px rgba(255,60,200,.5); }}
+      .hw i.rule {{ display:block; height:2px; margin:0 auto; width:62%; background:linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.85), rgba(255,255,255,0)); transform-origin:50% 50%; }}'''
     cap_html, cap_js = ('', [])
     if captions:
         gs = [[dict(w=w['w'], t0=w['t0'], t1=w['t1']) for w in g] for g in groups(tlj['words'])]
-        cap_html, cap_js = caption_markup(gs, dur, '#FFE14D' if effect == 'split' else P['colors'][0], 30)
+        cap_html, cap_js = caption_markup(gs, dur, P['colors'][0], 30, style='cinema' if effect == 'split' else 'bold')
     body = f'''      <div id="stage" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px" data-layout-allow-overflow data-layout-allow-overlap>
       <video id="cam" class="clip full" src="assets/cam.mp4" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="1" data-has-audio="true"></video>
       {pre}
