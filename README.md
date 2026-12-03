@@ -41,7 +41,7 @@ raw clip ─► Whisper (word timestamps) ─► cut silences / dead air ─► 
         ─► look builder writes a HyperFrames composition (HTML + GSAP) ─► check ─► snapshots ─► render MP4
 ```
 
-- 16:9 podcast clips are reframed to 9:16 around the speaker. Multi-camera footage is handled: camera cuts are detected and the crop follows the head inside each shot. Use `--format 16:9` or `--format source` to keep the shape.
+- 16:9 podcast clips are reframed to 9:16 around the speaker. Multi-camera footage is handled: camera cuts are detected and the crop follows the head inside each shot. Use `--format 16:9` or `--format source` to keep the shape, or `--format 4:5` (1080×1350) for the Instagram feed: full-size in the feed, still a Short on YouTube.
 - Every step is cached in `<clip>.reelfx/<look>/`, so re-running after an edit takes seconds.
 - Each look writes an editable plan (`build/plan_clean.json`, `build/plan_worldswap.json`) where you, or Claude, can change the giant words, punch-in times, caption spelling, reveal time or portal position, then re-run.
 - `--no-render` builds the project and snapshots only (`snapshots/contact-sheet.jpg`); `--draft` renders fast.

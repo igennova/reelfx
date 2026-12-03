@@ -160,7 +160,7 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
         fs = round(H * 0.13)
         sides = cfg.get('sides', {})
         tint = lambda w, k: 'warm' if sides.get(w, -1 if k == 0 else 1) < 0 else 'cool'
-        extra = ''.join(f'<div id="hw{k}" class="clip hw {tint(x["word"], k)}" data-start="0" data-duration="{dur:.3f}" data-track-index="{20 + k}" data-layout-allow-overlap><i class="rule"></i><span>{x["word"]}</span><i class="rule"></i></div>' for k, x in enumerate(P['heroes']))
+        extra = ''.join(f'<div id="hw{k}" class="clip hw {tint(x["word"], k)}" data-start="0" data-duration="{dur:.3f}" data-track-index="{20 + k}" data-layout-allow-overlap style="font-size:{min(round(min(W, H) * 0.105), int(W * 0.9 / (len(x['word']) * 1.2)))}px"><i class="rule"></i><span>{x["word"]}</span><i class="rule"></i></div>' for k, x in enumerate(P['heroes']))
         extra += (f'<div id="lbT" class="clip" data-start="0" data-duration="{dur:.3f}" data-track-index="18" style="position:absolute;left:0;top:0;width:{W}px;height:{round(H * 0.085)}px;background:#000"></div>'
                   f'<div id="lbB" class="clip" data-start="0" data-duration="{dur:.3f}" data-track-index="19" style="position:absolute;left:0;top:{H - round(H * 0.085)}px;width:{W}px;height:{round(H * 0.085)}px;background:#000"></div>')
     if effect == 'timeline':
@@ -193,7 +193,7 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
       canvas.fx {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; {blend} pointer-events:none; }}
       #vig {{ background:radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%); }}
 {(cinema_css(W, H) if effect == 'split' else caption_css(W, H, 0.74 if H > W else 0.82)) if captions else ''}
-      .hw {{ position:absolute; left:{W // 2}px; top:{round(H * (0.62 if W > H else 0.58))}px; font-family:"Montserrat", sans-serif; font-weight:300; font-size:{round(min(W, H) * 0.105)}px;
+      .hw {{ position:absolute; left:{W // 2}px; top:{round(H * (0.62 if W > H * 1.2 else 0.73 if W > H * 0.7 else 0.58))}px; font-family:"Montserrat", sans-serif; font-weight:300; font-size:{round(min(W, H) * 0.105)}px;
              line-height:1; white-space:nowrap; text-align:center; color:#fff; letter-spacing:0.42em; padding-left:0.42em; text-transform:uppercase; }}
       .hw span {{ display:block; padding:0.18em 0; }}
       .hw.warm span {{ text-shadow:0 2px 3px rgba(0,0,0,.9), 0 0 24px rgba(40,14,0,.85), 0 0 14px rgba(255,190,110,.9), 0 0 60px rgba(255,150,60,.5); }}

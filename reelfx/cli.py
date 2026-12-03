@@ -15,7 +15,7 @@ def main(argv=None):
     def common(p):
         p.add_argument('input')
         p.add_argument('-o', '--output', help='output MP4 (default: <input>.<look>.mp4 next to the input)')
-        p.add_argument('--format', default='9:16', choices=['9:16', '16:9', 'source'],
+        p.add_argument('--format', default='9:16', choices=['9:16', '16:9', '4:5', 'source'],
                        help='9:16 (default; a 16:9 source is reframed around the speaker), 16:9, or keep the source shape')
         p.add_argument('--start', type=float, help='use the source from this second')
         p.add_argument('--end', type=float, help='use the source up to this second')

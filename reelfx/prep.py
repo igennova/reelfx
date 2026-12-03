@@ -7,7 +7,7 @@ import json, math, os, re, subprocess, wave, array
 from .util import FPS, log, run, npx_hf, probe, whisper_model, fresh
 
 PRE, POST, MAXGAP = 0.08, 0.14, 0.32   # padding kept around speech; gaps longer than MAXGAP are cut
-FORMATS = {'9:16': (1080, 1920), '16:9': (1920, 1080)}
+FORMATS = {'9:16': (1080, 1920), '16:9': (1920, 1080), '4:5': (1080, 1350)}
 
 
 # ---------------------------------------------------------------- transcription
@@ -267,7 +267,8 @@ def keep_body(frame, W, H, s=8):
     """Drop matte blobs not connected to the bottom edge (posters, people in artwork, lamps the model grabbed)."""
     import numpy as np
     f = np.frombuffer(frame, np.uint8).reshape(H, W, 4)
-    a = f[..., 3].reshape(H // s, s, W // s, s).max(axis=(1, 3)) > 40
+    al = np.pad(f[..., 3], ((0, -H % s), (0, -W % s)))          # sizes like 1350 aren't multiples of s
+    a = al.reshape(al.shape[0] // s, s, al.shape[1] // s, s).max(axis=(1, 3)) > 40
     seed = np.zeros_like(a); seed[-1] = a[-1]
     if not seed.any():
         return frame
@@ -282,7 +283,7 @@ def keep_body(frame, W, H, s=8):
         return frame
     for _ in range(2):                                  # small margin so hair edges survive
         g = seed.copy(); g[1:] |= seed[:-1]; g[:-1] |= seed[1:]; g[:, 1:] |= seed[:, :-1]; g[:, :-1] |= seed[:, 1:]; seed = g
-    m = np.repeat(np.repeat(seed, s, axis=0), s, axis=1)
+    m = np.repeat(np.repeat(seed, s, axis=0), s, axis=1)[:H, :W]
     out = f.copy(); out[..., 3] = out[..., 3] * m
     return out.tobytes()
 
