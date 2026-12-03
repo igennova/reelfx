@@ -73,6 +73,7 @@ Environment (all optional):
 | `REELFX_FLUX` | path to `mflux-generate` |
 | `REELFX_FLUX_MODEL` | FLUX model id (default `mflux-community/flux-1-schnell-mflux-q4`) |
 | `REELFX_LOCK` | a command prefix that holds a machine-wide lock around heavy steps (Whisper, background removal, FLUX, render) |
+| `REELFX_SFX` | effect sound volume, 0 to 1 (default `0.4`, sits under the voice; `0` mutes SFX) |
 | `REELFX_HYPERFRAMES` | HyperFrames CLI version for npx (default `hyperframes@0.9.46`) |
 
 ## Usage

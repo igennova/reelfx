@@ -114,7 +114,7 @@ run((t) => {
     // flies out of the dark BEHIND the speaker, punches through them and lands in front of the chest
     const fly = easeOut(a / 0.28), out = smooth((a - end) / 0.35);
     const ZF = 1.4, z = -40 + (40 + ZF) * fly + out * 3;
-    const Wd = VW * 0.84 * (D - ZF) / D, Ht = Wd / h.aspect;
+    const Wd = Math.min(VW * 0.84, VH * 0.95) * (D - ZF) / D, Ht = Wd / h.aspect;
     const y = -VH * 0.2 * (D - ZF) / D, x = 0;                            // lower third: readable in wide shots and close-ups
     const sc = (1 + 0.3 * Math.exp(-Math.max(a - 0.28, 0) * 10)) * (1 + out * 0.8) * (1 + 0.03 * Math.sin(t * 2.3));
     const op = (1 - out) * smooth(a / 0.06);
@@ -123,7 +123,7 @@ run((t) => {
       s.position.set(x + dx * Wd, y, z); s.scale.set(Wd * sc, Ht * sc, 1); s.material.opacity = op * (s === h.main ? 0.92 : 0.5 * Math.min(1, split * 30));
     });
     const r = clamp((a - 0.28) / 0.6, 0, 1);                               // shockwave ring
-    h.ring.position.set(p.x, p.top - (p.top - p.neck) * 0.45, -1.4); h.ring.scale.setScalar(0.3 + VW * 0.75 * easeOut(r));   // halo shockwave behind the head h.ring.material.opacity = a > 0.28 ? (1 - r) * 0.9 : 0;
+    h.ring.position.set(p.x, p.top - (p.top - p.neck) * 0.45, -1.4); h.ring.scale.setScalar(0.3 + Math.min(VW, VH * 0.6) * 0.75 * easeOut(r));   // halo shockwave behind the head h.ring.material.opacity = a > 0.28 ? (1 - r) * 0.9 : 0;
     h.shards.forEach((s, i) => {                                           // sparks blown out from the impact
       const ang = rnd(i, n + 2) * Math.PI * 2, v = 2 + 5 * rnd(i, 5), q = Math.max(a - 0.28, 0);
       s.position.set(x + Math.cos(ang) * v * q, y + Math.sin(ang) * v * q * 0.6, z + 0.1);
