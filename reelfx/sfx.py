@@ -77,7 +77,23 @@ def shimmer(d=2.0):
     return _norm(x * env, 0.5)
 
 
-ALL = dict(whoosh=whoosh, pop=pop, punch=punch, riser=riser, boom=boom, shimmer=shimmer)
+
+
+def click(d=0.06):
+    """A soft, clean UI click: a short band-limited tick with a tiny body, no boom."""
+    t = _t(d)
+    tick = _lp(np.random.default_rng(3).standard_normal(len(t)), 6000) * np.exp(-t * 900)
+    body = np.sin(2 * np.pi * 1850 * t) * np.exp(-t * 160) * 0.5
+    return _norm(tick + body, 0.7)
+
+
+def tick(d=0.04):
+    """An even lighter tick for every word landing on a timeline."""
+    t = _t(d)
+    return _norm(np.sin(2 * np.pi * 2600 * t) * np.exp(-t * 260), 0.4)
+
+
+ALL = dict(whoosh=whoosh, pop=pop, punch=punch, riser=riser, boom=boom, shimmer=shimmer, click=click, tick=tick)
 
 
 def write_all(assets):

@@ -14,7 +14,7 @@ from .clean import plan as clean_plan
 EFFECTS = {
     # blend: screen = glowing light on black, composited with screen; normal = solid lit objects
     'coil':   dict(blend='screen', colors=['#4FE8FF', '#FFB23F'], bg='brightness(0.5) saturate(0.8)', title='Word Coil', bloom=0.85),
-    'timeline': dict(blend='screen', colors=['#38E1FF', '#FF3FA4'], bg='brightness(0.42) saturate(0.75)', title='Light Timeline', bloom=0.9),
+    'timeline': dict(blend='normal', colors=['#38E1FF', '#FF3FA4'], bg='brightness(0.5) saturate(0.8)', title='Chrome Timeline', bloom=0.45),
     'helix':  dict(blend='screen', colors=['#36E7FF', '#FF3D9A'], bg='brightness(0.62) saturate(0.85)', title='DNA Helix'),
     'orbit':  dict(blend='normal', colors=['#FFC24B', '#5CE1FF'], bg='brightness(0.6) saturate(0.85)', title='Orbit'),
     'warp':   dict(blend='screen', colors=['#7FD8FF', '#FF6AD5'], bg='brightness(0.7)', title='Warp Tunnel'),
@@ -128,13 +128,13 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
         cfg['panels'] = frames(f'{A}/cam.mp4', [min(t, dur - 0.1) for t in ts], b, cfg['track'], W, H)
 
     snd = SFX.write_all(A)
-    sounds = [(0.1, snd['riser'], 1.6, 0.25)] if effect != 'impact' else []
-    hit = {'timeline': ('boom', 0.5), 'coil': ('whoosh', 0.3), 'helix': ('whoosh', 0.35), 'orbit': ('whoosh', 0.3), 'warp': ('whoosh', 0.45), 'holo': ('pop', 0.3),
+    sounds = [(0.1, snd['riser'], 1.6, 0.25)] if effect not in ('impact', 'timeline') else []
+    hit = {'timeline': ('click', 0.5), 'coil': ('whoosh', 0.3), 'helix': ('whoosh', 0.35), 'orbit': ('whoosh', 0.3), 'warp': ('whoosh', 0.45), 'holo': ('pop', 0.3),
            'comic': ('punch', 0.4), 'impact': ('boom', 0.6)}[effect]
     for t in ([x['t'] for x in P['impacts']] if effect == 'impact' else [x['t'] for x in P['heroes']] if effect == 'timeline' else P['beats']):
         sounds.append((max(t - (0.08 if hit[0] == 'whoosh' else 0), 0), snd[hit[0]], 2.4 if hit[0] == 'boom' else 0.5, hit[1]))
     if effect == 'timeline':
-        sounds += [(max(x['t'] - 0.3, 0), snd['whoosh'], 0.5, 0.35) for x in P['heroes']]
+        sounds += [(x['t'], snd['tick'], 0.04, 0.18) for x in cfg['stream'] if x['t'] > 0.05]   # a soft tick per word
     if effect == 'comic':
         sounds += [(max(x['t'] - 0.02, 0), snd['pop'], 0.12, 0.35) for x in P['words']]
 

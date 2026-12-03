@@ -25,6 +25,7 @@ function makeRenderer(id, keepFront) {
   r.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 0, keepFront ? 1 : -1), 0)];
   if (FX.bloom) {                                  // bloom: a blurred, downscaled copy of the canvas screened on top of it
     const g = document.createElement("canvas"); g.className = "fx"; g.width = Math.round(W / 3); g.height = Math.round(H / 3);
+    if (FX.blend !== "screen") g.style.mixBlendMode = "screen";   // transparent canvases: screen the glow over the video
     canvas.after(g); r.userData = { glow: g.getContext("2d"), src: canvas };
   }
   return r;
@@ -68,14 +69,19 @@ export function glowTexture(inner = "rgba(255,255,255,1)", outer = "rgba(255,255
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (texCache[key] = t);
 }
-export function textTexture(text, { font = "900 120px Montserrat, sans-serif", color = "#fff", stroke = null, pad = 24, glow = null } = {}) {
+export function textTexture(text, { font = "900 120px Montserrat, sans-serif", color = "#fff", stroke = null, pad = 24, glow = null, chrome = false } = {}) {
   const c = document.createElement("canvas"); const g = c.getContext("2d");
   g.font = font; const m = g.measureText(text);
   c.width = Math.ceil(m.width + pad * 2); c.height = Math.ceil(parseInt(font.match(/(\d+)px/)[1]) * 1.35 + pad * 2);
   g.font = font; g.textAlign = "center"; g.textBaseline = "middle";
   if (glow) { g.shadowColor = glow; g.shadowBlur = 30; }
-  if (stroke) { g.lineWidth = 14; g.strokeStyle = stroke; g.lineJoin = "round"; g.strokeText(text, c.width / 2, c.height / 2); }
-  g.fillStyle = color; g.fillText(text, c.width / 2, c.height / 2);
+  if (stroke) { g.lineWidth = 14; g.strokeStyle = stroke; g.lineJoin = "round"; g.strokeText(text, c.width / 2, c.height / 2); if (chrome) g.shadowBlur = 0; }
+  if (chrome) {                                    // polished-metal lettering: sky / horizon line / floor gradient
+    const fs = parseInt(font.match(/(\d+)px/)[1]), y0 = c.height / 2 - fs * 0.5, gr = g.createLinearGradient(0, y0, 0, y0 + fs);
+    [[0, "#ffffff"], [0.42, "#dfe4ec"], [0.5, "#5d6573"], [0.56, "#9aa3b0"], [0.8, "#f1f4f8"], [1, "#ffffff"]].forEach(([o, col]) => gr.addColorStop(o, col));
+    g.shadowBlur = 0; g.fillStyle = gr;
+  } else g.fillStyle = color;
+  g.fillText(text, c.width / 2, c.height / 2);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData = { aspect: c.width / c.height }; return t;
 }
 export function sprite(tex, size, color = 0xffffff, additive = true, opacity = 1) {
@@ -83,6 +89,20 @@ export function sprite(tex, size, color = 0xffffff, additive = true, opacity = 1
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
   const s = new THREE.Sprite(m); const a = (tex.userData && tex.userData.aspect) || 1;
   s.scale.set(size * a, size, 1); s.userData.base = size; return s;
+}
+
+// polished chrome without an environment map (PMREM can't run under the clipping planes): a studio matcap
+export function chromeMatcap(tintA = "#38E1FF", tintB = "#FF3FA4") {
+  const S = 512, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d");
+  const gr = g.createLinearGradient(0, 0, 0, S);
+  [[0, "#f8fbff"], [0.16, "#cdd5e0"], [0.36, "#6b7484"], [0.47, "#101318"], [0.55, "#22262d"], [0.72, "#6f6a66"], [0.9, "#c4bfba"], [1, "#e6e2de"]].forEach(([o, col]) => gr.addColorStop(o, col));
+  g.fillStyle = gr; g.fillRect(0, 0, S, S);
+  const side = (x, col) => { const r = g.createRadialGradient(x, S * 0.5, 0, x, S * 0.5, S * 0.45); r.addColorStop(0, col); r.addColorStop(1, "rgba(0,0,0,0)"); g.globalCompositeOperation = "screen"; g.fillStyle = r; g.fillRect(0, 0, S, S); };
+  side(S * 0.02, tintA + "88"); side(S * 0.98, tintB + "77");
+  g.globalCompositeOperation = "source-over";
+  const hi = g.createRadialGradient(S * 0.33, S * 0.22, 0, S * 0.33, S * 0.22, S * 0.16); hi.addColorStop(0, "rgba(255,255,255,1)"); hi.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = hi; g.fillRect(0, 0, S, S);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 // ---------- run ----------
@@ -93,7 +113,8 @@ export function run(update) {
     front.render(scene, camera);
     if (FX.bloom) for (const r of [back, front]) {
       const g = r.userData.glow, w = g.canvas.width, h = g.canvas.height;
-      g.globalCompositeOperation = "source-over"; g.filter = "none"; g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+      g.globalCompositeOperation = "source-over"; g.filter = "none"; g.fillStyle = "#000";
+      if (FX.blend === "screen") g.fillRect(0, 0, w, h); else g.clearRect(0, 0, w, h);
       g.globalCompositeOperation = "lighter";
       g.globalAlpha = FX.bloom; g.filter = `blur(${(w / 90).toFixed(1)}px)`; g.drawImage(r.userData.src, 0, 0, w, h);
       g.globalAlpha = FX.bloom * 0.7; g.filter = `blur(${(w / 30).toFixed(1)}px)`; g.drawImage(r.userData.src, 0, 0, w, h);
