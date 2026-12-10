@@ -54,7 +54,8 @@ def build(r, edits, captions=True):
                 buckets.setdefault((style, text_segs.index(s) if s else -1), []).append(w)
         plan = []
         for n, ((style, si), words) in enumerate(sorted(buckets.items(), key=lambda kv: kv[1][0]['t0'])):
-            plan.append((n, style, groups(words, max_words=4 if style not in ('story',) else 6, max_chars=24 if style != 'story' else 30)))
+            mw, mc = textfx.GROUP.get(style, (4, 24))
+            plan.append((n, style, groups(words, max_words=mw, max_chars=mc)))
         stops = sorted(g[0]['t0'] for _, _, gs in plan for g in gs)
         for n, style, gs in plan:
             c, h, j = textfx.render(style, gs, W, H, keys, prefix=f'tx{n}', dur_end=dur, track=60 + n * 2, stops=stops)
