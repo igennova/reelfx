@@ -1,0 +1,5 @@
+{
+  "description": "The author's energetic talking-head style: hook title, heavy outlined Montserrat captions typed on, white-box hero words with a flash and punch-in, yellow keywords, emoji pops. 9:16.",
+  "look": "creator", "format": "9:16", "sfx": 0.4, "captions": true,
+  "notes": "Good for opinion / explainer talking heads. Pass 2-4 hero words with --words (they get the white box, flash and punch-in and jump beside the speaker). Override the opening title with --hook if the first line isn't a good hook."
+}

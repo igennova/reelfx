@@ -33,8 +33,8 @@ def load(name):
     if unknown:
         sys.exit(f'reelfx: style {path}: unknown key(s) {", ".join(sorted(unknown))}. Allowed: {", ".join(sorted(KEYS))}')
     look = s.get('look', 'fx')
-    if look not in ('fx', 'clean', 'signature'):
-        sys.exit(f'reelfx: style {path}: look must be fx, clean or signature')
+    if look not in ('fx', 'clean', 'signature', 'creator'):
+        sys.exit(f'reelfx: style {path}: look must be fx, clean, signature or creator')
     if look == 'fx' and s.get('effect') not in FX:
         sys.exit(f'reelfx: style {path}: effect must be one of {", ".join(FX)}')
     return s

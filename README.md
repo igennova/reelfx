@@ -36,6 +36,13 @@ In Claude Code you just say it:
 
 > make my podcast clip go into a warp tunnel on "and that's when it hit me"
 
+**Creator styles** (2D, no cutout, fast), ported from the author's own reels:
+
+| Look | What it does | Command |
+|---|---|---|
+| **Signature** | Widescreen picture in a band, tall Anton captions rising in, red words, full-screen red title cards that wipe in on hero words and a white-then-black closing card | `reelfx signature clip.mp4 --words "FAILURE,CLOSER,GOAL"` |
+| **Creator** | Hook title typed on, heavy outlined Montserrat captions, hero words in white boxes beside you with a flash and punch-in, yellow keywords, emoji pops | `reelfx creator clip.mp4 --words "SMART,CREATIVE"` |
+
 Also in the repo (earlier work, still usable): `reelfx clean` (giant word behind the head + karaoke captions + punch-ins) and `reelfx worldswap` (portal into an AI-generated world).
 
 ## How it works
@@ -89,7 +96,7 @@ Environment (all optional):
 A style is one JSON file that bundles a whole edit: effect, format, captions, SFX level and notes for the agent.
 
 ```bash
-reelfx styles                                   # cinematic, chrome, glow, hyperjump, punchy (+ yours)
+reelfx styles                                   # cinematic, chrome, glow, hyperjump, punchy, signature, creator (+ yours)
 reelfx edit clip.mp4 --style cinematic --words "FAMILIAR,SURPRISING"
 reelfx styles new mine --from cinematic         # -> ~/.config/reelfx/styles/mine.json, edit it, then --style mine
 ```
@@ -101,6 +108,8 @@ reelfx styles new mine --from cinematic         # -> ~/.config/reelfx/styles/min
 | `glow` | Word Coil | 9:16 |
 | `hyperjump` | Warp Tunnel, a jump on every hero word | 9:16 |
 | `punchy` | giant word + bold karaoke captions + punch-ins | 9:16 |
+| `signature` | the author's motivational style: picture band, Anton captions, red words, full-screen red title cards | 9:16 |
+| `creator` | the author's energetic style: hook title, outlined captions, white-box hero words, yellow keywords, emoji | 9:16 |
 
 Using Cursor, Codex or another agent instead of Claude Code? Point it at [AGENTS.md](AGENTS.md).
 

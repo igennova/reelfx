@@ -31,6 +31,8 @@ reelfx doctor --fix    # also downloads a Whisper model if none is found
 |---|---|
 | `reelfx edit IN.mp4 --style NAME` | edit with a preset; any flag you pass (`--format`, `--sfx`, `--no-captions`, `--words`, `--theme`) wins over the preset |
 | `reelfx fx EFFECT IN.mp4` | one 3D effect directly: `split` `timeline` `coil` `warp` `helix` (polished), `orbit` `holo` `comic` `impact` (experimental) |
+| `reelfx signature IN.mp4 --words A,B,C` | red title cards style (picture band, Anton captions, red words) |
+| `reelfx creator IN.mp4 --words A,B [--hook TEXT]` | outlined captions, white-box hero words, yellow keywords, emoji, hook title |
 | `reelfx clean IN.mp4 --theme yellow` | giant word behind the head, bold karaoke captions, punch-ins |
 | `reelfx prep IN.mp4` | transcript, cuts and cutout only; prints the work folder |
 | `reelfx styles new NAME --from cinematic` | make a personal style in `~/.config/reelfx/styles/NAME.json`, then edit its JSON |
@@ -42,7 +44,7 @@ Common flags: `--format 9:16|4:5|16:9|source`, `--start/--end` (source seconds),
 ```json
 {
   "description": "what it looks like, one line",
-  "look": "fx",            // fx or clean
+  "look": "fx",            // fx, clean, signature or creator
   "effect": "split",       // for fx
   "theme": "yellow",       // for clean
   "format": "4:5",

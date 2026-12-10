@@ -48,6 +48,11 @@ def main(argv=None):
     g.add_argument('--words', help='hero words for the red title cards, comma-separated (default: picked from the transcript)')
     g.add_argument('--no-captions', action='store_true')
 
+    cr = sub.add_parser('creator', help='the author\'s energetic style: outlined Montserrat captions, white-box hero words, yellow keywords, emoji, hook title'); common(cr)
+    cr.add_argument('--words', help='hero words (white box + flash + punch-in), comma-separated (default: picked from the transcript)')
+    cr.add_argument('--hook', help='hook title typed at the top (default: the opening line)')
+    cr.add_argument('--no-captions', action='store_true')
+
     p = sub.add_parser('prep', help='shared pipeline only'); common(p)
 
     e = sub.add_parser('edit', help='edit with a saved style preset (reelfx styles)'); common(e)
@@ -91,8 +96,9 @@ def main(argv=None):
         look = st.get('look', 'fx')
         if look == 'fx':
             a.cmd, a.effect = 'fx', st['effect']
-        elif look == 'signature':
-            a.cmd = 'signature'
+        elif look in ('signature', 'creator'):
+            a.cmd = look
+            a.hook = None
         else:
             a.cmd = look
             a.theme = a.theme or st.get('theme', 'yellow')
@@ -114,6 +120,18 @@ def main(argv=None):
         from .looks import signature
         times = signature.build(r, replan=a.replan, captions=not a.no_captions, src_wide=wide,
                                 words=[w.strip() for w in a.words.split(',')] if a.words else None)
+        project.check(work)
+        log('snapshots ->', project.snapshot(work, times))
+        if not a.no_render:
+            project.render(work, out, 'draft' if a.draft else 'looks'); print(out)
+        else:
+            print(work)
+        return
+    if look == 'creator':                       # full-frame reframe, no cutout needed
+        r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, cut_person=False, start=a.start, end=a.end)
+        from .looks import creator
+        times = creator.build(r, replan=a.replan, captions=not a.no_captions, hook=a.hook,
+                              words=[w.strip() for w in a.words.split(',')] if a.words else None)
         project.check(work)
         log('snapshots ->', project.snapshot(work, times))
         if not a.no_render:
