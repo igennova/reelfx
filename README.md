@@ -61,6 +61,7 @@ mkdir -p ~/.cache/whisper && curl -L -o ~/.cache/whisper/ggml-large-v3-turbo.bin
 
 ```bash
 git clone <this repo> reelfx && cd reelfx && ./install.sh
+reelfx doctor --fix      # checks everything, downloads a Whisper model if you don't have one
 ```
 
 `install.sh` creates a `.venv` (numpy), links `reelfx` into `~/.local/bin`, and links the skills into `~/.claude/skills/`.
@@ -70,12 +71,32 @@ Environment (all optional):
 
 | Variable | What it does |
 |---|---|
-| `REELFX_WHISPER_MODEL` | path to a `ggml-*.bin` model (default: first one found in `~/.cache/whisper`) |
+| `REELFX_WHISPER_MODEL` | path to a `ggml-*.bin` model (default: first one found in `~/.cache/reelfx`, `~/.cache/whisper`, `~/models`) |
 | `REELFX_FLUX` | path to `mflux-generate` |
 | `REELFX_FLUX_MODEL` | FLUX model id (default `mflux-community/flux-1-schnell-mflux-q4`) |
 | `REELFX_LOCK` | a command prefix that holds a machine-wide lock around heavy steps (Whisper, background removal, FLUX, render) |
 | `REELFX_SFX` | effect sound volume, 0 to 1 (default `0.4`, sits under the voice; `0` mutes SFX) |
+| `REELFX_STYLES` | folder for your own styles (default `~/.config/reelfx/styles`) |
 | `REELFX_HYPERFRAMES` | HyperFrames CLI version for npx (default `hyperframes@0.9.46`) |
+
+## Styles
+
+A style is one JSON file that bundles a whole edit: effect, format, captions, SFX level and notes for the agent.
+
+```bash
+reelfx styles                                   # cinematic, chrome, glow, punchy (+ yours)
+reelfx edit clip.mp4 --style cinematic --words "FAMILIAR,SURPRISING"
+reelfx styles new mine --from cinematic         # -> ~/.config/reelfx/styles/mine.json, edit it, then --style mine
+```
+
+| Style | Look | Format |
+|---|---|---|
+| `cinematic` | Split World, letterbox, film subtitles | 4:5 |
+| `chrome` | Chrome Timeline, hero words slam in | 16:9 |
+| `glow` | Word Coil | 9:16 |
+| `punchy` | giant word + bold karaoke captions + punch-ins | 9:16 |
+
+Using Cursor, Codex or another agent instead of Claude Code? Point it at [AGENTS.md](AGENTS.md).
 
 ## Usage
 

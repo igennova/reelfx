@@ -1,0 +1,5 @@
+{
+  "description": "Neon spiral of the speaker's own words winding around them. Vertical, for Reels/Shorts/TikTok.",
+  "look": "fx", "effect": "coil", "format": "9:16", "sfx": 0.4, "captions": false,
+  "notes": "Works best on short, dense sentences (under ~25 words)."
+}

@@ -1,0 +1,5 @@
+{
+  "description": "Big, loud explainer energy: a twisted chrome pipe timeline behind the speaker, hero words slam in as chrome lettering. 16:9 for YouTube.",
+  "look": "fx", "effect": "timeline", "format": "16:9", "sfx": 0.4, "captions": false,
+  "notes": "Every spoken word becomes a milestone. Pick 1-3 hero words with --words; they get the slam, halo and clicks."
+}

@@ -1,0 +1,5 @@
+{
+  "description": "Film look for podcast quotes: Split World behind the speaker, letterbox, thin blur-in titles, film subtitles. 4:5 for the Instagram feed.",
+  "look": "fx", "effect": "split", "format": "4:5", "sfx": 0.4, "captions": true,
+  "notes": "Best on a line with two contrasting ideas. Pass the two opposing words with --words (first = warm side, second = neon side)."
+}

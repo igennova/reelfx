@@ -3,6 +3,8 @@
   reelfx clean     IN.mp4 -o out.mp4 [--theme yellow] [--format 9:16|16:9|source]
   reelfx worldswap IN.mp4 -o out.mp4 --prompt "a neon city rooftop at night" [--at 4.2]
   reelfx prep      IN.mp4 [--format ...]        # transcribe + cut + cutout only (cached)
+  reelfx edit      IN.mp4 --style cinematic     # a saved editing style (reelfx styles to list)
+  reelfx doctor    [--fix]                      # check dependencies (--fix downloads a Whisper model)
 """
 import argparse, os, sys
 from .util import log
@@ -44,7 +46,50 @@ def main(argv=None):
 
     p = sub.add_parser('prep', help='shared pipeline only'); common(p)
 
+    e = sub.add_parser('edit', help='edit with a saved style preset (reelfx styles)'); common(e)
+    e.add_argument('--style', required=True, help='style name: built-in or ~/.config/reelfx/styles/NAME.json')
+    e.add_argument('--words', help='hero words, comma-separated (fx styles)')
+    e.add_argument('--captions', dest='no_captions', action='store_false', default=None, help='force captions on')
+    e.add_argument('--no-captions', dest='no_captions', action='store_true', help='force captions off')
+    e.add_argument('--theme', help='colour theme (clean styles)')
+    e.add_argument('--sfx', type=float, help='SFX volume 0..1 (overrides the style)')
+    e.set_defaults(format=None)
+
+    s = sub.add_parser('styles', help='list / show / create style presets')
+    s.add_argument('action', nargs='?', choices=['list', 'show', 'new'], default='list')
+    s.add_argument('name', nargs='?')
+    s.add_argument('--from', dest='base', help='style to copy for `new` (default: cinematic)')
+
+    d = sub.add_parser('doctor', help='check ffmpeg, node, whisper, model, HyperFrames')
+    d.add_argument('--fix', action='store_true', help='download a Whisper model if none is found')
+
     a = ap.parse_args(argv)
+    if a.cmd == 'doctor':
+        from . import doctor
+        sys.exit(doctor.main(fix=a.fix))
+    if a.cmd == 'styles':
+        from . import styles
+        if a.action == 'show' and not a.name:
+            sys.exit('reelfx styles show NAME')
+        if a.action == 'list':
+            a.name = None
+        styles.cmd(a); return
+    if a.cmd == 'edit':
+        from . import styles
+        st = styles.load(a.style)
+        log(f'style {a.style}:', st.get('description', ''))
+        a.format = a.format or st.get('format', '9:16')
+        if a.no_captions is None:
+            a.no_captions = not st.get('captions', True)
+        if a.sfx is not None or 'sfx' in st:
+            os.environ['REELFX_SFX'] = str(a.sfx if a.sfx is not None else st['sfx'])
+        a.words = a.words or (','.join(st['words']) if st.get('words') else None)
+        look = st.get('look', 'fx')
+        if look == 'fx':
+            a.cmd, a.effect = 'fx', st['effect']
+        else:
+            a.cmd = look
+            a.theme = a.theme or st.get('theme', 'yellow')
     look = a.cmd if a.cmd != 'fx' else a.effect
     base = os.path.splitext(os.path.abspath(a.input))[0]
     work = os.path.abspath(a.work or f'{base}.reelfx/{look}')

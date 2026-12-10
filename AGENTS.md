@@ -1,0 +1,61 @@
+# reelfx for AI agents
+
+reelfx is a command-line video editor built for agents (Claude Code, Cursor, Codex, Gemini CLI, anything with a shell).
+You are the editor's brain: you pick the clip, the style and the hero words, look at the snapshots, adjust the plan, and render.
+reelfx is the hands: transcription, cuts, reframing, cutout, 3D effects, text, SFX, rendering.
+
+## First, check the machine
+
+```bash
+reelfx doctor          # every dependency, with the exact fix for anything missing
+reelfx doctor --fix    # also downloads a Whisper model if none is found
+```
+
+## The loop
+
+1. **Pick a style** (`reelfx styles` lists them; `reelfx styles show NAME` prints one, including `notes` written for you).
+2. **Find the moment.** For a long video, transcribe once with `reelfx prep IN.mp4`, read `build/words_src.json`, and choose `--start/--end` seconds around one complete thought (8–40 s).
+3. **Choose hero words**: 1–3 words that carry the idea (for `cinematic`, two contrasting words: warm side first).
+4. **Build without rendering** and look at the snapshots:
+   ```bash
+   reelfx edit IN.mp4 --style cinematic --start 15.3 --end 24.6 --words "FAMILIAR,SURPRISING" --no-render
+   ```
+   Open `<work>/snapshots/*.png` (or `contact-sheet.jpg`). Check: is the face clear, is text readable and inside the frame, are hero words spelled right?
+5. **Fix by editing the plan**, never the generated HTML: `<work>/build/plan_fx_<effect>.json` or `plan_clean.json`
+   (word timings, hero words, colours, beats). Transcript mistakes: fix `build/words_src.json` (keep `t1 > t0`), then re-run with `--replan`.
+6. **Render**: the same command without `--no-render` (add `--draft` for a fast preview). Everything is cached, so re-runs take seconds until the render.
+
+## Commands
+
+| Command | Use |
+|---|---|
+| `reelfx edit IN.mp4 --style NAME` | edit with a preset; any flag you pass (`--format`, `--sfx`, `--no-captions`, `--words`, `--theme`) wins over the preset |
+| `reelfx fx EFFECT IN.mp4` | one 3D effect directly: `split` `timeline` `coil` (best), `helix` `orbit` `warp` `holo` `comic` `impact` |
+| `reelfx clean IN.mp4 --theme yellow` | giant word behind the head, bold karaoke captions, punch-ins |
+| `reelfx prep IN.mp4` | transcript, cuts and cutout only; prints the work folder |
+| `reelfx styles new NAME --from cinematic` | make a personal style in `~/.config/reelfx/styles/NAME.json`, then edit its JSON |
+
+Common flags: `--format 9:16|4:5|16:9|source`, `--start/--end` (source seconds), `--no-cut`, `--work DIR`, `--no-render`, `--draft`, `--replan`, `-o out.mp4`.
+
+## Style files
+
+```json
+{
+  "description": "what it looks like, one line",
+  "look": "fx",            // fx or clean
+  "effect": "split",       // for fx
+  "theme": "yellow",       // for clean
+  "format": "4:5",
+  "captions": true,
+  "sfx": 0.4,              // 0 mutes effect sounds
+  "words": ["OPTIONAL", "DEFAULT", "HEROES"],
+  "notes": "guidance for the agent using this style"
+}
+```
+
+## Rules of thumb
+
+- Keep the speaker's face clear: if a snapshot has text or 3D objects over the eyes, change the hero word timing or pick another style.
+- SFX stay under the voice (default 0.4). Don't raise them unless asked.
+- Downloaded clips: only edit footage the user has the right to use.
+- Rendering is CPU/GPU heavy (minutes). Run it in the background if your harness allows it.

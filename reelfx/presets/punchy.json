@@ -1,0 +1,5 @@
+{
+  "description": "Classic talking-head edit: giant word behind the head, bold karaoke captions, punch-ins, SFX on the beats. Vertical.",
+  "look": "clean", "theme": "yellow", "format": "9:16", "sfx": 0.5, "captions": true,
+  "notes": "Good default for any talking head. Change the theme for brand colours."
+}
