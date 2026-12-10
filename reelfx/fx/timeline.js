@@ -11,7 +11,7 @@ const add = (o, parent = scene) => (parent.add(o), o);
 const neon = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 const chrome = new THREE.MeshMatcapMaterial({ matcap: chromeMatcap(hex(A), hex(B)), side: THREE.DoubleSide, toneMapped: false });
 
-const DIR = new THREE.Vector3(1, 0.03, -0.42).normalize();   // across the frame, receding gently to the right
+const DIR = new THREE.Vector3(1, 0.03, -0.42).normalize();   // across the frame, receding gently to the right (tilts up in close-ups)
 const STEP = 1.25, LEN = 70, R0 = 0.42;                  // word spacing, pipe length, pipe radius (world units)
 const align = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), DIR);
 
@@ -73,7 +73,12 @@ run((t) => {
   const p = person(t), pl = pulse(t, FX.beats, 0.4);
   const slam = heroes.reduce((m, h) => { const a = t - h.t; return a >= 0 && a < 0.6 ? Math.max(m, 1 - a / 0.6) : m; }, 0);
   const grow = smooth((t - FX.intro) / 1.0);
-  const now = new THREE.Vector3(p.x + 0.3, p.neck + (p.top - p.neck) * 0.35, -2.6);   // behind the head, jaw height
+  // wide shot: a level pipe behind the head at jaw height. Close-up (head fills the frame): a level bar would read as a
+  // skewer through the mouth, so the pipe tilts into a diagonal that rises behind the head, from shoulder to temple.
+  const headH = p.top - p.neck, close = smooth((headH / VH - 0.17) / 0.1);
+  DIR.set(1, 0.03 + 0.62 * close, -0.42 + 0.12 * close).normalize();
+  align.setFromUnitVectors(new THREE.Vector3(1, 0, 0), DIR);
+  const now = new THREE.Vector3(p.x + 0.3 * (1 - close), p.neck + headH * (0.35 + 0.2 * close), -2.6);   // behind the head
   const f = idx(t);
   const at = (s, dy = 0) => now.clone().addScaledVector(DIR, s).add(new THREE.Vector3(0, dy, 0));
   // pipe: slides in at the start, rolls with the words (flutes and cables travel), kicks on hero slams
