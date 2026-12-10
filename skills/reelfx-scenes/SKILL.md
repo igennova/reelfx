@@ -13,8 +13,8 @@ reelfx scenes clip.mp4 --prompt "a neon arcade at night|a japanese tea room"
 
 How it works:
 - **Scene changes:** each hero word changes the scene. The ribbon draws in, the set swaps behind it, and the ribbon draws out. The order is set, paper, set, set, paper, and so on.
-- **Ribbon layers:** the ribbon is drawn in two layers. The upper swoop goes behind the cutout and the lower band crosses in front of the body.
-- **Paper scene:** off-white paper, the speaker as a black silhouette, and a headline made of the 1-2 words before the hero (Playfair italic) plus the hero word, huge.
+- **Ribbon:** a real 3D satin ribbon (Three.js, `reelfx/fx/ribbon.js`). A flat strip swept along a smooth curve twists as it travels (wide face-on, thin edge-on). A satin matcap shades it from chocolate to copper. The 3D core splits it at the person's depth, so it loops behind the head and crosses in front of the body.
+- **Paper scene:** off-white paper, the speaker as a high-contrast black-and-white portrait, the 1-2 words before the hero as a small Playfair italic line, and the hero word huge BEHIND the head.
 - **HUD:** yellow corner brackets lock onto the face using pose landmarks (the optional pose tracker; falls back to the matte), with mono readouts. Spoken numbers get a big mono stat ("10x").
 - **B-roll:** shots with nobody in frame (screen recordings, B-roll) play the real footage, and paper scenes avoid them.
 - **Relight:** the speaker gets the cinematic subject grade plus warmth, to match tungsten sets.

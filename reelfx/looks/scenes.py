@@ -117,9 +117,11 @@ def build(r, replan=False, captions=True, words=None, bgs=None, prompts=None):
       .bg {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; object-fit:cover; }}
       .paper {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; background:radial-gradient(ellipse at 50% 40%, #f7f4ec, {PAPER} 70%, #e4dfd3); }}
       .rib {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; overflow:visible; pointer-events:none; }}
-      #sil {{ filter:brightness(0); }}
+      #sil {{ filter:grayscale(1) contrast(2.1) brightness(0.5); }}
+      canvas.fx {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; pointer-events:none; }}
+      .hero-b {{ position:absolute; left:0; width:{W}px; text-align:center; color:{INK}; font-family:"Playfair", serif; font-style:italic; font-weight:800; line-height:0.9; white-space:nowrap; }}
       #shade {{ background:linear-gradient(180deg, rgba(0,0,0,.25), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 62%, rgba(0,0,0,.55)); }}
-      .hl {{ position:absolute; left:{round(W * 0.06)}px; right:{round(W * 0.06)}px; top:{round(H * 0.07)}px; text-align:center; color:{INK}; z-index:20; }}
+      .hl {{ position:absolute; left:{round(W * 0.06)}px; right:{round(W * 0.06)}px; top:{round(H * 0.1)}px; text-align:center; color:{INK}; z-index:20; }}
       .hl .lead {{ font-family:"Playfair", serif; font-style:italic; font-weight:600; font-size:{round(70 * k)}px; line-height:1; }}
       .hl .hero {{ font-family:"Playfair", serif; font-style:italic; font-weight:800; line-height:0.95; }}
       .cap {{ position:absolute; left:{round(W * 0.07)}px; right:{round(W * 0.07)}px; top:{round(H * 0.6)}px; text-align:center; z-index:22; color:#fff;
@@ -147,25 +149,30 @@ def build(r, replan=False, captions=True, words=None, bgs=None, prompts=None):
         js.append(f'tl.fromTo("#s{i}", {{scale:1.0}}, {{scale:1.06, duration:{d:.3f}, ease:"none"}}, {sc["t0"]:.3f});')
     body.append(f'      <video id="cam" class="clip full" src="assets/cam.mp4" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="3" data-has-audio="true" style="opacity:0"></video>')
     # 2. ribbons (behind layer), 3. the speaker (graded to the sets) + silhouette twin, 4. ribbons (front band)
-    grad = (f'<defs><linearGradient id="rg{{n}}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{RIB[0]}"/><stop offset=".45" stop-color="{RIB[1]}"/>'
-            f'<stop offset="1" stop-color="{RIB[2]}"/></linearGradient></defs>')
-    front = []
+    rib_cfg, paper_at = [], [[sc['t0'], sc['t1']] for sc in P['scenes'] if sc['kind'] == 'paper']
     for n, t in enumerate(P['ribbons']):
-        row = at(t)
-        path = ribbon_path(W, H, row[1], row[4] if len(row) > 4 else H * 0.4)
-        nxt = next((s for s in P['scenes'] if s['t0'] >= t - 0.01), None)
-        stay = nxt and nxt['kind'] == 'paper'
-        end = (nxt['t1'] if stay else t + 1.1)
-        for layer, extra in (('rb', ''), ('rf', f' style="clip-path:inset({round(H * 0.6)}px 0 0 0)"')):
-            svg = (f'<svg id="{layer}{n}" class="clip rib" data-start="{max(t - 0.45, 0):.3f}" data-duration="{end - max(t - 0.45, 0):.3f}" data-track-index="{(5 if layer == "rb" else 12) + n % 2}" '
-                   f'viewBox="0 0 {W} {H}"{extra}>{grad.format(n=f"{layer}{n}")}'
-                   f'<path d="{path}" pathLength="1" fill="none" stroke="url(#rg{layer}{n})" stroke-width="{round(W * 0.055)}" stroke-linecap="round"/>'
-                   f'<path d="{path}" pathLength="1" fill="none" stroke="rgba(255,236,200,.35)" stroke-width="{round(W * 0.012)}" stroke-linecap="round" transform="translate(-{round(W * 0.01)},-{round(W * 0.012)})"/></svg>')
-            (body if layer == 'rb' else front).append('      ' + svg)
-            js.append(f'tl.fromTo("#{layer}{n} path", {{strokeDasharray:1, strokeDashoffset:1}}, {{strokeDashoffset:0, duration:0.55, ease:"power2.inOut"}}, {max(t - 0.45, 0):.3f});')
-            if not stay:
-                js.append(f'tl.to("#{layer}{n} path", {{strokeDashoffset:-1, duration:0.5, ease:"power2.in"}}, {t + 0.5:.3f});')
+        if any(x - 0.3 <= t <= y for x, y in P.get('broll', [])):
+            continue                                    # the set change is hidden by b-roll anyway: no ribbon over it
+        nxt = next((x for x in P['scenes'] if x['t0'] >= t - 0.01), None)
+        stay = bool(nxt and nxt['kind'] == 'paper')
+        rib_cfg.append(dict(t=t, end=(nxt['t1'] if stay else t + 1.4), stay=stay))
         sounds.append((max(t - 0.45, 0), snd['whoosh'], 0.6, 0.35))
+    body.append(f'      <canvas id="back" class="fx" width="{W}" height="{H}" data-layout-allow-overlap></canvas>')
+    front = [f'      <canvas id="front" class="fx" width="{W}" height="{H}" data-layout-allow-overlap></canvas>']
+    os.makedirs(f'{A}/fx', exist_ok=True)
+    from ..util import PKG
+    for f in ('core.js', 'ribbon.js'):
+        shutil.copy(f'{PKG}/fx/{f}', f'{A}/fx/{f}')
+    hero_behind = []
+    for i, sc in enumerate(P['scenes']):                # the paper scene's giant word sits BEHIND the head
+        if sc['kind'] != 'paper':
+            continue
+        row = at(sc['t0'] + 0.4)
+        fs = round(min(260 * k, W * 0.92 / max(len(sc.get('hero', '')) * 0.48, 1)))
+        hero_behind.append(f'      <div id="hb{i}" class="clip hero-b" data-start="{sc["t0"]:.3f}" data-duration="{sc["t1"] - sc["t0"]:.3f}" data-track-index="7" '
+                           f'style="top:{max(round(row[2] - fs * 0.55), round(H * 0.12))}px;font-size:{fs}px">{html.escape(sc.get("hero", ""))}</div>')
+        js.append(f'tl.fromTo("#hb{i}", {{opacity:0, scale:1.25, filter:"blur(12px)"}}, {{opacity:1, scale:1, filter:"blur(0px)", duration:0.5, ease:"power3.out"}}, {sc["t0"] + 0.3:.3f});')
+    body += hero_behind
     body.append(f'      <video id="cut" class="clip full" src="assets/cutout.webm" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="8" muted data-layout-allow-occlusion{gattr}></video>')
     body.append(f'      <video id="sil" class="clip full" src="assets/cutout.webm" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="9" muted data-layout-allow-occlusion style="opacity:0"></video>')
     js.append('tl.set("#sil", {opacity:0}, 0); tl.set("#cam", {opacity:0}, 0);')
@@ -186,9 +193,9 @@ def build(r, replan=False, captions=True, words=None, bgs=None, prompts=None):
             continue
         fs = round(min(230 * k, W * 0.88 / max(len(sc.get('hero', '')) * 0.5, 1)))
         body.append(f'      <div id="h{i}" class="clip hl" data-start="{sc["t0"]:.3f}" data-duration="{sc["t1"] - sc["t0"]:.3f}" data-track-index="14">'
-                    f'<div class="lead">{html.escape(sc.get("lead", ""))}</div><div class="hero" style="font-size:{fs}px">{html.escape(sc.get("hero", ""))}</div></div>')
+                    f'<div class="lead">{html.escape(sc.get("lead", ""))}</div></div>')
         js += [f'tl.fromTo("#h{i} .lead", {{opacity:0, y:20}}, {{opacity:1, y:0, duration:0.35, ease:"power3.out"}}, {sc["t0"] + 0.05:.3f});',
-               f'tl.fromTo("#h{i} .hero", {{opacity:0, scale:1.25, filter:"blur(10px)"}}, {{opacity:1, scale:1, filter:"blur(0px)", duration:0.45, ease:"power3.out"}}, {sc["t0"] + 0.25:.3f});']
+               ]
     # face HUD + mono stat: the box comes from pose landmarks (nose/eyes/ears) when the pose tracker is set up
     face = None
     if P['hud']:
@@ -275,6 +282,8 @@ def build(r, replan=False, captions=True, words=None, bgs=None, prompts=None):
             body.append(f'      <div id="c{g_i}" class="clip cap" data-start="{max(t0 - 0.03, 0):.3f}" data-duration="{max(t1 - t0, 0.1):.3f}" data-track-index="{24 + g_i % 2}">{spans}</div>')
         js.append('document.querySelectorAll(".cap .w").forEach((w) => tl.fromTo(w, {opacity:0, y:14}, {opacity:1, y:0, duration:0.18, ease:"power2.out"}, Math.max(+w.dataset.t - 0.03, 0)));')
     body.append('      ' + project.audio_tags(sounds, dur))
+    cfg = dict(effect='ribbon', W=W, H=H, dur=dur, blend='normal', colors=list(RIB[:2]), beats=[], words=[], intro=0, track=trk, ribbons=rib_cfg, paperAt=paper_at)
+    body.append(f'      <script>window.FX = {json.dumps(cfg)};</script>\n      <script type="module" src="assets/fx/ribbon.js"></script>')
     project.write(work, project.page(W, H, dur, css, '\n'.join(body), js), 'reelfx-scenes')
     log(f'scenes: {len(P["scenes"])} scenes ({sum(s["kind"] == "paper" for s in P["scenes"])} paper), {len(P["ribbons"])} ribbon swaps, {len(P["hud"])} HUD locks')
     times = [0.6] + [s['t0'] + 0.5 for s in P['scenes'][1:]] + [h['t0'] + 0.4 for h in P['hud'][:2]] + [dur - 0.3]
