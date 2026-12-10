@@ -16,6 +16,8 @@ EFFECTS = {
     'coil':   dict(blend='screen', colors=['#4FE8FF', '#FFB23F'], bg='brightness(0.5) saturate(0.8)', title='Word Coil', bloom=0.85),
     'split':  dict(blend='normal', colors=['#FFB347', '#FF2BD6'], bg='brightness(0.7)', title='Split World', bloom=0.35, text='cinema'),
     'timeline': dict(blend='normal', colors=['#38E1FF', '#FF3FA4'], bg='brightness(0.5) saturate(0.8)', title='Chrome Timeline', bloom=0.45),
+    'xray':   dict(blend='normal', colors=['#7FE8FF', '#C8F6FF'], bg='none', title='Skeleton X-ray', text='cinema'),
+    'invisible': dict(blend='normal', colors=['#9FE8FF', '#FFFFFF'], bg='none', title='Invisible', text='cinema'),
     'helix':  dict(blend='screen', colors=['#36E7FF', '#FF3D9A'], bg='brightness(0.6) saturate(0.85)', title='DNA Helix', bloom=0.6, text='cinema'),
     'orbit':  dict(blend='normal', colors=['#FFC24B', '#5CE1FF'], bg='brightness(0.6) saturate(0.85)', title='Orbit'),
     'warp':   dict(blend='screen', colors=['#7FD8FF', '#FF6AD5'], bg='brightness(0.7)', title='Warp Tunnel', bloom=0.5, text='cinema'),
@@ -62,6 +64,76 @@ def frames(cam, times, b, trk, W, H, w=600):
                         '-vf', f'crop={side}:{side}:{x}:{y},scale={w}:{w}', '-q:v', '3', p], check=True)
         paths.append(f'assets/fx/panel{i}.jpg')
     return paths
+
+
+def pose_track(cam, b):
+    """MediaPipe pose landmarks for the cam (runs in the optional pose venv)."""
+    out = f'{b}/pose.json'
+    if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(cam):
+        return json.load(open(out))
+    py = os.path.expanduser(os.environ.get('REELFX_POSE_PY', '~/.reelfx/pose/bin/python'))
+    if not os.path.exists(py):
+        raise SystemExit('reelfx xray needs pose tracking: python3.12 -m venv ~/.reelfx/pose && ~/.reelfx/pose/bin/pip install mediapipe '
+                         '&& curl -L -o ~/.reelfx/pose_landmarker_lite.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task')
+    subprocess.run([py, f'{PKG}/pose_track.py', cam, out, '15'], check=True, stderr=subprocess.DEVNULL)
+    return json.load(open(out))
+
+
+def clean_plate(cam, cut, t0, t1, W, H, out, n=36):
+    """The empty room behind the speaker for one locked-off shot: per-pixel median of the frames where nobody covers
+    that pixel, holes (always covered) filled from the surroundings coarse-to-fine."""
+    w, h = W // 4, H // 4
+    stack = []
+    for k in range(n):
+        t = t0 + (t1 - t0) * (k + 0.5) / n
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{t:.3f}', '-i', cam, '-frames:v', '1', '-vf', f'scale={w}:{h}',
+                              '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True).stdout
+        if len(raw) < w * h * 3:
+            continue
+        img = np.frombuffer(raw, np.uint8).reshape(h, w, 3).astype(np.float32)
+        a, sc = alpha_at(cut, t, W, H, scale=4)
+        a = a[:h, :w]
+        m = a > 0.05
+        for _ in range(9):                                       # grow the person mask well past the edge: no halo / hoodie fringe
+            m = m | np.roll(m, 1, 0) | np.roll(m, -1, 0) | np.roll(m, 1, 1) | np.roll(m, -1, 1)
+        img[m] = np.nan
+        stack.append(img)
+    st = np.stack(stack)
+    plate = np.nanmedian(st, axis=0)
+    seen = np.mean(~np.isnan(st[..., 0]), axis=0)
+    plate[seen < 0.3] = np.nan                                   # rarely uncovered pixels are guesses: refill them smoothly
+
+    def fill(x):
+        hole = np.isnan(x[..., 0])
+        if not hole.any():
+            return x
+        if min(x.shape[:2]) <= 4:
+            x[hole] = np.nanmean(x.reshape(-1, 3), axis=0); return x
+        hh, ww = x.shape[0] // 2 * 2, x.shape[1] // 2 * 2
+        c = np.nanmean(x[:hh, :ww].reshape(hh // 2, 2, ww // 2, 2, 3), axis=(1, 3))
+        c = fill(c)
+        up = np.repeat(np.repeat(c, 2, 0), 2, 1)
+        up = np.pad(up, ((0, x.shape[0] - up.shape[0]), (0, x.shape[1] - up.shape[1]), (0, 0)), mode='edge')
+        x[hole] = up[hole]
+        return x
+    import warnings
+    hole = np.isnan(plate[..., 0])
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        plate = fill(plate)
+
+    def blur(x, r):                                              # separable box blur, 3 passes ~ gaussian
+        for _ in range(3):
+            for ax in (0, 1):
+                c = np.cumsum(np.pad(x, [(r + 1, r) if a == ax else (0, 0) for a in range(3)], mode='edge'), axis=ax)
+                x = (np.take(c, range(2 * r + 1, c.shape[ax]), axis=ax) - np.take(c, range(0, c.shape[ax] - 2 * r - 1), axis=ax)) / (2 * r + 1)
+        return x
+    soft = blur(plate, max(3, w // 9))                           # the guessed (always covered) area gets a smooth blend
+    m = np.clip(blur(hole[..., None].astype(np.float32).repeat(3, 2), max(2, w // 30)) * 1.6, 0, 1)
+    plate = plate * (1 - m) + soft * m
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-i', '-',
+                    '-vf', f'scale={W}:{H}:flags=bicubic,gblur=sigma=1.2', '-q:v', '3', out],
+                   input=np.clip(plate, 0, 255).astype(np.uint8).tobytes(), check=True)
 
 
 def build(r, effect='helix', replan=False, captions=True, words=None):
@@ -139,6 +211,21 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
                              f'tl.to("#hw{k}", {{scale:1.035, duration:{max(end - t0 - 0.7, 0.1):.3f}, ease:"none"}}, {t0 + 0.7:.3f});',
                              f'tl.fromTo("#hw{k} i", {{scaleX:0}}, {{scaleX:1, duration:0.8, ease:"power3.out"}}, {t0 + 0.1:.3f});',
                              f'tl.to("#hw{k}", {{opacity:0, filter:"blur(10px)", duration:0.3, ease:"power1.in"}}, {end - 0.2:.3f});']
+    if effect == 'xray':
+        pt = pose_track(f'{A}/cam.mp4', b)
+        cfg['pose'] = pt
+    if effect in ('xray', 'invisible'):          # windows: xray from the first hero on; invisible toggles on each hero
+        hs = [h['t'] for h in P.get('heroes', [])] or [x for x in P['beats'][:2]] or [dur * 0.3]
+        if effect == 'xray':
+            wins = [(max(hs[0] - 0.15, 0), dur)]
+        else:
+            wins, i = [], 0
+            while i < len(hs):                   # vanish on a hero word, come back on a later one (but stay gone >= 2.5 s)
+                a = hs[i] - 0.1
+                j = next((k for k in range(i + 1, len(hs)) if hs[k] - a >= 2.5), None)
+                e = hs[j] - 0.1 if j is not None else min(a + 3.0, dur)
+                wins.append((a, e)); i = (j + 1) if j is not None else len(hs)
+        P['windows'] = [[round(a, 3), round(e, 3)] for a, e in wins if e - a > 0.4]
     if effect == 'coil':
         cfg['turns'] = P.get('turns', 2.3)
         cfg['words'] = [dict(t=x['t'], word=x['word'].strip('-')) for x in P['words']]
@@ -149,7 +236,7 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
     snd = SFX.write_all(A)
     sounds = [(0.1, snd['riser'], 1.6, 0.25)] if effect not in ('impact', 'timeline') and not cine else []
     hit = {'split': ('click', 0.55), 'timeline': ('click', 0.5), 'coil': ('whoosh', 0.3), 'helix': ('click', 0.5), 'orbit': ('whoosh', 0.3), 'warp': ('whoosh', 0.4), 'holo': ('pop', 0.3),
-           'comic': ('punch', 0.4), 'impact': ('boom', 0.6)}[effect]
+           'comic': ('punch', 0.4), 'impact': ('boom', 0.6), 'xray': ('click', 0.45), 'invisible': ('click', 0.4)}[effect]
     for t in ([x['t'] for x in P['impacts']] if effect == 'impact' else [x['t'] for x in P['heroes']] if effect == 'timeline' or cine else P['beats']):
         sounds.append((max(t - (0.08 if hit[0] == 'whoosh' else 0), 0), snd[hit[0]], 2.4 if hit[0] == 'boom' else 0.5, hit[1]))
     if effect == 'timeline':
@@ -170,6 +257,51 @@ def build(r, effect='helix', replan=False, captions=True, words=None):
     if effect == 'comic':                          # halftone print texture on the background plate only
         pre = (f'<div id="dots" class="clip" data-start="0" data-duration="{dur:.3f}" data-track-index="2" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;'
                f'background:radial-gradient(circle, rgba(0,0,0,.55) 1.6px, rgba(0,0,0,0) 2.4px) 0 0/9px 9px;mix-blend-mode:multiply;opacity:.55"></div>')
+    if effect == 'xray':                         # dark room + negative body + skeleton, revealed by a scanner sweep
+        xr = 'class="clip xr" data-start="0" data-duration="%.3f" data-layout-allow-overlap' % dur
+        extra = (f'<div id="xdark" {xr} data-track-index="12" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;background:radial-gradient(ellipse at 50% 40%, rgba(6,26,44,.86), rgba(1,6,14,.95))"></div>'
+                  f'<video id="cutx" {xr} src="assets/cutout.webm" data-media-start="0" data-track-index="13" muted data-layout-allow-occlusion style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;object-fit:cover;'
+                  f'filter:grayscale(1) invert(1) brightness(0.55) contrast(1.6) sepia(1) hue-rotate(160deg) saturate(2.2);mix-blend-mode:screen;opacity:.85"></video>'
+                  f'<canvas id="bones" {xr} data-track-index="14" width="{W}" height="{H}" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;mix-blend-mode:screen"></canvas>'
+                  f'<div id="xgrid" {xr} data-track-index="15" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;background:repeating-linear-gradient(0deg, rgba(127,232,255,.07) 0 1px, rgba(0,0,0,0) 1px 6px);mix-blend-mode:screen"></div>'
+                  f'<div id="xscan" class="clip" data-start="0" data-duration="{dur:.3f}" data-track-index="16" style="position:absolute;left:0;top:0;width:{W}px;height:{max(3, round(H * 0.004))}px;background:#dffaff;box-shadow:0 0 18px 6px {P["colors"][0]}, 0 0 60px 18px {P["colors"][0]}88;opacity:0"></div>') + extra
+        for a, e in P['windows']:
+            js += [f'tl.fromTo(".xr", {{clipPath:"inset(0 0 100% 0)"}}, {{clipPath:"inset(0 0 0% 0)", duration:0.7, ease:"power2.inOut"}}, {a:.3f});',
+                   f'tl.fromTo("#xscan", {{y:0, opacity:1}}, {{y:{H}, duration:0.7, ease:"power2.inOut", immediateRender:false}}, {a:.3f});',
+                   f'tl.set("#xscan", {{opacity:0}}, {a + 0.72:.3f});']
+            if e < dur - 0.05:
+                js.append(f'tl.to(".xr", {{clipPath:"inset(100% 0 0 0)", duration:0.5, ease:"power2.in"}}, {e - 0.5:.3f});')
+            sounds.append((max(a - 0.05, 0), snd['shimmer'], 1.0, 0.35))
+        for h in P.get('heroes', [])[1:]:            # later hero words: the X-ray flickers like a failing screen
+            js.append(f'tl.to(".xr", {{keyframes:[{{opacity:0.3,duration:0.04}},{{opacity:1,duration:0.04}},{{opacity:0.5,duration:0.03}},{{opacity:1,duration:0.08}}]}}, {h["t"]:.3f});')
+        js.insert(0, 'tl.set(".xr", {clipPath:"inset(0 0 100% 0)"}, 0); tl.set("#xscan", {opacity:0}, 0);')
+    if effect == 'invisible':                    # clean plate over the speaker + glowing outline + refraction ghost
+        from ..prep import shot_cuts, to_cut
+        cuts = r.get('shots') or [to_cut(t, r['segs'], dur) for t in shot_cuts(r['src'], 0.25)] if r.get('segs') else []
+        shots = [0.0] + sorted(t for t in set(round(x, 2) for x in cuts) if 0.3 < t < dur - 0.3) + [dur]
+        os.makedirs(f'{A}/fx', exist_ok=True)
+        inv = ''                                 # cloak layers sit under the hero titles
+        for k, (a, e) in enumerate(P['windows']):
+            si = max(i for i in range(len(shots) - 1) if shots[i] <= a + 0.05)
+            pf_img = f'{A}/fx/plate{si}.jpg'
+            if not os.path.exists(pf_img) or os.path.getmtime(pf_img) < os.path.getmtime(f'{A}/cutout.webm'):
+                clean_plate(f'{A}/cam.mp4', f'{A}/cutout.webm', shots[si], shots[si + 1], W, H, pf_img)
+            e = min(e, shots[si + 1])
+            inv += (f'<img id="plate{k}" class="clip" src="assets/fx/plate{si}.jpg" data-start="{a:.3f}" data-duration="{e - a:.3f}" data-track-index="{12 + k % 2}" '
+                      f'style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;object-fit:cover">'
+                      f'<video id="ghost{k}" class="clip" src="assets/cutout.webm" data-start="{a:.3f}" data-media-start="{a:.3f}" data-duration="{e - a:.3f}" data-track-index="{14 + k % 2}" muted data-layout-allow-occlusion '
+                      f'style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;object-fit:cover;filter:brightness(0) drop-shadow(0 0 {max(2, W // 400)}px #dff8ff) drop-shadow(0 0 {W // 90}px {P["colors"][0]});mix-blend-mode:screen"></video>'
+                      f'<video id="refr{k}" class="clip" src="assets/cutout.webm" data-start="{a:.3f}" data-media-start="{a:.3f}" data-duration="{e - a:.3f}" data-track-index="{16 + k % 2}" muted data-layout-allow-occlusion '
+                      f'style="position:absolute;left:{W // 160}px;top:0;width:{W}px;height:{H}px;object-fit:cover;filter:grayscale(1) blur({max(2, W // 300)}px) contrast(1.8);mix-blend-mode:overlay;opacity:0.16"></video>')
+            js += [f'tl.fromTo("#plate{k}", {{clipPath:"inset(100% 0 0 0)"}}, {{clipPath:"inset(0% 0 0 0)", duration:0.8, ease:"power2.inOut"}}, {a:.3f});',
+                   f'tl.fromTo("#ghost{k}", {{opacity:1}}, {{opacity:0.35, duration:1.2, ease:"power2.out"}}, {a:.3f});',
+                   f'tl.to("#ghost{k}", {{keyframes:[{{opacity:0.15,duration:0.6}},{{opacity:0.4,duration:0.5}},{{opacity:0.2,duration:0.7}}], repeat:-1, yoyo:true}}, {a + 1.2:.3f});']
+            if e < dur - 0.05:                   # reappear: the plate wipes away top to bottom with a flash of the outline
+                js += [f'tl.to("#plate{k}", {{clipPath:"inset(0 0 100% 0)", duration:0.6, ease:"power2.inOut"}}, {e - 0.6:.3f});',
+                       f'tl.to("#ghost{k}", {{opacity:1, duration:0.15}}, {e - 0.6:.3f});']
+                sounds.append((max(e - 0.65, 0), snd['shimmer'], 1.0, 0.3))
+            sounds.append((max(a - 0.05, 0), snd['shimmer'], 1.0, 0.35))
+        extra = inv + extra
     if 'swap' in P and effect in ('warp', 'holo'):
         sw = P['swap']
         c1 = P['colors'][0]

@@ -14,6 +14,8 @@ The trick: every effect is a real Three.js scene split at the speaker's depth. O
 | **Word Coil** | A glowing 3D spiral made of your own words: each word lands at your collar as you say it, and everything said winds up around you and behind your head (neon rails, sparks, bloom) | `reelfx fx coil clip.mp4` |
 | **Warp Tunnel** | Just before your first hero word the room flashes away and you hyper-jump through a tunnel of light; every hero word is another jump (shockwave ring, the tunnel shifts to its colour). Streaks rush past in front of you but never cross your face. Cinematic text | `reelfx fx warp clip.mp4 --words "FAMILIAR,SURPRISING"` |
 | **DNA Helix** | Two ribbons of light twist around you over a soft nebula, behind your head and in front of your body (fading away over your face); hero words flare it in their colour and send a surge up the helix. Cinematic text | `reelfx fx helix clip.mp4 --words "FAMILIAR,SURPRISING"` |
+| **Skeleton X-ray** | A scanner sweep turns the shot into an X-ray: dark room, glowing negative body, and a radiograph skeleton that follows your real pose (MediaPipe) | `reelfx fx xray clip.mp4 --words "SMART,CREATIVE"` |
+| **Invisible** | You dissolve away on a hero word; only a refracting ghost with a glowing outline stays over the empty room (a clean plate rebuilt from the footage), then you come back | `reelfx fx invisible clip.mp4 --words "VANISH,BACK"` |
 
 **Experimental** (older, not yet at the same quality bar):
 
@@ -90,6 +92,23 @@ Environment (all optional):
 | `REELFX_SFX` | effect sound volume, 0 to 1 (default `0.4`, sits under the voice; `0` mutes SFX) |
 | `REELFX_STYLES` | folder for your own styles (default `~/.config/reelfx/styles`) |
 | `REELFX_HYPERFRAMES` | HyperFrames CLI version for npx (default `hyperframes@0.9.46`) |
+
+## The editor brain
+
+reelfx doesn't just apply effects, it decides like an editor:
+
+```bash
+reelfx plan clip.mp4                      # cuts (fillers, retakes), hook score, hero words, moments, SFX/VFX cues, best look, best clips
+reelfx edit clip.mp4 --style creator --smart --words "A,B"   # apply: smart cut + every SFX/VFX cue on top of the look
+```
+
+- Moments map to sounds and overlays by meaning: money gets cha-ching, "wait, what?" gets a record scratch, AI gets keyboard typing plus a HUD, the big reveal gets a riser and the one cinematic boom, speed gets speed lines, a win gets confetti.
+- The rules come from a real editor's library notes: rotate swooshes, at most one boom per video, no SFX on sincere lines.
+- The plan is `build/edl.json`, which you or your agent can edit before rendering.
+- **Asset library:** `reelfx library add ~/my-sfx` indexes your own SFX/VFX folders (their README tables become searchable meanings).
+- `reelfx assets search "glass break"` finds the best match; `reelfx assets fetch "glass break" --kind sfx` downloads a CC0 sound from Freesound (`FREESOUND_API_KEY`) or a Pixabay overlay (`PIXABAY_API_KEY`), with the licence saved next to it.
+- Media is never committed to this repo.
+- The full editing playbook for agents is [skills/reelfx-editor](skills/reelfx-editor/SKILL.md).
 
 ## Styles
 

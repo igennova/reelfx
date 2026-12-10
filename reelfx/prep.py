@@ -298,7 +298,7 @@ def alpha_at(path, t, W, H, scale=8):
 
 
 # ---------------------------------------------------------------- entry point
-def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=None, smart=False):
+def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=None, smart=False, lock=False):
     src = os.path.abspath(src)
     b, assets = f'{work}/build', f'{work}/assets'
     os.makedirs(b, exist_ok=True); os.makedirs(assets, exist_ok=True)
@@ -336,6 +336,11 @@ def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=No
         segs = nxt
     m, dur = cutmap(segs)
     cx = speaker_x(src, b, info) if info['w'] / info['h'] > W / H + 0.01 else 0.5
+    if lock and isinstance(cx, list):                   # locked-off camera inside each shot (effects that need a still background)
+        med = {}
+        for t, x, k in cx:
+            med.setdefault(k, []).append(x)
+        cx = [[t, round(sorted(med[k])[len(med[k]) // 2], 3), k] for t, x, k in cx]
     render_cam(src, b, assets, info, segs, W, H, cx)
     cw = []
     for w in words:
@@ -346,4 +351,11 @@ def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=No
     log(f'{fmt} {W}x{H}: {info["dur"]:.1f}s -> {dur:.1f}s after silence cut, {len(cw)} words')
     if cut_person:
         cutout(b, assets, W, H)
-    return dict(W=W, H=H, dur=dur, words=cw, work=work, assets=assets, build=b, src=src, segs=m, src_words=words, cuts=cuts)
+    shots = []                                          # output times where the camera shot changes
+    if isinstance(cx, list):
+        prev = None
+        for t, x, k in cx:
+            if k != prev and t > 0:
+                shots.append(to_cut(t, m, dur))
+            prev = k
+    return dict(W=W, H=H, dur=dur, words=cw, work=work, assets=assets, build=b, src=src, segs=m, src_words=words, cuts=cuts, shots=shots)

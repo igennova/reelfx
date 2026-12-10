@@ -11,6 +11,11 @@ reelfx doctor          # every dependency, with the exact fix for anything missi
 reelfx doctor --fix    # also downloads a Whisper model if none is found
 ```
 
+## Think first: the editor brain
+
+Before choosing anything, run `reelfx plan IN.mp4`: it tells you what to cut, how strong the hook is, the hero words, every SFX/VFX cue with a reason, and which look fits.
+Then build with `--smart` to apply it. The full playbook (when to cut, which sound for which moment, when to stay quiet) is `skills/reelfx-editor/SKILL.md`. Read it.
+
 ## The loop
 
 1. **Pick a style** (`reelfx styles` lists them; `reelfx styles show NAME` prints one, including `notes` written for you).

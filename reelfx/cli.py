@@ -65,7 +65,7 @@ def main(argv=None):
     w.add_argument('--seed', type=int, default=7)
     w.add_argument('--no-captions', action='store_true')
 
-    f = sub.add_parser('fx', help='3D effects: split | timeline | coil | warp | helix  (experimental: orbit | holo | comic | impact)'); f.add_argument('effect', choices=['split', 'timeline', 'coil', 'helix', 'orbit', 'warp', 'holo', 'comic', 'impact'])
+    f = sub.add_parser('fx', help='3D effects: split | timeline | coil | warp | helix | xray | invisible  (experimental: orbit | holo | comic | impact)'); f.add_argument('effect', choices=['split', 'timeline', 'coil', 'helix', 'xray', 'invisible', 'orbit', 'warp', 'holo', 'comic', 'impact'])
     common(f)
     f.add_argument('--no-captions', action='store_true')
     f.add_argument('--words', help='comma-separated words for impact/orbit (default: picked from the transcript)')
@@ -192,7 +192,8 @@ def main(argv=None):
         else:
             print(work)
         return
-    r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end, smart=a.smart)
+    r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end, smart=a.smart,
+                     lock=a.cmd == 'fx' and a.effect == 'invisible')
     if look == 'prep':
         print(work); return
     if a.cmd == 'fx':

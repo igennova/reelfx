@@ -9,7 +9,7 @@ import glob, json, os, shutil, sys
 BUILTIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'presets')
 USER = os.path.expanduser(os.environ.get('REELFX_STYLES', '~/.config/reelfx/styles'))
 KEYS = {'description', 'look', 'effect', 'theme', 'format', 'sfx', 'captions', 'words', 'notes'}
-FX = ['split', 'timeline', 'coil', 'helix', 'orbit', 'warp', 'holo', 'comic', 'impact']
+FX = ['split', 'timeline', 'coil', 'helix', 'xray', 'invisible', 'orbit', 'warp', 'holo', 'comic', 'impact']
 
 
 def all_styles():

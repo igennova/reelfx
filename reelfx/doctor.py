@@ -78,6 +78,16 @@ def main(fix=False):
         v = _ver(['npx', '--yes', HF, '--version'])
         check('hyperframes', bool(v), f'{HF} {v}'.strip(), 'needs network the first time: npx --yes ' + HF + ' --version')
 
+    pose = os.path.exists(os.path.expanduser('~/.reelfx/pose/bin/python')) and os.path.exists(os.path.expanduser('~/.reelfx/pose_landmarker_lite.task'))
+    check('pose tracker', pose, 'ready' if pose else 'not set up (only for fx xray)',
+          'python3.12 -m venv ~/.reelfx/pose && ~/.reelfx/pose/bin/pip install mediapipe && curl -L -o ~/.reelfx/pose_landmarker_lite.task '
+          'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task', optional=True)
+    from . import library
+    n = len(library.index())
+    check('asset library', True, f'{n} assets ({len(library.dirs())} folders)' + ('' if library.dirs() else ' - add yours: reelfx library add DIR'))
+    for k, what in (('FREESOUND_API_KEY', 'fetch SFX'), ('PIXABAY_API_KEY', 'fetch VFX overlays')):
+        check(k.lower().replace('_api_key', ' key'), bool(os.environ.get(k)), 'set' if os.environ.get(k) else f'not set (only to {what})',
+              f'free key, then export {k}=...', optional=True)
     flux = shutil.which('mflux-generate') or os.path.exists(os.path.expanduser('~/.venvs/flux/bin/mflux-generate'))
     check('mflux', flux, 'found' if flux else 'not found (only for worldswap --prompt)', 'pip install mflux', optional=True)
     gain = os.environ.get('REELFX_SFX', '0.4 (default)')
