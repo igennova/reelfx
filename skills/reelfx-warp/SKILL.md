@@ -1,6 +1,6 @@
 ---
 name: reelfx-warp
-description: reelfx 3D effect "Warp Tunnel" for talking-head clips: on a beat the room flashes away and you hyper-jump through a tunnel of light streaks and rings; streaks rush past in front of you, with speed bursts and roll on every beat and a rim glow on you. Use when the user asks for warp, hyperspace, light-speed tunnel, fly through space, jump to warp, or names reelfx warp.
+description: reelfx 3D effect "Warp Tunnel" for talking-head clips: just before the first hero word the room flashes away and you hyper-jump through a tunnel of light streaks and rings; every hero word is another jump (speed burst, shockwave ring, the tunnel shifts to its colour); streaks in front never cross your face. Cinematic text: letterbox, blur-in titles, film subtitles. Use when the user asks for warp, hyperspace, light-speed tunnel, fly through space, jump to warp, or names reelfx warp.
 ---
 
 # reelfx warp: Warp Tunnel
@@ -8,7 +8,7 @@ description: reelfx 3D effect "Warp Tunnel" for talking-head clips: on a beat th
 On a beat the room flashes away and you hyper-jump through a tunnel of light streaks and rings; streaks rush past in front of you, with speed bursts and roll on every beat and a rim glow on you. Built with Three.js inside HyperFrames, split around the person cutout so 3D passes in front of and behind the speaker.
 
 ```bash
-reelfx fx warp INPUT.mp4 -o OUTPUT.mp4 [--format 9:16|16:9|source] [--start S --end S] [--no-captions]
+reelfx fx warp INPUT.mp4 -o OUTPUT.mp4 [--format 9:16|16:9|source] [--start S --end S] [--words "HERO,WORDS"] [--no-captions]
 ```
 
 ## Work loop

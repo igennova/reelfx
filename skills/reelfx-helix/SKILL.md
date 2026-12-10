@@ -1,14 +1,14 @@
 ---
 name: reelfx-helix
-description: reelfx 3D effect "DNA Helix" for talking-head clips: a double helix of light (glowing strands, rungs and drifting glyphs from your own words) twisting around your body, passing in front of your face and behind your head; it spins harder and flares on every beat. Use when the user asks for DNA helix, double helix, spiral of light around me, strands wrapping around me, or names reelfx helix.
+description: reelfx 3D effect "DNA Helix" for talking-head clips: two continuous ribbons of light twist around you over a soft nebula, behind your head and in front of your body (the front fades away over your face); hero words make it flare in their colour, spin and send a surge up the helix. Cinematic text: letterbox, blur-in titles, film subtitles. Use when the user asks for DNA helix, double helix, spiral of light around me, strands wrapping around me, or names reelfx helix.
 ---
 
 # reelfx helix: DNA Helix
 
-A double helix of light (glowing strands, rungs and drifting glyphs from your own words) twisting around your body, passing in front of your face and behind your head; it spins harder and flares on every beat. Built with Three.js inside HyperFrames, split around the person cutout so 3D passes in front of and behind the speaker.
+Two continuous ribbons of light twist around you over a soft nebula; the front half fades away over your face. Hero words (`--words "A,B"`) flare the helix in their colour and appear as cinematic titles. Built with Three.js inside HyperFrames, split around the person cutout so 3D passes in front of and behind the speaker.
 
 ```bash
-reelfx fx helix INPUT.mp4 -o OUTPUT.mp4 [--format 9:16|16:9|source] [--start S --end S] [--no-captions]
+reelfx fx helix INPUT.mp4 -o OUTPUT.mp4 [--format 9:16|16:9|source] [--start S --end S] [--words "HERO,WORDS"] [--no-captions]
 ```
 
 ## Work loop

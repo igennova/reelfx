@@ -12,9 +12,14 @@ The trick: every effect is a real Three.js scene split at the speaker's depth. O
 | **Split World** | A glowing seam tears open behind your head: a warm golden world on one side, a glitchy neon world on the other; on each hero word its world floods the frame. Cinematic text: letterbox, thin wide-tracked titles that blur into focus, film subtitles | `reelfx fx split clip.mp4 --words "FAMILIAR,SURPRISING"` |
 | **Chrome Timeline** | A big twisted silver pipe (wound with chrome cables) runs behind you and rolls as you talk; every word stands on it as a chrome milestone, and hero words fly out from behind you and slam in as chrome lettering (halo shockwave, sparks, soft clicks) | `reelfx fx timeline clip.mp4 --words "FAMILIAR,SURPRISING"` |
 | **Word Coil** | A glowing 3D spiral made of your own words: each word lands at your collar as you say it, and everything said winds up around you and behind your head (neon rails, sparks, bloom) | `reelfx fx coil clip.mp4` |
-| **DNA Helix** | A double helix of light twists around you, in front of your face and behind your head; it spins harder on every beat | `reelfx fx helix clip.mp4` |
+| **Warp Tunnel** | Just before your first hero word the room flashes away and you hyper-jump through a tunnel of light; every hero word is another jump (shockwave ring, the tunnel shifts to its colour). Streaks rush past in front of you but never cross your face. Cinematic text | `reelfx fx warp clip.mp4 --words "FAMILIAR,SURPRISING"` |
+| **DNA Helix** | Two ribbons of light twist around you over a soft nebula, behind your head and in front of your body (fading away over your face); hero words flare it in their colour and send a surge up the helix. Cinematic text | `reelfx fx helix clip.mp4 --words "FAMILIAR,SURPRISING"` |
+
+**Experimental** (older, not yet at the same quality bar):
+
+| Effect | What it does | Command |
+|---|---|---|
 | **Orbit** | Tilted rings, planets with light trails, and the words you say flying in to circle your head | `reelfx fx orbit clip.mp4` |
-| **Warp Tunnel** | On a beat the room flashes away and you hyper-jump through a light tunnel; streaks rush past in front of you | `reelfx fx warp clip.mp4` |
 | **Hologram Grid** | The room de-rezzes into a neon holodeck (grid floor, horizon, wireframes); you flicker into a hologram with laser scans | `reelfx fx holo clip.mp4` |
 | **Comic Panels** | Your own key moments become inked comic panels that burst out from behind you and stack up in 3D | `reelfx fx comic clip.mp4` |
 | **Impact Letters** | Heavy 3D chrome letters slam down behind your head on key words: sparks, dust, molten cracks, frame shake | `reelfx fx impact clip.mp4` |
@@ -84,7 +89,7 @@ Environment (all optional):
 A style is one JSON file that bundles a whole edit: effect, format, captions, SFX level and notes for the agent.
 
 ```bash
-reelfx styles                                   # cinematic, chrome, glow, punchy (+ yours)
+reelfx styles                                   # cinematic, chrome, glow, hyperjump, punchy (+ yours)
 reelfx edit clip.mp4 --style cinematic --words "FAMILIAR,SURPRISING"
 reelfx styles new mine --from cinematic         # -> ~/.config/reelfx/styles/mine.json, edit it, then --style mine
 ```
@@ -94,6 +99,7 @@ reelfx styles new mine --from cinematic         # -> ~/.config/reelfx/styles/min
 | `cinematic` | Split World, letterbox, film subtitles | 4:5 |
 | `chrome` | Chrome Timeline, hero words slam in | 16:9 |
 | `glow` | Word Coil | 9:16 |
+| `hyperjump` | Warp Tunnel, a jump on every hero word | 9:16 |
 | `punchy` | giant word + bold karaoke captions + punch-ins | 9:16 |
 
 Using Cursor, Codex or another agent instead of Claude Code? Point it at [AGENTS.md](AGENTS.md).

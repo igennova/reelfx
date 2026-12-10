@@ -1,0 +1,5 @@
+{
+  "description": "Sci-fi energy: the room flashes away and the speaker hyper-jumps through a light tunnel on each hero word. Cinematic text. Vertical.",
+  "look": "fx", "effect": "warp", "format": "9:16", "sfx": 0.4, "captions": true,
+  "notes": "Pick 1-3 hero words with --words; the first one triggers the jump, each one after is another jump."
+}

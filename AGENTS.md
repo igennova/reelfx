@@ -30,7 +30,7 @@ reelfx doctor --fix    # also downloads a Whisper model if none is found
 | Command | Use |
 |---|---|
 | `reelfx edit IN.mp4 --style NAME` | edit with a preset; any flag you pass (`--format`, `--sfx`, `--no-captions`, `--words`, `--theme`) wins over the preset |
-| `reelfx fx EFFECT IN.mp4` | one 3D effect directly: `split` `timeline` `coil` (best), `helix` `orbit` `warp` `holo` `comic` `impact` |
+| `reelfx fx EFFECT IN.mp4` | one 3D effect directly: `split` `timeline` `coil` `warp` `helix` (polished), `orbit` `holo` `comic` `impact` (experimental) |
 | `reelfx clean IN.mp4 --theme yellow` | giant word behind the head, bold karaoke captions, punch-ins |
 | `reelfx prep IN.mp4` | transcript, cuts and cutout only; prints the work folder |
 | `reelfx styles new NAME --from cinematic` | make a personal style in `~/.config/reelfx/styles/NAME.json`, then edit its JSON |
