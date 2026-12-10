@@ -52,7 +52,7 @@ def render(style, groups, W, H, keys=(), prefix='tx', dur_end=1e9, track=60, sto
     if style == 'bold':
         css = f'''      .{P} {{ {box} font-family:"Montserrat"; font-weight:900; font-size:{round(74 * k)}px; line-height:1.05; text-transform:uppercase; color:#fff;
                -webkit-text-stroke:{max(2, round(5 * k))}px #000; paint-order:stroke fill; text-shadow:0 6px 18px rgba(0,0,0,.5); }}
-      .{P} .w {{ display:inline-block; margin:0 0.12em; }}'''
+      .{P} .w {{ display:inline-block; margin:0 0.2em; }}'''
         js.append(f'document.querySelectorAll(".{P} .w").forEach((w) => {{ tl.set(w, {{color:"#FFD400", scale:1.08}}, +w.dataset.t); tl.set(w, {{color:"#ffffff", scale:1}}, +w.dataset.e); }});')
     elif style == 'cinema':
         css = f'''      .{P} {{ {box} font-family:"Montserrat"; font-weight:500; font-size:{round(44 * k)}px; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.7); }}

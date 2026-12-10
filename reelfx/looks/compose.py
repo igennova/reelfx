@@ -16,6 +16,15 @@ from ..util import log
 from .common import groups, clean
 from . import textfx
 
+BODY = {'neon', 'aura', 'echo', 'focus', 'bgcolor', 'xray'}     # need the person cutout
+THREED = {'helix', 'coil'}                                     # 3D modules switched on only inside their ranges
+BGCOLORS = ['linear-gradient(160deg,#ff5f6d,#ffc371)', 'linear-gradient(160deg,#4776e6,#8e54e9)', 'linear-gradient(160deg,#11998e,#38ef7d)', 'linear-gradient(160deg,#141e30,#243b55)']
+
+
+def needs_cutout(edits):
+    return any(s.get('type') in BODY | THREED for s in edits.get('segments', []))
+
+
 OVERLAY_SFX = {'confetti': 'pop', 'explosion': 'boom', 'fire': 'whoosh', 'glitch': 'glitch', 'light': 'shimmer', 'speed': 'swoosh'}
 
 
@@ -41,6 +50,12 @@ def build(r, edits, captions=True):
     body = ['      <div id="stage">',
             f'      <video id="cam" class="clip full" src="assets/cam.mp4" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="1" data-has-audio="true"></video>',
             '      </div>']
+    behind, front, tr = [], [], [100]                    # layers under / over the person cutout, inside the zoomable stage
+    def T():
+        tr[0] += 1; return tr[0]
+    cut = lambda a, z, style, ms=None, cls='': (f'<video class="clip full {cls}" src="assets/cutout.webm" data-start="{a:.3f}" data-media-start="{a if ms is None else ms:.3f}" '
+                                                f'data-duration="{z - a:.3f}" data-track-index="{T()}" muted data-layout-allow-occlusion style="{style}"></video>')
+    three = None
     js, sounds = ['tl.set("#stage", {scale:1, x:0, y:0}, 0);'], []
     # captions: text segments own their words; the base style takes the rest
     text_segs = [s for s in segs if s['type'] == 'text']
@@ -72,6 +87,31 @@ def build(r, edits, captions=True):
             kf = ','.join(f'{{x:{amp * p:.1f}, y:{amp * q:.1f}, duration:0.04}}' for p, q in [(1, -1), (-1, 0.8), (0.7, 0.6), (-0.5, -0.5), (0.3, 0.3), (0, 0)])
             js.append(f'tl.to("#stage", {{keyframes:[{kf}], repeat:{max(0, int((z - a) / 0.24) - 1)}}}, {a:.3f});')
             sounds.append((a, snd['punch'], 0.4, 0.35))
+        elif s['type'] == 'neon':
+            col = s.get('color', '#ff2bd6')
+            behind.append(cut(a, z, f'filter:brightness(0) drop-shadow(0 0 {max(3, W // 250)}px #fff) drop-shadow(0 0 {W // 60}px {col}) drop-shadow(0 0 {W // 25}px {col}) drop-shadow(0 0 {W // 14}px {col})'))
+            sounds.append((a, snd['shimmer'], 0.8, 0.25))
+        elif s['type'] == 'aura':
+            behind.append(cut(a, z, 'filter:brightness(0) drop-shadow(0 0 ' + str(W // 22) + 'px #8a3cff) drop-shadow(0 0 ' + str(W // 10) + 'px #ff3cc8) blur(' + str(W // 60) + 'px);transform:scale(1.08);transform-origin:50% 60%', cls=f'au{i}'))
+            js.append(f'tl.fromTo(".au{i}", {{opacity:0.45}}, {{opacity:1, duration:0.6, repeat:{max(1, int((z - a) / 0.6))}, yoyo:true, ease:"sine.inOut"}}, {a:.3f});')
+            sounds.append((a, snd['shimmer'], 0.8, 0.25))
+        elif s['type'] == 'echo':
+            for e, (lag, op, hue) in enumerate([(0.12, 0.6, 150), (0.24, 0.42, 270), (0.36, 0.25, 150)]):
+                behind.append(cut(a, z, f'opacity:{op + 0.15};filter:sepia(1) saturate(6) hue-rotate({hue}deg) brightness(1.05)', ms=max(a - lag, 0)))
+        elif s['type'] == 'focus':
+            behind.append(f'<video class="clip full" src="assets/cam.mp4" data-start="{a:.3f}" data-media-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{T()}" muted '
+                          f'style="filter:blur({W // 70}px) brightness(0.55) saturate(0.8);transform:scale(1.05)"></video>')
+        elif s['type'] == 'bgcolor':
+            behind.append(f'<div class="clip full" data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{T()}" style="background:{BGCOLORS[i % len(BGCOLORS)]}"></div>')
+            sounds.append((a, snd['whoosh'], 0.5, 0.3))
+        elif s['type'] == 'xray':
+            front.append(f'<div class="clip full" data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{T()}" style="background:radial-gradient(ellipse at 50% 40%, rgba(6,26,44,.86), rgba(1,6,14,.95))"></div>')
+            front.append(cut(a, z, 'filter:grayscale(1) invert(1) brightness(0.55) contrast(1.6) sepia(1) hue-rotate(160deg) saturate(2.2);mix-blend-mode:screen;opacity:.9'))
+            sounds.append((a, snd['shimmer'], 0.8, 0.3))
+        elif s['type'] in THREED:
+            if three and three != s['type']:
+                log(f'custom: one 3D effect per video; skipping {s["type"]} (already using {three})'); continue
+            three = s['type']
         elif s['type'] == 'bw':
             body.append(f'      <div class="clip bw" data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{20 + i % 2}"></div>')
         elif s['type'] == 'title' and s.get('text'):
@@ -92,6 +132,36 @@ def build(r, edits, captions=True):
                 hit = library.search(sq, 'sfx', n=1)
                 if hit:
                     vfx[-1]['sfx'] = hit[0]
+    if behind or front or three:                         # rebuild the stage: cam, behind layers, (3D back), person, (3D front), front layers
+        stage = [body[1]] + ['      ' + x for x in behind]
+        if three:
+            stage.append(f'      <canvas id="back" class="fx" width="{W}" height="{H}"></canvas>')
+        stage.append(f'      <video id="cut" class="clip full" src="assets/cutout.webm" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="99" muted data-layout-allow-occlusion></video>')
+        if three:
+            stage.append(f'      <canvas id="front" class="fx" width="{W}" height="{H}"></canvas>')
+        stage += ['      ' + x for x in front]
+        body[1:2] = stage
+    if three:
+        from .fx3d import track, EFFECTS
+        from ..util import PKG
+        import shutil
+        trk_f = f'{b}/track.json'
+        if not os.path.exists(trk_f) or os.path.getmtime(trk_f) < os.path.getmtime(f'{A}/cutout.webm'):
+            json.dump(track(f'{A}/cutout.webm', W, H, dur), open(trk_f, 'w'))
+        os.makedirs(f'{A}/fx', exist_ok=True)
+        for f in ('core.js', f'{three}.js'):
+            shutil.copy(f'{PKG}/fx/{f}', f'{A}/fx/{f}')
+        rng = [(x['t0'], x['t1']) for x in segs if x['type'] == three]
+        heroes = [dict(t=t, word=clean(w['w']).upper()) for t in keys for w in ws if abs(w['t0'] - t) < 0.02]
+        cfg = dict(effect=three, W=W, H=H, dur=dur, blend='screen', colors=EFFECTS[three]['colors'], bloom=0, intro=rng[0][0],
+                   track=json.load(open(trk_f)), beats=[h['t'] for h in heroes], heroes=heroes, words=heroes, turns=2.3,
+                   stream=[dict(t=round(w['t0'], 3), w=clean(w['w']).strip('-').upper()) for w in ws if clean(w['w']).strip('-')])
+        css.append(f'      canvas.fx {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; mix-blend-mode:screen; pointer-events:none; opacity:0; }}')
+        js.insert(1, 'tl.set("canvas.fx", {opacity:0}, 0);')
+        for a, z in rng:
+            js += [f'tl.to("canvas.fx", {{opacity:1, duration:0.3}}, {a:.3f});', f'tl.to("canvas.fx", {{opacity:0, duration:0.3}}, {max(z - 0.3, a):.3f});']
+            sounds.append((a, snd['shimmer'], 0.8, 0.3))
+        body.append(f'      <script>window.FX = {json.dumps(cfg)};</script>\n      <script type="module" src="assets/fx/{three}.js"></script>')
     body.append('      ' + project.audio_tags(sounds, dur))
     project.write(work, project.page(W, H, dur, '\n'.join(css), '\n'.join(body), js), 'reelfx-custom')
     if vfx:                                             # overlays (and their matching sounds) through the cue layer

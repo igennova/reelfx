@@ -22,6 +22,7 @@ This opens a CapCut-style editor in your browser at `http://127.0.0.1:8765`.
 
 **Effects on any part:** open the **Effects** tab, then drag on the timeline under your video to select a part (or leave it empty for the whole video), and tap an effect. It appears as a coloured bar you can delete.
 - **Text styles (18):** bold karaoke, cinema, creator, studio, signature, story, neon, pop pills, boxed, highlight, sudden zoom, bounce, colour box, slide in, typewriter, glitch, gradient, outline
+- **Glow & 3D:** neon outline, aura, echo trail, focus blur, background colour, X-ray look, DNA helix 3D, word coil 3D
 - **Overlays:** confetti, light leak, fire, glitch, speed lines, explosion
 - **Motion:** punch zoom, shake
 - **Look:** black-and-white

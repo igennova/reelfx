@@ -147,6 +147,7 @@
     <div id="paneFx" style="display:none">
       <div class="hint" id="fxTarget" style="margin:0 0 10px">Applies to: <b>whole video</b> (drag on the timeline to pick a part)</div>
       <h3>Text style</h3><div class="fxgrid" id="fxText"></div>
+      <h3 style="margin-top:14px">Glow &amp; 3D</h3><div class="fxgrid" id="fxGlow"></div>
       <h3 style="margin-top:14px">Overlays</h3><div class="fxgrid" id="fxOver"></div>
       <h3 style="margin-top:14px">Motion &amp; look</h3><div class="fxgrid" id="fxMotion"></div>
       <h3 style="margin-top:14px">Title text</h3>
@@ -209,8 +210,11 @@ const TEXT = [['bold','Bold karaoke','yellow word'],['cinema','Cinema','film sub
               ['bounce','Bounce','words drop in'],['colorbox','Colour box','bg changes each phrase'],['slide','Slide in','words fly in'],
               ['typewriter','Typewriter','letter by letter'],['glitch','Glitch','RGB split'],['gradient','Gradient','colour shimmer'],['outline','Outline','hollow → filled']];
 const OVER = [['confetti','Confetti'],['light leak','Light leak'],['fire','Fire'],['glitch','Glitch'],['speed lines','Speed lines'],['explosion','Explosion']];
+const GLOW = [['neon','Neon outline','glowing body edge'],['aura','Aura','glow behind you'],['echo','Echo trail','ghost copies'],['focus','Focus blur','bg blurs, you sharp'],
+              ['bgcolor','Background colour','swap the room'],['xray','X-ray look','glowing negative'],['helix','DNA helix 3D','light ribbons round you'],['coil','Word coil 3D','spiral of your words']];
 const MOTION = [['zoom','Punch zoom','push in'],['shake','Shake','impact'],['bw','Black & white','mood']];
-const COL = { text:'#7c5cff', overlay:'#e0702a', zoom:'#29a3d3', shake:'#d33f5c', bw:'#777', title:'#3ecf8e' };
+const COL = { text:'#7c5cff', overlay:'#e0702a', zoom:'#29a3d3', shake:'#d33f5c', bw:'#777', title:'#3ecf8e',
+              neon:'#ff2bd6', aura:'#a35cff', echo:'#2be8ff', focus:'#5a6b80', bgcolor:'#ff8a3d', xray:'#3f9fd0', helix:'#36e7ff', coil:'#ffb23f' };
 function rtab(t) { $('paneFx').style.display = t === 'fx' ? '' : 'none'; $('paneTpl').style.display = t === 'tpl' ? '' : 'none';
                    $('rtFx').classList.toggle('on', t === 'fx'); $('rtTpl').classList.toggle('on', t === 'tpl'); }
 function renderCats() {
@@ -220,6 +224,7 @@ function renderCats() {
 function setCat(c) { S.cat = c; renderCats(); }
 function renderFx() {
   $('fxText').innerHTML = TEXT.map(([id, nm, d]) => `<button class="fx" onclick="addText('${id}')">${nm}<small>${d}</small></button>`).join('');
+  $('fxGlow').innerHTML = GLOW.map(([id, nm, d]) => `<button class="fx" onclick="addSeg({type:'${id}', label:'${nm}'})">${nm}<small>${d}</small></button>`).join('');
   $('fxOver').innerHTML = OVER.map(([q, nm]) => `<button class="fx" onclick="addSeg({type:'overlay', query:'${q}', label:'${nm}'})">${nm}</button>`).join('');
   $('fxMotion').innerHTML = MOTION.map(([id, nm, d]) => `<button class="fx" onclick="addSeg({type:'${id}', label:'${nm}'})">${nm}<small>${d}</small></button>`).join('');
 }

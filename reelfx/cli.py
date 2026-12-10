@@ -239,9 +239,10 @@ def main(argv=None):
         return
     if look == 'custom':                        # full video by default; effects on ranges; no cutout needed
         import json as _j
-        r = prep.prepare(a.input, work, a.format, cut=a.cut_silence, cut_person=False, start=a.start, end=a.end, smart=a.smart and a.cut_silence)
         from .looks import compose
         edits = _j.load(open(a.edits)) if a.edits else {'captions': a.captions_style, 'segments': []}
+        r = prep.prepare(a.input, work, a.format, cut=a.cut_silence, cut_person=compose.needs_cutout(edits), start=a.start, end=a.end,
+                         smart=a.smart and a.cut_silence)
         times = compose.build(r, edits, captions=True)
         look_grade = getattr(a, 'grade', None)
         if look_grade and look_grade != 'none':
