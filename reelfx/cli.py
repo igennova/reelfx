@@ -132,6 +132,9 @@ def main(argv=None):
     gr.add_argument('input'); gr.add_argument('-o', '--output', help='comparison PNG (default: <input>.grades.png)')
     gr.add_argument('--at', type=float, help='frame time in seconds (default: 40%% in)')
 
+    ap_ = sub.add_parser('app', help='open the reelfx editor in your browser (drop a video, pick a template, export)')
+    ap_.add_argument('--port', type=int, default=8765); ap_.add_argument('--no-browser', action='store_true')
+
     d = sub.add_parser('doctor', help='check ffmpeg, node, whisper, model, HyperFrames')
     d.add_argument('--fix', action='store_true', help='download a Whisper model if none is found')
 
@@ -143,6 +146,9 @@ def main(argv=None):
         if a.cmd == 'assets' and a.action in ('search', 'fetch') and not a.query:
             sys.exit(f'reelfx assets {a.action} "QUERY"')
         library.cmd(a); return
+    if a.cmd == 'app':
+        from .app import server
+        server.main(a.port, not a.no_browser); return
     if a.cmd == 'grade':
         from . import grade
         out = os.path.abspath(a.output or os.path.splitext(a.input)[0] + '.grades.png')

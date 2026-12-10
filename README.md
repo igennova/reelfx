@@ -5,6 +5,25 @@ Everything runs on your machine: no subscription, no upload, no watermark.
 
 The trick: every effect is a real Three.js scene split at the speaker's depth. One canvas sits **behind** the person cutout and one **in front**, so light, rings, letters and particles genuinely wrap around the body.
 
+## The app (no terminal needed)
+
+```bash
+reelfx app
+```
+
+This opens a CapCut-style editor in your browser at `http://127.0.0.1:8765`.
+1. Drop a video.
+2. Analyze the speech. The transcript appears; tap words to make them hero words.
+3. Pick a template from the gallery.
+4. Choose the format, colour grade, captions and smart SFX/VFX.
+5. Export, and download the MP4.
+
+Everything runs on your machine. Projects live in `~/.reelfx/projects`, and template preview clips go in `~/.reelfx/previews/<template>.mp4`.
+
+**✨ Edit with Claude** (optional): Claude reads your transcript and the editor brain's plan, then picks the template, hero words, format, grade, trim and hook. It explains each choice before you export. It uses Claude Opus 5.5 with structured output.
+
+To connect it, run `ant auth login` once, or set `ANTHROPIC_API_KEY`, or paste a key in the app (saved only to `~/.reelfx/config.json`). Without Claude, every template still works.
+
 ## 3D effects pack
 
 | Effect | What it does | Command |

@@ -1,0 +1,295 @@
+"""reelfx app: a local, CapCut-style editor in the browser.
+
+  reelfx app            -> http://127.0.0.1:8765  (drop a video, pick a template, tweak, export)
+
+Everything runs on this machine. Projects live in ~/.reelfx/projects/<id>/. Each edit is the normal reelfx command
+run as a background job; the page polls its progress. Template previews come from ~/.reelfx/previews/<id>.mp4."""
+import json, mimetypes, os, re, shutil, subprocess, sys, threading, time, uuid, webbrowser
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs, unquote
+
+PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(PKG)
+BIN = os.path.join(ROOT, 'bin', 'reelfx')
+HOME = os.path.expanduser('~/.reelfx')
+PROJ = os.path.join(HOME, 'projects')
+PREV = os.path.join(HOME, 'previews')
+STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
+
+# id, name, command, what it is for (Claude reads this too), options the panel shows, default format
+TEMPLATES = [
+    dict(id='studio', name='Studio', cmd=['studio'], desc='Premium tech-creator edit: clean subtitles, giant words behind your head, red-bar lower thirds, question headings, warm cinematic grade. Reviews, tech, "what I use".', opts=['words', 'card'], fmt='9:16', tag='Premium'),
+    dict(id='scenes', name='Scenes', cmd=['scenes'], desc='You are moved into cinematic rooms that change on key words behind a 3D satin ribbon, paper silhouette scene, face-tracking HUD. Showpiece, boring or messy rooms.', opts=['words'], fmt='9:16', tag='Showpiece'),
+    dict(id='story', name='Story', cmd=['story'], desc='Storytime: your clip in a floating card on a colour that shifts per chapter, receipts/screenshots slap on, typed captions. Stories with proof.', opts=['palette'], fmt='9:16', tag='Storytime'),
+    dict(id='creator', name='Creator', cmd=['creator'], desc='Energetic: hook title, outlined captions, white-box hero words beside you, yellow keywords, emoji. Fast opinions, explainers, Hinglish talk.', opts=['words', 'hook'], fmt='9:16', tag='Viral'),
+    dict(id='signature', name='Signature', cmd=['signature'], desc='Motivational: picture band, tall Anton captions, red words, full-screen red title cards on key words. Slow, reflective lines.', opts=['words'], fmt='9:16', tag='Motivational'),
+    dict(id='cinematic', name='Split World', cmd=['fx', 'split'], desc='Two worlds behind you (warm vs neon) split by a glowing seam, cinematic titles, letterbox. "X vs Y" contrasts.', opts=['words'], fmt='4:5', tag='3D'),
+    dict(id='chrome', name='Chrome Timeline', cmd=['fx', 'timeline'], desc='A twisted chrome pipe behind you, every word a milestone, hero words slam in as chrome. Stories, timelines, big claims.', opts=['words'], fmt='16:9', tag='3D'),
+    dict(id='hyperjump', name='Warp Tunnel', cmd=['fx', 'warp'], desc='The room flashes away and you jump through a light tunnel on each key word. Sci-fi energy, hooks.', opts=['words'], fmt='9:16', tag='3D'),
+    dict(id='helix', name='DNA Helix', cmd=['fx', 'helix'], desc='Ribbons of light twist around you over a nebula, surge on key words. Science, tech, identity.', opts=['words'], fmt='9:16', tag='3D'),
+    dict(id='glow', name='Word Coil', cmd=['fx', 'coil'], desc='A glowing spiral made of your own words winds around you. Short dense quotes.', opts=[], fmt='9:16', tag='3D'),
+    dict(id='xray', name='Skeleton X-ray', cmd=['fx', 'xray'], desc='A scanner sweep turns you into an X-ray with a skeleton that follows your pose. Health, "inside" topics, fun.', opts=['words'], fmt='9:16', tag='3D'),
+    dict(id='invisible', name='Invisible', cmd=['fx', 'invisible'], desc='You dissolve into a refracting ghost over the empty room and come back. Needs a camera on a stand.', opts=['words'], fmt='9:16', tag='3D'),
+    dict(id='punchy', name='Punchy', cmd=['clean'], desc='Giant word behind your head, bold karaoke captions, punch-ins. Any talking head.', opts=[], fmt='9:16', tag='Classic'),
+]
+BY_ID = {t['id']: t for t in TEMPLATES}
+JOBS = {}
+STAGES = [('whisper', 'Listening to your voice', 15), ('smart cut', 'Cutting silences and fillers', 22), ('remove-background', 'Cutting you out of the background', 35),
+          ('speaker keyframes', 'Finding you in the frame', 30), ('generate', 'Generating the set', 40), ('scenes:', 'Building the edit', 55), ('studio:', 'Building the edit', 55),
+          ('story:', 'Building the edit', 55), ('creator:', 'Building the edit', 55), ('signature:', 'Building the edit', 55), ('cues:', 'Adding sound effects', 60),
+          ('grade ', 'Colour grading', 62), ('snapshot', 'Making previews', 70), (' render ', 'Rendering the video', 80), ('rendered', 'Done', 100)]
+
+
+def project_dir(pid):
+    if not re.fullmatch(r'[a-f0-9]{8,32}', pid or ''):
+        raise ValueError('bad project id')
+    return os.path.join(PROJ, pid)
+
+
+def input_file(pid):
+    d = project_dir(pid)
+    meta = json.load(open(os.path.join(d, 'project.json')))
+    return os.path.join(d, meta['file']), meta
+
+
+def run_job(jid, args, log, out=None, after=None):
+    j = JOBS[jid]
+    with open(log, 'w') as lf:
+        p = subprocess.Popen([BIN] + args, stdout=lf, stderr=subprocess.STDOUT, cwd=ROOT)
+        j['pid'] = p.pid
+        while p.poll() is None:
+            time.sleep(0.6)
+            update(j, log)
+        update(j, log)
+    j['code'] = p.returncode
+    if p.returncode == 0:
+        j.update(status='done', progress=100, stage='Done')
+        if after:
+            try:
+                j['result'] = after()
+            except Exception as e:
+                j.update(status='error', error=str(e))
+    else:
+        tail = open(log, errors='ignore').read()[-1500:]
+        err = next((l for l in reversed(tail.splitlines()) if 'reelfx:' in l or 'Error' in l), tail.splitlines()[-1] if tail else 'failed')
+        j.update(status='error', error=err[-300:])
+
+
+def update(j, log):
+    try:
+        txt = open(log, errors='ignore').read()
+    except Exception:
+        return
+    for key, label, pct in STAGES:
+        if key in txt and pct >= j.get('progress', 0):
+            j['progress'], j['stage'] = pct, label
+    j['tail'] = txt[-600:]
+
+
+def new_job(kind, pid, args, out=None, after=None):
+    jid = uuid.uuid4().hex[:12]
+    log = os.path.join(project_dir(pid), f'job_{jid}.log')
+    JOBS[jid] = dict(id=jid, kind=kind, project=pid, status='running', progress=2, stage='Starting', out=out)
+    threading.Thread(target=run_job, args=(jid, args, log, out, after), daemon=True).start()
+    return jid
+
+
+def common_args(o, inp, work):
+    a = [inp, '--work', work]
+    for k in ('start', 'end'):
+        if o.get(k) not in (None, ''):
+            a += [f'--{k}', str(float(o[k]))]
+    if o.get('format'):
+        a += ['--format', o['format']]
+    if o.get('grade') and o['grade'] != 'auto':
+        a += ['--grade', o['grade']]
+    if o.get('smart'):
+        a.append('--smart')
+    if o.get('captions') is False:
+        a.append('--no-captions')
+    return a
+
+
+def plan_summary(pid):
+    d = project_dir(pid)
+    edl_f, tl_f, ws_f = (os.path.join(d, 'plan', 'build', x) for x in ('edl.json', 'timeline.json', 'words_src.json'))
+    edl = json.load(open(edl_f))
+    ws = json.load(open(ws_f)) if os.path.exists(ws_f) else []
+    return dict(edl=edl, transcript=' '.join(w['w'].strip() for w in ws), words=[w['w'].strip() for w in ws][:2000],
+                duration=round(ws[-1]['t1'], 1) if ws else 0)
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send_json(self, obj, code=200):
+        b = json.dumps(obj).encode()
+        self.send_response(code); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b)))
+        self.end_headers(); self.wfile.write(b)
+
+    def body(self):
+        n = int(self.headers.get('Content-Length') or 0)
+        return json.loads(self.rfile.read(n) or b'{}') if n else {}
+
+    def send_file(self, path):
+        if not os.path.isfile(path):
+            return self.send_json({'error': 'not found'}, 404)
+        size = os.path.getsize(path)
+        ctype = mimetypes.guess_type(path)[0] or 'application/octet-stream'
+        rng = self.headers.get('Range')
+        start, end = 0, size - 1
+        if rng and rng.startswith('bytes='):                     # video seeking needs byte ranges
+            a, _, b = rng[6:].partition('-')
+            start = int(a) if a else 0
+            end = min(int(b), size - 1) if b else size - 1
+            self.send_response(206); self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
+        else:
+            self.send_response(200)
+        self.send_header('Content-Type', ctype); self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('Content-Length', str(end - start + 1)); self.end_headers()
+        with open(path, 'rb') as f:
+            f.seek(start); left = end - start + 1
+            while left > 0:
+                chunk = f.read(min(1 << 20, left))
+                if not chunk:
+                    break
+                try:
+                    self.wfile.write(chunk)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
+                left -= len(chunk)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        p = u.path
+        try:
+            if p in ('/', '/index.html'):
+                return self.send_file(os.path.join(STATIC, 'index.html'))
+            if p.startswith('/static/'):
+                return self.send_file(os.path.join(STATIC, os.path.basename(p)))
+            if p == '/api/templates':
+                return self.send_json([dict(id=t['id'], name=t['name'], desc=t['desc'], opts=t['opts'], fmt=t['fmt'], tag=t['tag'],
+                                            preview=f'/preview/{t["id"]}.mp4' if os.path.exists(os.path.join(PREV, t['id'] + '.mp4')) else None) for t in TEMPLATES])
+            if p.startswith('/preview/'):
+                return self.send_file(os.path.join(PREV, os.path.basename(unquote(p))))
+            if p.startswith('/files/'):
+                parts = unquote(p[len('/files/'):]).split('/')
+                d = project_dir(parts[0])
+                path = os.path.realpath(os.path.join(d, *parts[1:]))
+                if not path.startswith(os.path.realpath(d) + os.sep):
+                    return self.send_json({'error': 'forbidden'}, 403)
+                return self.send_file(path)
+            if p.startswith('/api/job/'):
+                j = JOBS.get(p.rsplit('/', 1)[1])
+                return self.send_json(j or {'error': 'no such job'}, 200 if j else 404)
+            if p == '/api/settings':
+                from .. import ai_editor
+                return self.send_json({'claude': ai_editor.available(), 'model': ai_editor.MODEL})
+            return self.send_json({'error': 'not found'}, 404)
+        except ValueError as e:
+            return self.send_json({'error': str(e)}, 400)
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        p = u.path
+        try:
+            if p == '/api/upload':                                  # raw body = the video file
+                name = re.sub(r'[^\w.\-]+', '_', parse_qs(u.query).get('name', ['clip.mp4'])[0])[-80:] or 'clip.mp4'
+                pid = uuid.uuid4().hex[:12]
+                d = project_dir(pid); os.makedirs(d, exist_ok=True)
+                n, left = int(self.headers.get('Content-Length') or 0), None
+                left = n
+                with open(os.path.join(d, name), 'wb') as f:
+                    while left > 0:
+                        chunk = self.rfile.read(min(1 << 20, left))
+                        if not chunk:
+                            break
+                        f.write(chunk); left -= len(chunk)
+                info = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration',
+                                       '-of', 'json', os.path.join(d, name)], capture_output=True, text=True).stdout
+                try:
+                    pj = json.loads(info); w, h = pj['streams'][0]['width'], pj['streams'][0]['height']; dur = float(pj['format']['duration'])
+                except Exception:
+                    shutil.rmtree(d, ignore_errors=True)
+                    return self.send_json({'error': 'That file is not a video ffmpeg can read.'}, 400)
+                meta = dict(id=pid, file=name, w=w, h=h, duration=dur, created=time.time())
+                json.dump(meta, open(os.path.join(d, 'project.json'), 'w'))
+                return self.send_json(dict(meta, url=f'/files/{pid}/{name}'))
+            if p == '/api/analyze':                                 # transcript + the editor brain's plan
+                o = self.body(); pid = o['id']
+                inp, meta = input_file(pid)
+                args = ['plan', inp, '--work', os.path.join(project_dir(pid), 'plan'), '--format', '9:16']
+                for k in ('start', 'end'):
+                    if o.get(k) not in (None, ''):
+                        args += [f'--{k}', str(float(o[k]))]
+                return self.send_json({'job': new_job('analyze', pid, args, after=lambda: plan_summary(pid))})
+            if p == '/api/render':
+                o = self.body(); pid = o['id']; t = BY_ID[o['template']]
+                inp, meta = input_file(pid)
+                n = len([f for f in os.listdir(project_dir(pid)) if f.startswith('edit_') and f.endswith('.mp4')]) + 1
+                out = os.path.join(project_dir(pid), f'edit_{n:02d}_{t["id"]}.mp4')
+                work = os.path.join(project_dir(pid), 'work_' + t['id'])
+                args = t['cmd'] + common_args(o, inp, work) + ['-o', out]
+                if o.get('words') and 'words' in t['opts']:
+                    args += ['--words', ','.join(w.strip() for w in o['words'] if w.strip())]
+                if o.get('hook') and 'hook' in t['opts']:
+                    args += ['--hook', o['hook']]
+                if o.get('card') and 'card' in t['opts']:
+                    args += ['--card', o['card']]
+                if o.get('palette') and 'palette' in t['opts']:
+                    args += ['--palette', o['palette']]
+                if o.get('words') or o.get('card') or o.get('hook'):
+                    args.append('--replan')
+                rel = os.path.relpath(out, project_dir(pid))
+                def after(work=work):
+                    snaps = sorted(f for f in os.listdir(os.path.join(work, 'snapshots')) if f.endswith('.png')) if os.path.isdir(os.path.join(work, 'snapshots')) else []
+                    return dict(video=f'/files/{pid}/{rel}', snapshots=[f'/files/{pid}/{os.path.relpath(work, project_dir(pid))}/snapshots/{s}' for s in snaps])
+                return self.send_json({'job': new_job('render', pid, args, out=out, after=after)})
+            if p == '/api/claude':                                  # Claude picks template + words + settings
+                from .. import ai_editor, brain
+                o = self.body(); pid = o['id']
+                d = project_dir(pid)
+                edl_f = os.path.join(d, 'plan', 'build', 'edl.json')
+                if not os.path.exists(edl_f):
+                    return self.send_json({'error': 'Analyze the video first.'}, 400)
+                edl = json.load(open(edl_f))
+                ws = json.load(open(os.path.join(d, 'plan', 'build', 'words_src.json')))
+                dur = ws[-1]['t1'] if ws else 0
+                clips = brain.best_clips(ws, dur) if dur > 75 else None
+                try:
+                    s = ai_editor.suggest([dict(id=t['id'], name=t['name'], description=t['desc']) for t in TEMPLATES], ws, edl, dur, clips)
+                except Exception as e:
+                    return self.send_json({'error': f'Claude: {e}'}, 502)
+                return self.send_json(s)
+            if p == '/api/settings':
+                from .. import ai_editor
+                o = self.body()
+                if 'anthropic_api_key' in o:
+                    ai_editor.save_key(o['anthropic_api_key'] or '')
+                return self.send_json({'claude': ai_editor.available()})
+            if p.startswith('/api/job/') and p.endswith('/cancel'):
+                j = JOBS.get(p.split('/')[3])
+                if j and j.get('pid') and j['status'] == 'running':
+                    try:
+                        os.kill(j['pid'], 15)
+                    except Exception:
+                        pass
+                    j.update(status='error', error='Cancelled')
+                return self.send_json(j or {})
+            return self.send_json({'error': 'not found'}, 404)
+        except (ValueError, KeyError, FileNotFoundError) as e:
+            return self.send_json({'error': f'{type(e).__name__}: {e}'}, 400)
+
+
+def main(port=8765, open_browser=True):
+    os.makedirs(PROJ, exist_ok=True); os.makedirs(PREV, exist_ok=True)
+    srv = ThreadingHTTPServer(('127.0.0.1', port), H)
+    url = f'http://127.0.0.1:{port}'
+    print(f'reelfx app running at {url}  (Ctrl+C to stop)', flush=True)
+    if open_browser:
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
