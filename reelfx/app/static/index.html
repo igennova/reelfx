@@ -5,269 +5,269 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>reelfx</title>
 <style>
-  :root { --bg:#0e0f12; --panel:#16181d; --panel2:#1d2027; --line:#2a2e37; --text:#eceef2; --dim:#8b92a1; --acc:#7c5cff; --acc2:#29d3c3; --ok:#3ecf8e; --err:#ff5c6c; }
+  :root {
+    --bg:#08090b; --surface:#0f1013; --raised:#15171b; --hover:#1b1d22; --line:#22252b; --line2:#2c3038;
+    --text:#ededef; --muted:#9a9ca5; --faint:#62656e; --accent:#7c6cff; --accent2:#a99cff; --ok:#3fd67f; --err:#ff6369;
+    --r:10px; --font:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  }
   * { box-sizing:border-box; margin:0; padding:0; }
-  body { background:var(--bg); color:var(--text); font:14px/1.4 -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
-  header { height:52px; display:flex; align-items:center; gap:14px; padding:0 18px; border-bottom:1px solid var(--line); background:#111318; }
-  .logo { font-weight:800; font-size:18px; letter-spacing:-0.02em; }
-  .logo b { background:linear-gradient(90deg,var(--acc),var(--acc2)); -webkit-background-clip:text; color:transparent; }
-  header .sp { flex:1; }
-  .pill { font-size:12px; color:var(--dim); border:1px solid var(--line); border-radius:99px; padding:5px 10px; cursor:pointer; background:none; color:var(--dim); }
-  .pill.on { color:var(--ok); border-color:#22543d; }
-  main { flex:1; display:grid; grid-template-columns:330px 1fr 320px; min-height:0; }
-  section { min-height:0; overflow:auto; }
-  .left, .right { background:var(--panel); padding:16px; }
-  .left { border-right:1px solid var(--line); } .right { border-left:1px solid var(--line); }
-  h3 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:4px 0 10px; font-weight:600; }
-  .drop { border:1.5px dashed #3a3f4b; border-radius:14px; height:190px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; color:var(--dim); cursor:pointer; transition:.15s; text-align:center; padding:12px; }
-  .drop:hover, .drop.over { border-color:var(--acc); color:var(--text); background:#1a1730; }
-  .drop .big { font-size:30px; }
-  video.src { width:100%; border-radius:12px; background:#000; max-height:330px; }
-  .meta { color:var(--dim); font-size:12px; margin:8px 0 12px; }
-  .row { display:flex; gap:8px; align-items:center; margin:8px 0; }
-  .row label { color:var(--dim); font-size:12px; width:70px; }
-  input[type=text], input[type=number], input[type=password], select, textarea { background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:9px; padding:8px 10px; font:inherit; width:100%; outline:none; }
-  input:focus, select:focus, textarea:focus { border-color:var(--acc); }
-  .btn { background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:9px 14px; font-weight:600; cursor:pointer; font:inherit; font-weight:600; }
-  .btn:hover { border-color:#4a5060; } .btn:disabled { opacity:.45; cursor:default; }
-  .btn.primary { background:linear-gradient(90deg,var(--acc),#5b8cff); border:none; color:#fff; }
-  .btn.claude { background:#2a1f12; border-color:#5e3d1a; color:#ffb877; }
-  .btn.wide { width:100%; }
-  .transcript { background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px; max-height:240px; overflow:auto; font-size:13px; line-height:1.9; }
-  .transcript span { cursor:pointer; padding:1px 2px; border-radius:4px; }
-  .transcript span:hover { background:#2c2f3a; }
-  .transcript span.hero { background:var(--acc); color:#fff; }
-  .hint { color:var(--dim); font-size:12px; margin-top:6px; }
-  .center { padding:18px 22px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(168px, 1fr)); gap:14px; }
-  .card { background:var(--panel); border:1.5px solid var(--line); border-radius:14px; overflow:hidden; cursor:pointer; transition:.15s; position:relative; }
-  .card:hover { border-color:#4a5060; transform:translateY(-2px); }
-  .card.sel { border-color:var(--acc); box-shadow:0 0 0 3px #7c5cff33; }
-  .thumb { aspect-ratio:9/14; background:linear-gradient(160deg,#2a2350,#16303a); position:relative; display:flex; align-items:center; justify-content:center; font-size:34px; overflow:hidden; }
-  .thumb video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-  .tag { position:absolute; top:8px; left:8px; font-size:10px; font-weight:700; background:#000a; padding:3px 7px; border-radius:99px; letter-spacing:.03em; }
-  .card .nm { padding:9px 11px 3px; font-weight:700; }
-  .card .ds { padding:0 11px 11px; color:var(--dim); font-size:11.5px; line-height:1.35; height:46px; overflow:hidden; }
-  .seg { display:flex; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:3px; gap:3px; }
-  .seg button { flex:1; background:none; border:none; color:var(--dim); padding:7px 0; border-radius:7px; cursor:pointer; font:inherit; font-weight:600; }
-  .seg button.on { background:#2b2f3a; color:var(--text); }
-  .chips { display:flex; flex-wrap:wrap; gap:6px; min-height:34px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:6px; }
-  .chip { background:var(--acc); color:#fff; border-radius:99px; padding:3px 9px; font-size:12px; font-weight:600; cursor:pointer; }
-  .chip:after { content:" ×"; opacity:.7; }
-  .chips input { border:none; background:none; flex:1; min-width:80px; padding:3px; }
-  .tog { display:flex; align-items:center; justify-content:space-between; margin:10px 0; color:var(--text); }
-  .tog small { color:var(--dim); display:block; font-size:11.5px; }
-  .sw { width:38px; height:22px; border-radius:99px; background:#2f3340; position:relative; cursor:pointer; flex:none; }
-  .sw:after { content:""; position:absolute; width:16px; height:16px; border-radius:50%; background:#fff; top:3px; left:3px; transition:.15s; }
-  .sw.on { background:var(--acc); } .sw.on:after { left:19px; }
-  .reasons { background:#1f1810; border:1px solid #4a3317; border-radius:10px; padding:10px 12px; margin-top:10px; font-size:12.5px; color:#f2d3b0; display:none; }
-  .reasons li { margin:3px 0 3px 16px; }
-  footer { border-top:1px solid var(--line); background:#111318; padding:12px 18px; display:flex; gap:16px; align-items:center; min-height:64px; }
-  .bar { flex:1; height:8px; background:#232733; border-radius:99px; overflow:hidden; }
-  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--acc),var(--acc2)); transition:width .5s; }
-  .stage { color:var(--dim); font-size:12.5px; width:260px; }
-  .result { display:none; margin-top:16px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; }
-  .result video { width:100%; max-height:520px; border-radius:10px; background:#000; }
-  .snaps { display:flex; gap:6px; overflow:auto; margin-top:10px; }
-  .snaps img { height:90px; border-radius:6px; }
-  .err { color:var(--err); font-size:12.5px; margin-top:6px; }
-  .modal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; }
-  .modal .box { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px; width:420px; }
-  .modal p { color:var(--dim); font-size:13px; margin:8px 0 14px; }
-  .tabs { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
-  .tabs button { background:var(--panel); border:1px solid var(--line); color:var(--dim); border-radius:99px; padding:6px 13px; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
-  .tabs button.on { background:#2a2350; color:#fff; border-color:var(--acc); }
-  .rtabs { display:flex; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:3px; gap:3px; margin-bottom:14px; }
-  .rtabs button { flex:1; background:none; border:none; color:var(--dim); padding:8px 0; border-radius:7px; cursor:pointer; font:inherit; font-weight:700; }
-  .rtabs button.on { background:#2b2f3a; color:#fff; }
-  .tl { position:relative; height:74px; background:#101217; border:1px solid var(--line); border-radius:10px; margin-top:10px; cursor:crosshair; overflow:hidden; user-select:none; }
-  .tl .ticks { position:absolute; left:0; right:0; top:6px; height:20px; }
-  .tl .ticks i { position:absolute; top:0; width:2px; height:14px; background:#3a4050; border-radius:1px; }
-  .tl .trk { position:absolute; left:0; right:0; top:30px; height:38px; }
-  .tl .seg { position:absolute; height:16px; border-radius:5px; font-size:10px; font-weight:700; color:#fff; padding:1px 5px; overflow:hidden; white-space:nowrap; opacity:.95; }
-  .tl .sel { position:absolute; top:0; bottom:0; background:#7c5cff33; border-left:2px solid var(--acc); border-right:2px solid var(--acc); pointer-events:none; }
-  .tl .ph { position:absolute; top:0; bottom:0; width:2px; background:#fff; pointer-events:none; }
-  .tlbar { display:flex; gap:6px; align-items:center; margin-top:6px; }
-  .tlbar .hint { margin:0; flex:1; }
-  .mini { padding:5px 9px; font-size:12px; border-radius:8px; }
-  .fxgrid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
-  .fx { background:var(--panel2); border:1px solid var(--line); border-radius:9px; padding:8px; font-size:12px; font-weight:600; cursor:pointer; text-align:left; color:var(--text); font-family:inherit; }
-  .fx:hover { border-color:var(--acc); }
-  .fx small { display:block; color:var(--dim); font-weight:500; font-size:10.5px; }
-  .seglist div { display:flex; align-items:center; gap:8px; font-size:12px; padding:5px 0; border-bottom:1px solid #22262f; }
-  .seglist b { width:10px; height:10px; border-radius:3px; flex:none; }
-  .seglist span { flex:1; } .seglist button { background:none; border:none; color:var(--dim); cursor:pointer; font-size:14px; }
-  code { background:#262a33; padding:1px 5px; border-radius:4px; font-size:12px; }
+  html, body { height:100%; }
+  body { background:var(--bg); color:var(--text); font:13.5px/1.45 var(--font); -webkit-font-smoothing:antialiased; display:flex; flex-direction:column; overflow:hidden; letter-spacing:-0.005em; }
+  button, input, select { font:inherit; color:inherit; }
+  ::-webkit-scrollbar { width:8px; height:8px; } ::-webkit-scrollbar-thumb { background:#24272d; border-radius:8px; } ::-webkit-scrollbar-track { background:transparent; }
+
+  .top { height:52px; flex:none; display:flex; align-items:center; gap:14px; padding:0 14px 0 16px; border-bottom:1px solid var(--line); background:var(--bg); }
+  .brand { display:flex; align-items:center; gap:9px; font-weight:650; font-size:14.5px; letter-spacing:-0.02em; }
+  .mark { width:22px; height:22px; border-radius:6px; background:conic-gradient(from 210deg, #7c6cff, #3ad6c7, #ffb547, #7c6cff); position:relative; }
+  .mark:after { content:""; position:absolute; inset:5px; border-radius:3px; background:var(--bg); }
+  .crumb { color:var(--faint); display:flex; align-items:center; gap:8px; font-size:13px; }
+  .crumb b { color:var(--muted); font-weight:500; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sp { flex:1; }
+  .chip-status { display:flex; align-items:center; gap:7px; height:30px; padding:0 11px; border:1px solid var(--line); border-radius:99px; color:var(--muted); font-size:12.5px; cursor:pointer; background:none; }
+  .chip-status:hover { border-color:var(--line2); color:var(--text); }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--faint); }
+  .dot.on { background:var(--ok); box-shadow:0 0 0 3px #3fd67f22; }
+  .btn { height:32px; padding:0 13px; border-radius:8px; border:1px solid var(--line); background:var(--raised); color:var(--text); font-weight:550; cursor:pointer; display:inline-flex; align-items:center; gap:7px; transition:background .12s, border-color .12s; white-space:nowrap; text-decoration:none; font-size:13px; }
+  .btn:hover { background:var(--hover); border-color:var(--line2); }
+  .btn:disabled { opacity:.4; cursor:default; }
+  .btn.primary { background:#fafafa; color:#0a0a0a; border-color:#fafafa; }
+  .btn.primary:hover { background:#fff; }
+  .btn.ghost { background:none; border-color:transparent; color:var(--muted); } .btn.ghost:hover { color:var(--text); background:var(--hover); }
+  .btn.sm { height:28px; padding:0 10px; font-size:12.5px; border-radius:7px; }
+
+  .app { flex:1; display:grid; grid-template-columns:316px minmax(0,1fr) 300px; min-height:0; }
+  .pane { min-height:0; display:flex; flex-direction:column; background:var(--surface); }
+  .pane.l { border-right:1px solid var(--line); } .pane.r { border-left:1px solid var(--line); }
+  .scroll { overflow:auto; flex:1; min-height:0; }
+  .seg { display:flex; gap:2px; padding:3px; background:var(--bg); border:1px solid var(--line); border-radius:9px; }
+  .seg button { flex:1; height:28px; border:none; background:none; border-radius:6px; color:var(--muted); font-weight:550; cursor:pointer; font-size:12.5px; }
+  .seg button.on { background:var(--raised); color:var(--text); box-shadow:0 1px 0 #ffffff08 inset, 0 1px 2px #0006; }
+  .lhead { padding:12px 12px 10px; border-bottom:1px solid var(--line); }
+  .label { font-size:11.5px; font-weight:600; color:var(--faint); text-transform:uppercase; letter-spacing:.06em; margin:18px 0 9px; }
+
+  .filters { display:flex; gap:5px; overflow-x:auto; padding:10px 12px 2px; }
+  .filters::-webkit-scrollbar { display:none; }
+  .filters button { flex:none; height:26px; padding:0 10px; border-radius:99px; border:1px solid var(--line); background:none; color:var(--muted); font-size:12px; font-weight:550; cursor:pointer; }
+  .filters button.on { color:var(--text); border-color:var(--line2); background:var(--raised); }
+  .tgrid { display:grid; grid-template-columns:1fr 1fr; gap:12px 10px; padding:12px; }
+  .tcard { cursor:pointer; border-radius:var(--r); }
+  .tthumb { aspect-ratio:9/13; border-radius:var(--r); overflow:hidden; position:relative; background:linear-gradient(160deg,#1a1830,#0f2027); border:1px solid var(--line); transition:border-color .12s; display:flex; align-items:center; justify-content:center; font-size:26px; }
+  .tthumb video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .tcard:hover .tthumb { border-color:var(--line2); }
+  .tcard.sel .tthumb { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent), 0 6px 24px #7c6cff2a; }
+  .tname { font-weight:600; font-size:12.5px; margin-top:7px; }
+  .ttag { font-size:11px; color:var(--faint); }
+
+  .fxsec { padding:4px 12px 16px; }
+  .fxg { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .fx { text-align:left; background:var(--raised); border:1px solid var(--line); border-radius:9px; padding:8px 9px; cursor:pointer; display:flex; gap:8px; align-items:flex-start; transition:border-color .12s, background .12s; }
+  .fx:hover { border-color:var(--line2); background:var(--hover); }
+  .fx i { width:8px; height:8px; border-radius:2px; margin-top:4px; flex:none; }
+  .fx b { display:block; font-weight:600; font-size:12.5px; line-height:1.2; }
+  .fx small { display:block; color:var(--faint); font-size:11px; margin-top:2px; }
+  .target { margin:12px 12px 2px; padding:9px 11px; border-radius:9px; background:#7c6cff14; border:1px solid #7c6cff33; color:var(--accent2); font-size:12.5px; }
+  .target b { color:#fff; font-weight:600; }
+  .inl { display:flex; gap:6px; }
+
+  .stage { display:flex; flex-direction:column; min-width:0; min-height:0; background:var(--bg); }
+  .canvas { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:22px; position:relative;
+            background-image:radial-gradient(#ffffff09 1px, transparent 1px); background-size:18px 18px; }
+  .empty { text-align:center; max-width:440px; }
+  .drop { border:1px dashed var(--line2); border-radius:16px; padding:46px 36px; background:#0d0e11cc; transition:border-color .15s, background .15s; cursor:pointer; }
+  .drop.over, .drop:hover { border-color:var(--accent); background:#11102a; }
+  .drop .ic { width:44px; height:44px; border-radius:12px; margin:0 auto 16px; border:1px solid var(--line2); display:flex; align-items:center; justify-content:center; color:var(--muted); background:var(--raised); }
+  .drop h1 { font-size:21px; font-weight:650; letter-spacing:-0.025em; }
+  .drop p { color:var(--muted); margin:6px 0 18px; }
+  .trust { margin-top:16px; color:var(--faint); font-size:12px; display:flex; gap:10px; justify-content:center; }
+  .player { height:100%; width:100%; display:flex; flex-direction:column; align-items:center; gap:12px; min-height:0; }
+  .vwrap { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; width:100%; }
+  .vwrap video { max-height:100%; max-width:100%; border-radius:12px; background:#000; box-shadow:0 20px 60px #000a, 0 0 0 1px var(--line); }
+  .vtabs { width:220px; }
+  .stageBar { display:flex; align-items:center; gap:10px; }
+  .meta { color:var(--faint); font-size:12px; }
+
+  .tlwrap { flex:none; border-top:1px solid var(--line); background:var(--surface); padding:10px 16px 12px; }
+  .tlhead { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .tlhead .t { font-weight:600; font-size:12.5px; }
+  .tlhead .h { color:var(--faint); font-size:12px; flex:1; }
+  .tl { position:relative; height:66px; border-radius:9px; background:var(--bg); border:1px solid var(--line); overflow:hidden; cursor:crosshair; user-select:none; }
+  .ticks { position:absolute; left:0; right:0; top:8px; height:14px; }
+  .ticks i { position:absolute; top:0; width:2px; height:12px; border-radius:1px; background:#2b2f37; }
+  .trk { position:absolute; left:0; right:0; top:28px; bottom:4px; }
+  .seg-b { position:absolute; height:15px; border-radius:4px; font-size:10px; font-weight:650; color:#fff; padding:1px 6px; overflow:hidden; white-space:nowrap; }
+  .sel { position:absolute; top:0; bottom:0; background:#7c6cff1f; border-left:1.5px solid var(--accent); border-right:1.5px solid var(--accent); pointer-events:none; }
+  .ph { position:absolute; top:0; bottom:0; width:1.5px; background:#fff; pointer-events:none; }
+  .scale { display:flex; justify-content:space-between; color:var(--faint); font-size:10.5px; margin-top:5px; font-variant-numeric:tabular-nums; }
+
+  .ins { padding:16px 16px 24px; }
+  .ttl { font-size:16px; font-weight:650; letter-spacing:-0.02em; }
+  .desc { color:var(--muted); font-size:12.5px; margin-top:4px; }
+  .field { margin-top:16px; }
+  .field > span { display:block; font-size:12px; color:var(--muted); font-weight:550; margin-bottom:7px; }
+  input[type=text], input[type=number], input[type=password], select { width:100%; height:34px; padding:0 10px; background:var(--bg); border:1px solid var(--line); border-radius:8px; outline:none; transition:border-color .12s, box-shadow .12s; }
+  input:focus, select:focus { border-color:var(--accent); box-shadow:0 0 0 3px #7c6cff26; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; min-height:34px; padding:5px; background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+  .chip { display:inline-flex; align-items:center; gap:5px; height:23px; padding:0 8px; border-radius:6px; background:#7c6cff22; color:var(--accent2); font-size:12px; font-weight:600; cursor:pointer; }
+  .chip:hover { background:#7c6cff33; } .chip:after { content:"×"; color:var(--faint); }
+  .chips input { border:none; background:none; height:23px; flex:1; min-width:70px; padding:0 4px; outline:none; box-shadow:none; }
+  .toggle { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 0; border-top:1px solid var(--line); }
+  .toggles { margin-top:16px; }
+  .toggle b { font-weight:550; font-size:13px; display:block; } .toggle small { color:var(--faint); font-size:11.5px; }
+  .sw { width:34px; height:20px; border-radius:99px; background:#2a2d34; position:relative; cursor:pointer; flex:none; transition:background .15s; }
+  .sw:after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:left .15s; box-shadow:0 1px 2px #0006; }
+  .sw.on { background:var(--accent); } .sw.on:after { left:16px; }
+  .ai { margin-top:18px; border-radius:12px; padding:14px; background:linear-gradient(180deg,#181530,#121117); border:1px solid #2c2650; }
+  .ai h4 { font-size:13px; font-weight:650; }
+  .ai p { color:var(--muted); font-size:12px; margin:4px 0 11px; }
+  .ai .btn { width:100%; justify-content:center; background:#7c6cff; border-color:#7c6cff; color:#fff; }
+  .ai .btn:hover { background:#8d7fff; }
+  .reasons { display:none; margin-top:11px; font-size:12px; color:#cfc9ff; }
+  .reasons li { margin:4px 0 4px 15px; }
+  .muted { color:var(--faint); font-size:12px; margin-top:6px; }
+  .err { color:var(--err); font-size:12px; margin-top:8px; }
+  .seglist .it { display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid var(--line); font-size:12.5px; }
+  .seglist .it i { width:8px; height:8px; border-radius:2px; flex:none; }
+  .seglist .it span { flex:1; color:var(--muted); } .seglist .it span b { color:var(--text); font-weight:550; }
+  .seglist .it button { border:none; background:none; color:var(--faint); cursor:pointer; font-size:14px; } .seglist .it button:hover { color:var(--err); }
+  .transcript { max-height:150px; overflow:auto; font-size:12.5px; line-height:1.85; color:var(--muted); padding:9px 10px; background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+  .transcript span { cursor:pointer; border-radius:4px; padding:1px; } .transcript span:hover { color:var(--text); background:var(--hover); }
+  .transcript span.hero { color:#fff; background:#7c6cff55; }
+
+  .bottom { height:44px; flex:none; border-top:1px solid var(--line); display:flex; align-items:center; gap:12px; padding:0 16px; background:var(--bg); }
+  .bar { flex:1; max-width:520px; height:4px; background:#1d2026; border-radius:99px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--accent),#3ad6c7); transition:width .5s; }
+  .stage-t { color:var(--muted); font-size:12.5px; }
+  .snaps { display:flex; gap:6px; overflow-x:auto; }
+  .snaps img { height:64px; border-radius:6px; border:1px solid var(--line); }
+
+  .modal { position:fixed; inset:0; background:#000b; backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; z-index:10; }
+  .modal .box { width:420px; background:var(--surface); border:1px solid var(--line2); border-radius:14px; padding:22px; box-shadow:0 30px 80px #000c; }
+  .modal h3 { font-size:16px; font-weight:650; letter-spacing:-0.02em; }
+  .modal p { color:var(--muted); font-size:12.5px; margin:8px 0 14px; }
+  code { font:12px ui-monospace, "SF Mono", Menlo, monospace; background:var(--raised); border:1px solid var(--line); border-radius:5px; padding:1px 5px; color:var(--text); }
 </style>
 </head>
 <body>
-<header>
-  <div class="logo"><b>reel</b>fx</div>
-  <span class="hint" style="margin:0">drop a video · pick a template · export</span>
+<header class="top">
+  <div class="brand"><div class="mark"></div>reelfx</div>
+  <div class="crumb"><span>/</span><b id="projName">New project</b></div>
   <div class="sp"></div>
-  <button class="pill" id="claudePill" onclick="openSettings()">Claude: not connected</button>
+  <button class="chip-status" onclick="openSettings()"><span class="dot" id="claudeDot"></span><span id="claudeTxt">Claude not connected</span></button>
+  <button class="btn primary" id="exportBtn" onclick="exportVideo()" disabled>Export</button>
 </header>
-<main>
-  <section class="left">
-    <h3>Your video</h3>
-    <div class="drop" id="drop" onclick="pick.click()">
-      <div class="big">⬆</div><div><b>Drop a video here</b><br><span class="hint">or click to choose · mp4, mov</span></div>
+
+<div class="app">
+  <aside class="pane l">
+    <div class="lhead"><div class="seg"><button class="on" id="libTpl" onclick="libTab('tpl')">Templates</button><button id="libFx" onclick="libTab('fx')">Effects</button></div></div>
+    <div id="paneTpl" class="scroll">
+      <div class="filters" id="cats"></div>
+      <div class="tgrid" id="grid"></div>
     </div>
-    <input type="file" id="pick" accept="video/*" hidden>
-    <div id="srcBox" style="display:none">
-      <video class="src" id="srcVid" controls playsinline></video>
-      <div class="meta" id="meta"></div>
-      <div class="tl" id="tl"><div class="ticks" id="ticks"></div><div class="trk" id="trk"></div><div class="sel" id="sel" style="display:none"></div><div class="ph" id="ph"></div></div>
-      <div class="tlbar"><span class="hint" id="selHint">Drag on the timeline to select a part</span><button class="btn mini" onclick="selectAll()">Whole video</button><button class="btn mini" onclick="clearSel()">Clear</button></div>
-      <div class="row"><label>Start (s)</label><input type="number" id="start" step="0.1" placeholder="0"></div>
-      <div class="row"><label>End (s)</label><input type="number" id="end" step="0.1" placeholder="full"></div>
-      <div class="row"><button class="btn wide" id="analyzeBtn" onclick="analyze()">Analyze speech</button></div>
-      <div id="trBox" style="display:none">
-        <h3 style="margin-top:14px">Transcript · tap words to make them hero words</h3>
-        <div class="transcript" id="transcript"></div>
-        <div class="hint" id="brainHint"></div>
+    <div id="paneFx" class="scroll" style="display:none">
+      <div class="target" id="fxTarget">Applies to the <b>whole video</b>. Drag on the timeline to pick a part.</div>
+      <div class="fxsec">
+        <div class="label">Text style</div><div class="fxg" id="fxText"></div>
+        <div class="label">Glow &amp; 3D</div><div class="fxg" id="fxGlow"></div>
+        <div class="label">Overlays</div><div class="fxg" id="fxOver"></div>
+        <div class="label">Motion &amp; look</div><div class="fxg" id="fxMotion"></div>
+        <div class="label">Title</div><div class="inl"><input type="text" id="titleIn" placeholder="e.g. DAY 1"><button class="btn" onclick="addTitle()">Add</button></div>
       </div>
-      <div class="err" id="leftErr"></div>
     </div>
-  </section>
+  </aside>
 
-  <section class="center">
-    <div class="tabs" id="cats"></div>
-    <div class="grid" id="grid"></div>
-    <div class="result" id="result">
-      <h3>Your edit</h3>
-      <video id="outVid" controls playsinline></video>
-      <div class="row" style="margin-top:10px"><a class="btn primary" id="dl" download>Download MP4</a><span class="hint" id="outPath"></span></div>
-      <div class="snaps" id="snaps"></div>
+  <main class="stage">
+    <div class="canvas" id="canvas">
+      <div class="empty" id="empty">
+        <div class="drop" id="drop" onclick="pick.click()">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 20h16"/></svg></div>
+          <h1>Drop a video to start</h1>
+          <p>Talking heads, podcasts, vlogs. MP4 or MOV.</p>
+          <span class="btn">Choose file</span>
+        </div>
+        <div class="trust"><span>Runs on your Mac</span><span>·</span><span>Nothing uploaded</span><span>·</span><span>No watermark</span></div>
+      </div>
+      <div class="player" id="player" style="display:none">
+        <div class="seg vtabs" id="vtabs" style="display:none"><button class="on" id="vtSrc" onclick="showVid('src')">Original</button><button id="vtOut" onclick="showVid('out')">Edit</button></div>
+        <div class="vwrap"><video id="srcVid" controls playsinline></video><video id="outVid" controls playsinline style="display:none"></video></div>
+        <div class="stageBar"><span class="meta" id="meta"></span><a class="btn sm" id="dl" download style="display:none">Download MP4</a></div>
+      </div>
+      <input type="file" id="pick" accept="video/*" hidden>
     </div>
-  </section>
-
-  <section class="right">
-    <div class="rtabs"><button class="on" id="rtTpl" onclick="rtab('tpl')">Template</button><button id="rtFx" onclick="rtab('fx')">Effects</button></div>
-    <div id="paneFx" style="display:none">
-      <div class="hint" id="fxTarget" style="margin:0 0 10px">Applies to: <b>whole video</b> (drag on the timeline to pick a part)</div>
-      <h3>Text style</h3><div class="fxgrid" id="fxText"></div>
-      <h3 style="margin-top:14px">Glow &amp; 3D</h3><div class="fxgrid" id="fxGlow"></div>
-      <h3 style="margin-top:14px">Overlays</h3><div class="fxgrid" id="fxOver"></div>
-      <h3 style="margin-top:14px">Motion &amp; look</h3><div class="fxgrid" id="fxMotion"></div>
-      <h3 style="margin-top:14px">Title text</h3>
-      <div class="row" style="margin:0"><input type="text" id="titleIn" placeholder="e.g. DAY 1"><button class="btn mini" onclick="addTitle()">Add</button></div>
-      <div class="tog"><div>Cut silences<small>off = keep the full video</small></div><div class="sw" id="cutSw"></div></div>
-      <h3 style="margin-top:14px">On this video</h3>
-      <div class="hint" id="baseCap">Captions: Bold karaoke (whole video)</div>
-      <div class="seglist" id="seglist"></div>
+    <div class="tlwrap">
+      <div class="tlhead"><span class="t">Timeline</span><span class="h" id="selHint">Drag to select a part · click to seek</span><button class="btn ghost sm" onclick="clearSel()">Whole video</button></div>
+      <div class="tl" id="tl"><div class="ticks" id="ticks"></div><div class="trk" id="trk"></div><div class="sel" id="sel" style="display:none"></div><div class="ph" id="ph"></div></div>
+      <div class="scale" id="scale"><span>0:00</span></div>
     </div>
-    <div id="paneTpl">
-    <h3>Template</h3>
-    <div id="tplName" style="font-weight:800;font-size:17px">Pick a template</div>
-    <div class="hint" id="tplDesc" style="margin-bottom:14px"></div>
+  </main>
 
-    <button class="btn claude wide" id="claudeBtn" onclick="askClaude()">✨ Edit with Claude</button>
-    <div class="reasons" id="reasons"></div>
-    <div class="err" id="claudeErr"></div>
+  <aside class="pane r">
+    <div class="scroll ins">
+      <div class="ttl" id="tplName">No template selected</div>
+      <div class="desc" id="tplDesc">Pick one from the library, or let Claude choose.</div>
 
-    <h3 style="margin-top:18px">Format</h3>
-    <div class="seg" id="fmtSeg"><button data-v="9:16" class="on">9:16</button><button data-v="4:5">4:5</button><button data-v="16:9">16:9</button></div>
+      <div class="ai">
+        <h4>✨ Edit with Claude</h4>
+        <p>Reads your video and picks the template, hero words and settings, with reasons.</p>
+        <button class="btn" id="claudeBtn" onclick="askClaude()">Let Claude edit</button>
+        <ul class="reasons" id="reasons"></ul>
+        <div class="err" id="claudeErr"></div>
+      </div>
 
-    <div id="optWords"><h3 style="margin-top:16px">Hero words</h3>
-      <div class="chips" id="chips"><input id="chipIn" placeholder="type a word, Enter"></div>
-      <div class="hint">Empty = picked automatically by the editor brain</div></div>
-    <div id="optHook" style="display:none"><h3 style="margin-top:16px">Hook title</h3><input type="text" id="hook" placeholder="e.g. CREATIVE MIND VS SMART MIND"></div>
-    <div id="optCard" style="display:none"><h3 style="margin-top:16px">Story-sticker question</h3><input type="text" id="card" placeholder="e.g. Which monitor do you suggest?"></div>
-    <div id="optPalette" style="display:none"><h3 style="margin-top:16px">Background colours</h3>
-      <select id="palette"><option value="">Auto</option><option>royal</option><option>sunset</option><option>mint</option><option>mono</option></select></div>
+      <div class="field"><span>Format</span><div class="seg" id="fmtSeg"><button data-v="9:16" class="on">9:16</button><button data-v="4:5">4:5</button><button data-v="16:9">16:9</button></div></div>
+      <div class="field"><span>Trim</span><div class="row2"><input type="number" id="start" step="0.1" placeholder="Start (s)"><input type="number" id="end" step="0.1" placeholder="End (s)"></div></div>
+      <div class="field"><span>Speech</span>
+        <button class="btn" id="analyzeBtn" onclick="analyze()" style="width:100%;justify-content:center" disabled>Analyze speech</button>
+        <div id="trBox" style="display:none;margin-top:8px"><div class="transcript" id="transcript"></div><div class="muted" id="brainHint"></div></div>
+        <div class="err" id="leftErr"></div>
+      </div>
+      <div class="field" id="optWords"><span>Hero words</span><div class="chips" id="chips"><input id="chipIn" placeholder="Add a word…"></div><div class="muted">Tap words in the transcript, or leave empty for auto.</div></div>
+      <div class="field" id="optHook" style="display:none"><span>Hook title</span><input type="text" id="hook" placeholder="CREATIVE MIND VS SMART MIND"></div>
+      <div class="field" id="optCard" style="display:none"><span>Story-sticker question</span><input type="text" id="card" placeholder="Which monitor do you suggest?"></div>
+      <div class="field" id="optPalette" style="display:none"><span>Background colours</span><select id="palette"><option value="">Auto</option><option>royal</option><option>sunset</option><option>mint</option><option>mono</option></select></div>
+      <div class="field"><span>Colour grade</span><select id="grade"><option value="auto">Template default</option><option>cinematic</option><option>clean</option><option>warm</option><option>moody</option><option>film</option><option value="none">None</option></select></div>
 
-    <h3 style="margin-top:16px">Colour grade</h3>
-    <select id="grade"><option value="auto">Template default</option><option>cinematic</option><option>clean</option><option>warm</option><option>moody</option><option>film</option><option value="none">None</option></select>
-
-    <div class="tog"><div>Captions<small>word-by-word subtitles</small></div><div class="sw on" id="capSw"></div></div>
-    <div class="tog"><div>Smart SFX &amp; VFX<small>sounds and overlays by meaning, cut fillers</small></div><div class="sw" id="smartSw"></div></div>
+      <div class="toggles">
+        <div class="toggle"><div><b>Captions</b><small>Word-by-word subtitles</small></div><div class="sw on" id="capSw"></div></div>
+        <div class="toggle"><div><b>Smart SFX &amp; VFX</b><small>Sounds and overlays by meaning</small></div><div class="sw" id="smartSw"></div></div>
+        <div class="toggle"><div><b>Cut silences</b><small>For Captions &amp; Effects</small></div><div class="sw" id="cutSw"></div></div>
+      </div>
+      <div class="field"><span>On this video</span><div class="muted" id="baseCap" style="margin:0 0 6px">Captions: Bold karaoke</div><div class="seglist" id="seglist"></div></div>
+      <div class="field" id="snapBox" style="display:none"><span>Preview frames</span><div class="snaps" id="snaps"></div></div>
     </div>
-  </section>
-</main>
-<footer>
-  <button class="btn primary" id="exportBtn" onclick="exportVideo()" disabled>Export video</button>
-  <button class="btn" id="cancelBtn" onclick="cancelJob()" style="display:none">Cancel</button>
+  </aside>
+</div>
+
+<footer class="bottom">
   <div class="bar"><i id="barFill"></i></div>
-  <div class="stage" id="stage">Drop a video to start</div>
+  <span class="stage-t" id="stage">Ready</span>
+  <div class="sp"></div>
+  <button class="btn ghost sm" id="cancelBtn" onclick="cancelJob()" style="display:none">Cancel</button>
 </footer>
 
 <div class="modal" id="settings"><div class="box">
-  <div style="font-weight:800;font-size:16px">Connect Claude</div>
-  <p>Claude reads your transcript and picks the template, hero words and settings. Easiest: run <code>ant auth login</code> once in a terminal. Or paste an API key; it is saved only on this computer (<code>~/.reelfx/config.json</code>).</p>
-  <input type="password" id="keyIn" placeholder="sk-ant-...">
-  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" onclick="closeSettings()">Close</button><button class="btn primary" onclick="saveKey()">Save</button></div>
+  <h3>Connect Claude</h3>
+  <p>Easiest: run <code>ant auth login</code> once in a terminal. Or paste an API key; it's stored only on this computer in <code>~/.reelfx/config.json</code>.</p>
+  <input type="password" id="keyIn" placeholder="sk-ant-…">
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" onclick="closeSettings()">Cancel</button><button class="btn primary" onclick="saveKey()">Save</button></div>
 </div></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
-const S = { project:null, templates:[], tpl:null, format:'9:16', words:[], job:null, analyzed:false, claude:false, cat:'all',
-            sel:null, segs:[], baseCap:'bold', timed:[] };
+const S = { project:null, templates:[], tpl:null, format:'9:16', words:[], job:null, analyzed:false, claude:false, cat:'all', sel:null, segs:[], baseCap:'bold', timed:[] };
 const CATS = [['all','All'],['captions','Captions'],['cinematic','Cinematic'],['viral','Viral'],['party','Party'],['story','Story'],['3d','3D']];
-const TEXT = [['bold','Bold karaoke','yellow word'],['cinema','Cinema','film subtitles'],['creator','Creator','outlined + white box'],['studio','Studio','clean wide'],
-              ['signature','Signature','Anton + red'],['story','Story','typed + cursor'],['neon','Neon','party glow'],['pop','Pop pills','party colours'],
-              ['boxed','Boxed','text on black box'],['highlight','Highlight','moving colour pill'],['zoom','Sudden zoom','one word slams in'],
-              ['bounce','Bounce','words drop in'],['colorbox','Colour box','bg changes each phrase'],['slide','Slide in','words fly in'],
-              ['typewriter','Typewriter','letter by letter'],['glitch','Glitch','RGB split'],['gradient','Gradient','colour shimmer'],['outline','Outline','hollow → filled']];
+const TEXT = [['bold','Bold karaoke','yellow word'],['cinema','Cinema','film subtitles'],['creator','Creator','outline + white box'],['studio','Studio','clean wide'],
+  ['signature','Signature','Anton + red'],['story','Story','typed + cursor'],['neon','Neon','party glow'],['pop','Pop pills','party colours'],
+  ['boxed','Boxed','black box'],['highlight','Highlight','moving pill'],['zoom','Sudden zoom','one word slams'],['bounce','Bounce','words drop in'],
+  ['colorbox','Colour box','bg changes'],['slide','Slide in','words fly in'],['typewriter','Typewriter','letter by letter'],['glitch','Glitch','RGB split'],
+  ['gradient','Gradient','colour shimmer'],['outline','Outline','hollow → filled']];
+const GLOW = [['neon','Neon outline','glowing edge'],['aura','Aura','glow behind you'],['echo','Echo trail','ghost copies'],['focus','Focus blur','bg blurs'],
+  ['bgcolor','Background','swap the room'],['xray','X-ray','glowing negative'],['helix','DNA helix','3D ribbons'],['coil','Word coil','3D word spiral']];
 const OVER = [['confetti','Confetti'],['light leak','Light leak'],['fire','Fire'],['glitch','Glitch'],['speed lines','Speed lines'],['explosion','Explosion']];
-const GLOW = [['neon','Neon outline','glowing body edge'],['aura','Aura','glow behind you'],['echo','Echo trail','ghost copies'],['focus','Focus blur','bg blurs, you sharp'],
-              ['bgcolor','Background colour','swap the room'],['xray','X-ray look','glowing negative'],['helix','DNA helix 3D','light ribbons round you'],['coil','Word coil 3D','spiral of your words']];
 const MOTION = [['zoom','Punch zoom','push in'],['shake','Shake','impact'],['bw','Black & white','mood']];
-const COL = { text:'#7c5cff', overlay:'#e0702a', zoom:'#29a3d3', shake:'#d33f5c', bw:'#777', title:'#3ecf8e',
-              neon:'#ff2bd6', aura:'#a35cff', echo:'#2be8ff', focus:'#5a6b80', bgcolor:'#ff8a3d', xray:'#3f9fd0', helix:'#36e7ff', coil:'#ffb23f' };
-function rtab(t) { $('paneFx').style.display = t === 'fx' ? '' : 'none'; $('paneTpl').style.display = t === 'tpl' ? '' : 'none';
-                   $('rtFx').classList.toggle('on', t === 'fx'); $('rtTpl').classList.toggle('on', t === 'tpl'); }
-function renderCats() {
-  $('cats').innerHTML = CATS.map(([id, nm]) => `<button class="${S.cat === id ? 'on' : ''}" onclick="setCat('${id}')">${nm}</button>`).join('');
-  document.querySelectorAll('.card').forEach(c => { const t = S.templates.find(x => x.id === c.dataset.id); c.style.display = S.cat === 'all' || (t.cats || []).includes(S.cat) ? '' : 'none'; });
-}
-function setCat(c) { S.cat = c; renderCats(); }
-function renderFx() {
-  $('fxText').innerHTML = TEXT.map(([id, nm, d]) => `<button class="fx" onclick="addText('${id}')">${nm}<small>${d}</small></button>`).join('');
-  $('fxGlow').innerHTML = GLOW.map(([id, nm, d]) => `<button class="fx" onclick="addSeg({type:'${id}', label:'${nm}'})">${nm}<small>${d}</small></button>`).join('');
-  $('fxOver').innerHTML = OVER.map(([q, nm]) => `<button class="fx" onclick="addSeg({type:'overlay', query:'${q}', label:'${nm}'})">${nm}</button>`).join('');
-  $('fxMotion').innerHTML = MOTION.map(([id, nm, d]) => `<button class="fx" onclick="addSeg({type:'${id}', label:'${nm}'})">${nm}<small>${d}</small></button>`).join('');
-}
-const dur = () => S.project ? S.project.duration : 0;
-function range() { return S.sel ? S.sel : [0, dur()]; }
-function useCustom() { if (!S.tpl || S.tpl.id !== 'custom') selectTpl('custom'); }
-function addText(style) {
-  useCustom();
-  if (!S.sel) { S.baseCap = style; $('baseCap').textContent = 'Captions: ' + TEXT.find(t => t[0] === style)[1] + ' (whole video)'; }
-  else addSeg({type:'text', style, label:TEXT.find(t => t[0] === style)[1]});
-  drawTl();
-}
-function addTitle() { const v = $('titleIn').value.trim(); if (!v) return; const [a, b] = S.sel ? S.sel : [0, Math.min(2.5, dur())]; addSeg({type:'title', text:v, label:'“' + v + '”'}, [a, b]); $('titleIn').value = ''; }
-function addSeg(seg, r) {
-  if (!S.project) return; useCustom();
-  const [a, b] = r || range(); S.segs.push({...seg, t0:+a.toFixed(2), t1:+b.toFixed(2)}); renderSegs(); drawTl();
-}
-function renderSegs() {
-  $('seglist').innerHTML = S.segs.map((g, i) => `<div><b style="background:${COL[g.type]}"></b><span>${g.label} · ${g.t0.toFixed(1)}–${g.t1.toFixed(1)}s</span><button onclick="S.segs.splice(${i},1);renderSegs();drawTl()">✕</button></div>`).join('') || '<div class="hint">No effects yet</div>';
-}
-// timeline: drag to select a part, click to seek
-function drawTl() {
-  const d = dur(); if (!d) return;
-  $('ticks').innerHTML = S.timed.map(w => `<i style="left:${(w.t0 / d * 100).toFixed(2)}%"></i>`).join('');
-  const lanes = [];
-  $('trk').innerHTML = S.segs.map(g => { let ln = 0; while ((lanes[ln] || -1) > g.t0) ln++; lanes[ln] = g.t1;
-    return `<div class="seg" style="left:${g.t0 / d * 100}%;width:${Math.max((g.t1 - g.t0) / d * 100, 1)}%;top:${ln * 19}px;background:${COL[g.type]}">${g.label}</div>`; }).join('');
-  const sel = $('sel');
-  if (S.sel) { sel.style.display = ''; sel.style.left = S.sel[0] / d * 100 + '%'; sel.style.width = (S.sel[1] - S.sel[0]) / d * 100 + '%';
-    $('selHint').textContent = `Selected ${S.sel[0].toFixed(1)}–${S.sel[1].toFixed(1)}s`; $('fxTarget').innerHTML = `Applies to: <b>${S.sel[0].toFixed(1)}–${S.sel[1].toFixed(1)}s</b>`; }
-  else { sel.style.display = 'none'; $('selHint').textContent = 'Drag on the timeline to select a part'; $('fxTarget').innerHTML = 'Applies to: <b>whole video</b> (drag on the timeline to pick a part)'; }
-}
-function selectAll() { S.sel = null; drawTl(); }
-function clearSel() { S.sel = null; drawTl(); }
-(function () {
-  const tl = $('tl'); let down = null;
-  const at = (e) => { const r = tl.getBoundingClientRect(); return Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) * dur(); };
-  tl.addEventListener('mousedown', e => { if (!dur()) return; down = at(e); S.sel = [down, down]; });
-  window.addEventListener('mousemove', e => { if (down === null) return; const t = at(e); S.sel = [Math.min(down, t), Math.max(down, t)]; drawTl(); });
-  window.addEventListener('mouseup', e => { if (down === null) return; const t = at(e);
-    if (Math.abs(t - down) < 0.15) { S.sel = null; $('srcVid').currentTime = t; } down = null; drawTl(); });
-  setInterval(() => { const v = $('srcVid'); if (dur()) $('ph').style.left = (v.currentTime / dur() * 100) + '%'; }, 100);
-})();
+const COL = { text:'#7c6cff', overlay:'#f08a3c', zoom:'#2fa8d8', shake:'#e5484d', bw:'#8b8d98', title:'#3fd67f', neon:'#ff4fd8', aura:'#a66cff', echo:'#36d6f0',
+  focus:'#6b7b90', bgcolor:'#ff9a4a', xray:'#4aa3d8', helix:'#36e7ff', coil:'#ffb547' };
+const ICON = { custom:'✦', studio:'◆', scenes:'▣', story:'▤', creator:'⚡', signature:'■', cinematic:'◐', chrome:'◎', hyperjump:'✶', helix:'≋', glow:'◌', xray:'☍', invisible:'◇', punchy:'●' };
 
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
@@ -275,25 +275,29 @@ async function api(path, body) {
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 }
+const fmtT = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
-// ---------- templates ----------
+function libTab(t) { $('paneFx').style.display = t === 'fx' ? '' : 'none'; $('paneTpl').style.display = t === 'tpl' ? '' : 'none';
+  $('libFx').classList.toggle('on', t === 'fx'); $('libTpl').classList.toggle('on', t === 'tpl'); }
 async function loadTemplates() {
   S.templates = await api('/api/templates');
-  const icons = { studio:'🎬', scenes:'🎞️', story:'📱', creator:'⚡', signature:'🟥', cinematic:'🌗', chrome:'🧪', hyperjump:'🚀', helix:'🧬', glow:'🌀', xray:'🩻', invisible:'👻', punchy:'💥' };
   $('grid').innerHTML = S.templates.map(t => `
-    <div class="card" data-id="${t.id}" onclick="selectTpl('${t.id}')">
-      <div class="thumb">${t.preview ? `<video muted loop playsinline preload="metadata" src="${t.preview}#t=1"></video>` : icons[t.id] || '🎥'}<span class="tag">${t.tag}</span></div>
-      <div class="nm">${t.name}</div><div class="ds">${t.desc}</div>
+    <div class="tcard" data-id="${t.id}" onclick="selectTpl('${t.id}')">
+      <div class="tthumb">${t.preview ? `<video muted loop playsinline preload="metadata" src="${t.preview}#t=1"></video>` : `<span style="color:#7c6cff">${ICON[t.id] || '✦'}</span>`}</div>
+      <div class="tname">${t.name}</div><div class="ttag">${t.tag}</div>
     </div>`).join('');
+  document.querySelectorAll('.tcard').forEach(c => { const v = c.querySelector('video'); if (!v) return;
+    c.onmouseenter = () => v.play().catch(() => {}); c.onmouseleave = () => v.pause(); });
   renderCats();
-  document.querySelectorAll('.card').forEach(c => {
-    const v = c.querySelector('video'); if (!v) return;
-    c.onmouseenter = () => v.play().catch(()=>{}); c.onmouseleave = () => { v.pause(); };
-  });
 }
+function renderCats() {
+  $('cats').innerHTML = CATS.map(([id, nm]) => `<button class="${S.cat === id ? 'on' : ''}" onclick="setCat('${id}')">${nm}</button>`).join('');
+  document.querySelectorAll('.tcard').forEach(c => { const t = S.templates.find(x => x.id === c.dataset.id); c.style.display = S.cat === 'all' || (t.cats || []).includes(S.cat) ? '' : 'none'; });
+}
+function setCat(c) { S.cat = c; renderCats(); }
 function selectTpl(id) {
-  S.tpl = S.templates.find(t => t.id === id);
-  document.querySelectorAll('.card').forEach(c => c.classList.toggle('sel', c.dataset.id === id));
+  S.tpl = S.templates.find(t => t.id === id); if (!S.tpl) return;
+  document.querySelectorAll('.tcard').forEach(c => c.classList.toggle('sel', c.dataset.id === id));
   $('tplName').textContent = S.tpl.name; $('tplDesc').textContent = S.tpl.desc;
   $('optWords').style.display = S.tpl.opts.includes('words') ? '' : 'none';
   $('optHook').style.display = S.tpl.opts.includes('hook') ? '' : 'none';
@@ -305,120 +309,156 @@ function setFormat(v) { S.format = v; document.querySelectorAll('#fmtSeg button'
 document.querySelectorAll('#fmtSeg button').forEach(b => b.onclick = () => setFormat(b.dataset.v));
 ['capSw','smartSw','cutSw'].forEach(id => $(id).onclick = () => $(id).classList.toggle('on'));
 
-// ---------- hero word chips ----------
+function fxBtn(nm, d, col, on) { return `<button class="fx" onclick="${on}"><i style="background:${col}"></i><span><b>${nm}</b>${d ? `<small>${d}</small>` : ''}</span></button>`; }
+function renderFx() {
+  $('fxText').innerHTML = TEXT.map(([id, nm, d]) => fxBtn(nm, d, COL.text, `addText('${id}')`)).join('');
+  $('fxGlow').innerHTML = GLOW.map(([id, nm, d]) => fxBtn(nm, d, COL[id], `addSeg({type:'${id}', label:'${nm}'})`)).join('');
+  $('fxOver').innerHTML = OVER.map(([q, nm]) => fxBtn(nm, '', COL.overlay, `addSeg({type:'overlay', query:'${q}', label:'${nm}'})`)).join('');
+  $('fxMotion').innerHTML = MOTION.map(([id, nm, d]) => fxBtn(nm, d, COL[id], `addSeg({type:'${id}', label:'${nm}'})`)).join('');
+}
+const dur = () => S.project ? S.project.duration : 0;
+const range = () => S.sel ? S.sel : [0, dur()];
+function useCustom() { if (!S.tpl || S.tpl.id !== 'custom') selectTpl('custom'); }
+function addText(style) {
+  if (!S.project) return; useCustom();
+  const nm = TEXT.find(t => t[0] === style)[1];
+  if (!S.sel) { S.baseCap = style; $('baseCap').textContent = 'Captions: ' + nm; }
+  else addSeg({type:'text', style, label:nm});
+  drawTl();
+}
+function addTitle() { const v = $('titleIn').value.trim(); if (!v || !S.project) return; addSeg({type:'title', text:v, label:'“' + v + '”'}, S.sel || [0, Math.min(2.5, dur())]); $('titleIn').value = ''; }
+function addSeg(seg, r) { if (!S.project) return; useCustom(); const [a, b] = r || range();
+  S.segs.push({...seg, t0:+a.toFixed(2), t1:+b.toFixed(2)}); renderSegs(); drawTl(); }
+function renderSegs() {
+  $('seglist').innerHTML = S.segs.map((g, i) => `<div class="it"><i style="background:${COL[g.type]}"></i><span><b>${g.label}</b> · ${g.t0.toFixed(1)}–${g.t1.toFixed(1)}s</span><button onclick="S.segs.splice(${i},1);renderSegs();drawTl()">✕</button></div>`).join('')
+    || '<div class="muted">No effects yet. Open the Effects tab.</div>';
+}
+
+function drawTl() {
+  const d = dur();
+  $('scale').innerHTML = `<span>0:00</span><span>${d ? fmtT(d / 2) : ''}</span><span>${d ? fmtT(d) : ''}</span>`;
+  if (!d) return;
+  $('ticks').innerHTML = S.timed.map(w => `<i style="left:${(w.t0 / d * 100).toFixed(2)}%"></i>`).join('');
+  const lanes = [];
+  $('trk').innerHTML = S.segs.map(g => { let ln = 0; while ((lanes[ln] ?? -1) > g.t0) ln++; lanes[ln] = g.t1;
+    return `<div class="seg-b" style="left:${g.t0 / d * 100}%;width:${Math.max((g.t1 - g.t0) / d * 100, 1)}%;top:${ln * 18}px;background:${COL[g.type]}">${g.label}</div>`; }).join('');
+  const sel = $('sel');
+  if (S.sel) { sel.style.display = ''; sel.style.left = S.sel[0] / d * 100 + '%'; sel.style.width = (S.sel[1] - S.sel[0]) / d * 100 + '%';
+    $('selHint').textContent = `Selected ${S.sel[0].toFixed(1)}s – ${S.sel[1].toFixed(1)}s`;
+    $('fxTarget').innerHTML = `Applies to <b>${S.sel[0].toFixed(1)}s – ${S.sel[1].toFixed(1)}s</b>`; }
+  else { sel.style.display = 'none'; $('selHint').textContent = 'Drag to select a part · click to seek';
+    $('fxTarget').innerHTML = 'Applies to the <b>whole video</b>. Drag on the timeline to pick a part.'; }
+}
+function clearSel() { S.sel = null; drawTl(); }
+(function () {
+  const tl = $('tl'); let down = null;
+  const at = (e) => { const r = tl.getBoundingClientRect(); return Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) * dur(); };
+  tl.addEventListener('mousedown', e => { if (!dur()) return; down = at(e); S.sel = [down, down]; });
+  window.addEventListener('mousemove', e => { if (down === null) return; const t = at(e); S.sel = [Math.min(down, t), Math.max(down, t)]; drawTl(); });
+  window.addEventListener('mouseup', e => { if (down === null) return; const t = at(e);
+    if (Math.abs(t - down) < 0.15) { S.sel = null; $('srcVid').currentTime = t; showVid('src'); } down = null; drawTl(); });
+  setInterval(() => { const v = $('srcVid').style.display !== 'none' ? $('srcVid') : $('outVid'); if (dur()) $('ph').style.left = (v.currentTime / dur() * 100) + '%'; }, 80);
+})();
+
+const norm = (w) => w.replace(/[^\w'$%-]/g, '').toUpperCase();
 function renderChips() {
   $('chips').querySelectorAll('.chip').forEach(c => c.remove());
   S.words.forEach(w => { const c = document.createElement('span'); c.className = 'chip'; c.textContent = w; c.onclick = () => toggleWord(w); $('chips').insertBefore(c, $('chipIn')); });
   document.querySelectorAll('#transcript span').forEach(s => s.classList.toggle('hero', S.words.includes(norm(s.textContent))));
 }
-const norm = (w) => w.replace(/[^\w'$%-]/g, '').toUpperCase();
 function toggleWord(w) { w = norm(w); if (!w) return; S.words = S.words.includes(w) ? S.words.filter(x => x !== w) : [...S.words, w]; renderChips(); }
 $('chipIn').onkeydown = (e) => { if (e.key === 'Enter' && e.target.value.trim()) { toggleWord(e.target.value); e.target.value = ''; } };
 
-// ---------- upload ----------
-const drop = $('drop');
-['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', e => e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]));
+const drop = $('drop'), canvas = $('canvas');
+['dragenter','dragover'].forEach(ev => canvas.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => canvas.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+canvas.addEventListener('drop', e => e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]));
 $('pick').onchange = (e) => e.target.files[0] && upload(e.target.files[0]);
+function showVid(w) { $('srcVid').style.display = w === 'src' ? '' : 'none'; $('outVid').style.display = w === 'out' ? '' : 'none';
+  $('vtSrc').classList.toggle('on', w === 'src'); $('vtOut').classList.toggle('on', w === 'out'); $('dl').style.display = w === 'out' ? '' : 'none'; }
 async function upload(file) {
-  $('stage').textContent = 'Uploading ' + file.name + '…'; $('barFill').style.width = '5%';
+  setStage('Uploading ' + file.name + '…', 5);
   try {
     const r = await fetch('/api/upload?name=' + encodeURIComponent(file.name), { method:'POST', body:file });
     const j = await r.json(); if (!r.ok) throw new Error(j.error);
-    S.project = j; S.analyzed = false; S.words = []; S.segs = []; S.sel = null; S.timed = []; renderSegs(); setTimeout(drawTl, 50);
-    drop.style.display = 'none'; $('srcBox').style.display = ''; $('srcVid').src = j.url;
-    $('meta').textContent = `${file.name} · ${j.w}×${j.h} · ${j.duration.toFixed(1)}s`;
-    $('trBox').style.display = 'none'; $('barFill').style.width = '0';
-    $('stage').textContent = 'Video loaded. Analyze speech, or pick a template and export.';
-    if (j.duration > 90) $('end').placeholder = 'pick a 20-60 s part';
-    refresh();
-  } catch (e) { $('stage').textContent = 'Upload failed: ' + e.message; }
+    Object.assign(S, { project:j, analyzed:false, words:[], segs:[], sel:null, timed:[] });
+    $('empty').style.display = 'none'; $('player').style.display = ''; $('vtabs').style.display = 'none'; showVid('src');
+    $('srcVid').src = j.url; $('projName').textContent = file.name; $('meta').textContent = `${j.w}×${j.h} · ${j.duration.toFixed(1)}s`;
+    $('trBox').style.display = 'none'; renderSegs(); renderChips(); setTimeout(drawTl, 30);
+    setStage('Loaded. Analyze speech, pick a template, or add effects.', 0); refresh();
+  } catch (e) { setStage('Upload failed: ' + e.message, 0); }
 }
 
-// ---------- jobs ----------
+function setStage(t, p) { $('stage').textContent = t; if (p !== undefined) $('barFill').style.width = p + '%'; }
 async function watch(jobId, onDone) {
   S.job = jobId; $('cancelBtn').style.display = ''; refresh();
   while (true) {
     await new Promise(r => setTimeout(r, 900));
     const j = await api('/api/job/' + jobId);
-    $('barFill').style.width = (j.progress || 2) + '%'; $('stage').textContent = j.stage || 'Working…';
+    setStage(j.stage || 'Working…', j.progress || 2);
     if (j.status === 'done') { S.job = null; $('cancelBtn').style.display = 'none'; refresh(); onDone(j.result); return; }
-    if (j.status === 'error') { S.job = null; $('cancelBtn').style.display = 'none'; refresh(); $('stage').textContent = '⚠ ' + (j.error || 'failed'); return; }
+    if (j.status === 'error') { S.job = null; $('cancelBtn').style.display = 'none'; refresh(); setStage('⚠ ' + (j.error || 'failed'), 0); return; }
   }
 }
 async function cancelJob() { if (S.job) await api(`/api/job/${S.job}/cancel`, {}); }
 const trim = () => ({ start:$('start').value || null, end:$('end').value || null });
-
 async function analyze() {
-  if (!S.project) return;
-  $('leftErr').textContent = '';
+  if (!S.project) return; $('leftErr').textContent = '';
   try {
     const { job } = await api('/api/analyze', { id:S.project.id, ...trim() });
     watch(job, (res) => {
-      S.analyzed = true; $('trBox').style.display = ''; S.timed = res.timed || []; drawTl();
-      $('transcript').innerHTML = res.words.map(w => `<span>${w.replace(/</g,'&lt;')}</span>`).join(' ');
+      S.analyzed = true; S.timed = res.timed || []; $('trBox').style.display = '';
+      $('transcript').innerHTML = res.words.map(w => `<span>${w.replace(/</g, '&lt;')}</span>`).join(' ');
       document.querySelectorAll('#transcript span').forEach(s => s.onclick = () => toggleWord(s.textContent));
       const e = res.edl;
       if (!S.words.length && e.heroes) S.words = [...new Set(e.heroes.map(h => h.word))].slice(0, 4);
-      renderChips();
-      $('brainHint').innerHTML = `Editor brain suggests <b>${e.look.name}</b>: ${e.look.why}.<br>Hook: ${e.hook ? e.hook.advice : '-'}`;
+      renderChips(); drawTl();
+      $('brainHint').innerHTML = `Suggested: <b style="color:var(--text)">${e.look.name}</b>. ${e.look.why}.`;
       if (!S.tpl && e.look) selectTpl(e.look.name === 'cinematic' ? 'cinematic' : e.look.name);
-      $('barFill').style.width = '0'; $('stage').textContent = 'Analyzed. Pick a template (or ask Claude) and export.';
-      refresh();
+      setStage('Analyzed. Pick a template or ask Claude, then Export.', 0); refresh();
     });
   } catch (e) { $('leftErr').textContent = e.message; }
 }
-
 async function askClaude() {
   if (!S.claude) return openSettings();
-  if (!S.analyzed) { $('claudeErr').textContent = 'Analyze the video first so Claude can read it.'; return; }
-  $('claudeErr').textContent = ''; $('claudeBtn').disabled = true; $('claudeBtn').textContent = '✨ Claude is reading your video…';
+  if (!S.analyzed) { $('claudeErr').textContent = 'Analyze speech first so Claude can read the video.'; return; }
+  $('claudeErr').textContent = ''; $('claudeBtn').disabled = true; $('claudeBtn').textContent = 'Claude is reading your video…';
   try {
     const s = await api('/api/claude', { id:S.project.id });
-    selectTpl(s.template); setFormat(s.format);
-    $('grade').value = s.grade || 'auto'; S.words = [...new Set((s.words || []).map(norm))]; renderChips();
+    selectTpl(s.template); setFormat(s.format); $('grade').value = s.grade || 'auto';
+    S.words = [...new Set((s.words || []).map(norm))]; renderChips();
     if (s.start != null) $('start').value = s.start; if (s.end != null) $('end').value = s.end;
     if (s.hook) $('hook').value = s.hook; if (s.card) $('card').value = s.card;
     $('smartSw').classList.toggle('on', !!s.smart);
-    $('reasons').style.display = 'block';
-    $('reasons').innerHTML = '<b>Claude’s edit</b><ul>' + (s.reasons || []).map(r => `<li>${r}</li>`).join('') + '</ul>';
+    $('reasons').style.display = 'block'; $('reasons').innerHTML = (s.reasons || []).map(r => `<li>${r}</li>`).join('');
   } catch (e) { $('claudeErr').textContent = e.message; }
-  $('claudeBtn').disabled = false; $('claudeBtn').textContent = '✨ Edit with Claude';
+  $('claudeBtn').disabled = false; $('claudeBtn').textContent = 'Let Claude edit';
 }
-
 async function exportVideo() {
   if (!S.project || !S.tpl) return;
-  $('result').style.display = 'none';
   const body = { id:S.project.id, template:S.tpl.id, format:S.format, grade:$('grade').value, words:S.words, ...trim(),
-                 captions:$('capSw').classList.contains('on'), smart:$('smartSw').classList.contains('on'),
-                 hook:$('hook').value || null, card:$('card').value || null, palette:$('palette').value || null,
-                 captions_style:S.baseCap, segments:S.segs.map(({label, ...g}) => g), cut:$('cutSw').classList.contains('on') };
+    captions:$('capSw').classList.contains('on'), smart:$('smartSw').classList.contains('on'),
+    hook:$('hook').value || null, card:$('card').value || null, palette:$('palette').value || null,
+    captions_style:S.baseCap, segments:S.segs.map(({label, ...g}) => g), cut:$('cutSw').classList.contains('on') };
   try {
     const { job } = await api('/api/render', body);
     watch(job, (res) => {
-      $('result').style.display = 'block'; $('outVid').src = res.video + '?t=' + Date.now(); $('dl').href = res.video;
+      $('outVid').src = res.video + '?t=' + Date.now(); $('dl').href = res.video; $('vtabs').style.display = ''; showVid('out');
+      $('snapBox').style.display = (res.snapshots || []).length ? '' : 'none';
       $('snaps').innerHTML = (res.snapshots || []).map(s => `<img src="${s}">`).join('');
-      $('result').scrollIntoView({ behavior:'smooth' });
+      setStage('Done. Your edit is ready.', 100);
     });
-  } catch (e) { $('stage').textContent = '⚠ ' + e.message; }
+  } catch (e) { setStage('⚠ ' + e.message, 0); }
 }
+function refresh() { $('exportBtn').disabled = !(S.project && S.tpl) || !!S.job; $('analyzeBtn').disabled = !S.project || !!S.job; }
 
-function refresh() {
-  $('exportBtn').disabled = !(S.project && S.tpl) || !!S.job;
-  $('analyzeBtn').disabled = !S.project || !!S.job;
-}
-
-// ---------- settings ----------
-async function loadSettings() {
-  const s = await api('/api/settings'); S.claude = s.claude;
-  $('claudePill').textContent = s.claude ? 'Claude: connected' : 'Claude: not connected'; $('claudePill').classList.toggle('on', s.claude);
-}
+async function loadSettings() { const s = await api('/api/settings'); S.claude = s.claude;
+  $('claudeTxt').textContent = s.claude ? 'Claude connected' : 'Claude not connected'; $('claudeDot').classList.toggle('on', s.claude); }
 function openSettings() { $('settings').style.display = 'flex'; }
 function closeSettings() { $('settings').style.display = 'none'; }
 async function saveKey() { await api('/api/settings', { anthropic_api_key:$('keyIn').value }); $('keyIn').value = ''; closeSettings(); loadSettings(); }
 
-loadTemplates(); loadSettings(); renderFx(); renderSegs();
+loadTemplates(); loadSettings(); renderFx(); renderSegs(); drawTl();
 </script>
 </body>
 </html>
