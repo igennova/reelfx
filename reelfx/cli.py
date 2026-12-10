@@ -29,10 +29,18 @@ def make_edl(r):
     return edl
 
 
+DEFAULT_GRADE = {'studio': 'cinematic', 'creator': 'clean'}
+
+
 def smart_cues(r, a, work):
+    """Finishing passes on a built composition: the editor brain's cues (--smart), then the colour grade."""
     if getattr(a, 'smart', False):
         from . import cues
         cues.inject(work, r['W'], r['H'], r['dur'], make_edl(r))
+    look = getattr(a, 'grade', None) or DEFAULT_GRADE.get(a.cmd)
+    if look and look != 'none':
+        from . import grade
+        grade.apply(work, look)
 
 
 def main(argv=None):
@@ -51,6 +59,7 @@ def main(argv=None):
         p.add_argument('--no-render', action='store_true', help='build the HyperFrames project + snapshots only')
         p.add_argument('--draft', action='store_true', help='fast draft-quality render')
         p.add_argument('--replan', action='store_true', help='regenerate the editable plan_*.json')
+        p.add_argument('--grade', help='colour grade: cinematic | clean | warm | moody | film | none, or a HyperFrames preset (default: per look)')
         p.add_argument('--smart', action='store_true', help='editor brain: cut fillers/retakes and add SFX + overlay VFX cues by meaning (build/edl.json)')
 
     c = sub.add_parser('clean', help='giant word behind the head + karaoke captions + punch-ins + SFX'); common(c)
@@ -108,6 +117,10 @@ def main(argv=None):
     asp.add_argument('action', nargs='?', choices=['list', 'search', 'fetch'], default='list'); asp.add_argument('query', nargs='?')
     asp.add_argument('--kind', choices=['sfx', 'vfx'])
 
+    gr = sub.add_parser('grade', help='compare colour grades on a frame of a clip (original + every look in one image)')
+    gr.add_argument('input'); gr.add_argument('-o', '--output', help='comparison PNG (default: <input>.grades.png)')
+    gr.add_argument('--at', type=float, help='frame time in seconds (default: 40%% in)')
+
     d = sub.add_parser('doctor', help='check ffmpeg, node, whisper, model, HyperFrames')
     d.add_argument('--fix', action='store_true', help='download a Whisper model if none is found')
 
@@ -119,6 +132,10 @@ def main(argv=None):
         if a.cmd == 'assets' and a.action in ('search', 'fetch') and not a.query:
             sys.exit(f'reelfx assets {a.action} "QUERY"')
         library.cmd(a); return
+    if a.cmd == 'grade':
+        from . import grade
+        out = os.path.abspath(a.output or os.path.splitext(a.input)[0] + '.grades.png')
+        print(grade.compare(os.path.abspath(a.input), out, a.at)); return
     if a.cmd == 'doctor':
         from . import doctor
         sys.exit(doctor.main(fix=a.fix))
@@ -139,6 +156,7 @@ def main(argv=None):
         if a.sfx is not None or 'sfx' in st:
             os.environ['REELFX_SFX'] = str(a.sfx if a.sfx is not None else st['sfx'])
         a.words = a.words or (','.join(st['words']) if st.get('words') else None)
+        a.grade = a.grade or st.get('grade')
         look = st.get('look', 'fx')
         if look == 'fx':
             a.cmd, a.effect = 'fx', st['effect']

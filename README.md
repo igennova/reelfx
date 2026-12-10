@@ -111,6 +111,17 @@ reelfx edit clip.mp4 --style creator --smart --words "A,B"   # apply: smart cut 
 - Media is never committed to this repo.
 - The full editing playbook for agents is [skills/reelfx-editor](skills/reelfx-editor/SKILL.md).
 
+## Colour grading
+
+`reelfx grade clip.mp4` renders the original frame next to every look.
+Any command takes `--grade cinematic | clean | warm | moody | film | <HyperFrames preset>`.
+
+How it works:
+- It measures the clip (brightness, blown highlights, colour cast), corrects it, then applies the look: teal shadows with warm highlights, skin protected, highlight roll-off.
+- When a person cutout exists, it grades the room slightly darker than the subject (a power window), so the speaker pops.
+- It finishes with vignette and grain.
+- `studio` defaults to `cinematic` and `creator` to `clean`.
+
 ## Styles
 
 A style is one JSON file that bundles a whole edit: effect, format, captions, SFX level and notes for the agent.

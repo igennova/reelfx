@@ -64,6 +64,11 @@ The plan is a draft, not an order. Delete cues that fight the tone and add ones 
 - Something to make people stop scrolling, sci-fi energy: `hyperjump` (Warp). The speaker's own words as visuals: `glow` (Word Coil).
 - Want to make the speaker vanish or see through them: `reelfx fx invisible` / `reelfx fx xray`.
 
+**Colour** (every video gets a grade; see skills/reelfx-grade)
+- Run `reelfx grade IN.mp4` once and look at the comparison.
+- Premium, reviews, interiors: `cinematic`. Bright tutorials: `clean`. Cosy daylight: `warm`. Drama: `moody`. Nostalgia: `film`.
+- Pass it with `--grade`. Flat, over-bright phone footage benefits most.
+
 ## 4. Missing assets
 
 When a cue says `MISSING`:
