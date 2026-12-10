@@ -93,6 +93,17 @@ def main(argv=None):
     stu.add_argument('--card', help='text for an "Ask me a question" story sticker')
     stu.add_argument('--no-captions', action='store_true')
 
+    sc = sub.add_parser('scenes', help='cinematic set changes behind the speaker with a sweeping ribbon, paper-silhouette scene, face HUD, arc text'); common(sc)
+    sc.add_argument('--words', help='hero words: the set changes on each (default: picked by the editor brain)')
+    sc.add_argument('--bg', help='your own set images, comma-separated (default: generated locally with FLUX)')
+    sc.add_argument('--prompt', help='FLUX prompts for the sets, separated by |')
+    sc.add_argument('--no-captions', action='store_true')
+
+    so = sub.add_parser('story', help='storytime format: your clip in a floating card on a colour background, receipts that slap on, typed captions'); common(so)
+    so.add_argument('--proof', action='append', help='screenshot to slap on: file.png@seconds (repeatable)')
+    so.add_argument('--palette', choices=['royal', 'sunset', 'mint', 'mono'], help='background colours (default: picked to contrast the footage)')
+    so.add_argument('--no-captions', action='store_true')
+
     p = sub.add_parser('prep', help='shared pipeline only'); common(p)
 
     e = sub.add_parser('edit', help='edit with a saved style preset (reelfx styles)'); common(e)
@@ -208,6 +219,36 @@ def main(argv=None):
         times = creator.build(r, replan=a.replan, captions=not a.no_captions, hook=a.hook,
                               words=[w.strip() for w in a.words.split(',')] if a.words else None)
         smart_cues(r, a, work)
+        project.check(work)
+        log('snapshots ->', project.snapshot(work, times))
+        if not a.no_render:
+            project.render(work, out, 'draft' if a.draft else 'looks'); print(out)
+        else:
+            print(work)
+        return
+    if look == 'story':                         # the clip keeps its own shape inside the card; no cutout needed
+        r = prep.prepare(a.input, work, 'source', cut=not a.no_cut, cut_person=False, start=a.start, end=a.end, smart=a.smart)
+        r['W'], r['H'] = prep.FORMATS[a.format if a.format != 'source' else '9:16']
+        from .looks import story
+        times = story.build(r, replan=a.replan, captions=not a.no_captions, proofs=a.proof, palette=a.palette)
+        smart_cues(r, a, work)
+        project.check(work)
+        log('snapshots ->', project.snapshot(work, times))
+        if not a.no_render:
+            project.render(work, out, 'draft' if a.draft else 'looks'); print(out)
+        else:
+            print(work)
+        return
+    if look == 'scenes':
+        r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end, smart=a.smart)
+        from .looks import scenes
+        times = scenes.build(r, replan=a.replan, captions=not a.no_captions,
+                             words=[w.strip() for w in a.words.split(',')] if a.words else None,
+                             bgs=[x.strip() for x in a.bg.split(',')] if a.bg else None,
+                             prompts=[x.strip() for x in a.prompt.split('|')] if a.prompt else None)
+        if getattr(a, 'smart', False):
+            from . import cues
+            cues.inject(work, r['W'], r['H'], r['dur'], make_edl(r))
         project.check(work)
         log('snapshots ->', project.snapshot(work, times))
         if not a.no_render:

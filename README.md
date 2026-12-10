@@ -44,6 +44,8 @@ In Claude Code you just say it:
 |---|---|---|
 | **Signature** | Widescreen picture in a band, tall Anton captions rising in, red words, full-screen red title cards that wipe in on hero words and a white-then-black closing card | `reelfx signature clip.mp4 --words "FAILURE,CLOSER,GOAL"` |
 | **Studio** | Premium tech-creator edit: wide geometric type, clean subtitles brightening word by word, giant words behind your head, red-bar lower thirds, question headings, story-sticker card, warm grade, punch-ins | `reelfx studio clip.mp4 --words "MAC,MONITOR" --card "Which monitor for Mac?"` |
+| **Scenes** | You're lifted into cinematic sets (local FLUX or your images) that change on hero words behind a glossy ribbon; paper-silhouette scene with serif headline; face-tracking HUD; arc text | `reelfx scenes clip.mp4 --words "SMART,AI"` |
+| **Story** | Storytime format: your clip in a floating card on a colour that shifts per chapter, receipts that slap on, typed lowercase captions with a cursor | `reelfx story clip.mp4 --proof dm.png@6` |
 | **Creator** | Hook title typed on, heavy outlined Montserrat captions, hero words in white boxes beside you with a flash and punch-in, yellow keywords, emoji pops | `reelfx creator clip.mp4 --words "SMART,CREATIVE"` |
 
 Also in the repo (earlier work, still usable): `reelfx clean` (giant word behind the head + karaoke captions + punch-ins) and `reelfx worldswap` (portal into an AI-generated world).
@@ -190,6 +192,6 @@ reelfx is MIT-licensed (see `LICENSE`). It calls these tools as separate program
 | [mflux](https://github.com/filipstrand/mflux) + FLUX.1 [schnell] | world-swap backgrounds | MIT / Apache-2.0 |
 | [FFmpeg](https://ffmpeg.org) | cutting, encoding | LGPL/GPL (invoked as an external program) |
 | [NumPy](https://numpy.org) | matte alignment, SFX synthesis | BSD-3-Clause |
-| Anton, Montserrat, Unbounded (Google Fonts, bundled in `reelfx/assets/fonts`) | giant words, captions, studio type | SIL OFL 1.1 (licence files included) |
+| Anton, Montserrat, Unbounded, Playfair Display, JetBrains Mono (Google Fonts, bundled in `reelfx/assets/fonts`) | giant words, captions, studio type, serif headlines, HUD | SIL OFL 1.1 (licence files included) |
 
 The look and timing logic was ported from hand-built HyperFrames reels made by the author.

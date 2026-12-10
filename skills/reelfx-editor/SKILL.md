@@ -60,7 +60,9 @@ The plan is a draft, not an order. Delete cues that fight the tone and add ones 
 **Look** (one per video, matched to the delivery)
 - Two contrasting ideas ("X vs Y"): `cinematic` (Split World). A story or timeline: `chrome`.
 - Reviews, tech, products, "what I use", or anything that should feel premium: `studio`.
-- Fast opinion or explainer with lists and numbers: `creator`. Slow, reflective, motivational: `signature`.
+- Fast opinion or explainer with lists and numbers: `creator`.
+- A messy or boring room, or you want a showpiece: `scenes` (set changes with a ribbon, silhouette, face HUD).
+- A story with receipts, screenshots or DMs: `story`. Slow, reflective, motivational: `signature`.
 - Something to make people stop scrolling, sci-fi energy: `hyperjump` (Warp). The speaker's own words as visuals: `glow` (Word Coil).
 - Want to make the speaker vanish or see through them: `reelfx fx invisible` / `reelfx fx xray`.
 
