@@ -44,6 +44,10 @@ def main(argv=None):
     f.add_argument('--no-captions', action='store_true')
     f.add_argument('--words', help='comma-separated words for impact/orbit (default: picked from the transcript)')
 
+    g = sub.add_parser('signature', help='the author\'s style: picture band, Anton captions, red words, full-screen red title cards'); common(g)
+    g.add_argument('--words', help='hero words for the red title cards, comma-separated (default: picked from the transcript)')
+    g.add_argument('--no-captions', action='store_true')
+
     p = sub.add_parser('prep', help='shared pipeline only'); common(p)
 
     e = sub.add_parser('edit', help='edit with a saved style preset (reelfx styles)'); common(e)
@@ -87,6 +91,8 @@ def main(argv=None):
         look = st.get('look', 'fx')
         if look == 'fx':
             a.cmd, a.effect = 'fx', st['effect']
+        elif look == 'signature':
+            a.cmd = 'signature'
         else:
             a.cmd = look
             a.theme = a.theme or st.get('theme', 'yellow')
@@ -98,6 +104,23 @@ def main(argv=None):
         sys.exit('reelfx worldswap: give --prompt "..." or --bg image.png')
 
     from . import prep, project
+    if look == 'signature':                     # keep a widescreen picture whole (shown in a band); no cutout needed
+        from .util import probe
+        info = probe(a.input)
+        fmt = a.format if a.format != 'source' else ('9:16' if info['h'] >= info['w'] else '16:9')
+        wide = info['w'] > info['h'] * 1.2
+        r = prep.prepare(a.input, work, '16:9' if wide else fmt, cut=not a.no_cut, cut_person=False, start=a.start, end=a.end)
+        r['W'], r['H'] = prep.FORMATS[fmt]
+        from .looks import signature
+        times = signature.build(r, replan=a.replan, captions=not a.no_captions, src_wide=wide,
+                                words=[w.strip() for w in a.words.split(',')] if a.words else None)
+        project.check(work)
+        log('snapshots ->', project.snapshot(work, times))
+        if not a.no_render:
+            project.render(work, out, 'draft' if a.draft else 'looks'); print(out)
+        else:
+            print(work)
+        return
     r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end)
     if look == 'prep':
         print(work); return

@@ -1,0 +1,5 @@
+{
+  "description": "The author's own reel style: widescreen picture in a band, tall Anton captions rising in, red emphasis words, full-screen red title cards on the hero words, slow pushes, film grain. 9:16.",
+  "look": "signature", "format": "9:16", "sfx": 0.4, "captions": true,
+  "notes": "Best for motivational / reflective lines. Pick 2-3 hero words with --words; each gets a red title card (the word before it joins the card when it belongs to the phrase). The last card ends white-then-black."
+}
