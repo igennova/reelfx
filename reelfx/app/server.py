@@ -18,19 +18,20 @@ STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
 
 # id, name, command, what it is for (Claude reads this too), options the panel shows, default format
 TEMPLATES = [
-    dict(id='studio', name='Studio', cmd=['studio'], desc='Premium tech-creator edit: clean subtitles, giant words behind your head, red-bar lower thirds, question headings, warm cinematic grade. Reviews, tech, "what I use".', opts=['words', 'card'], fmt='9:16', tag='Premium'),
-    dict(id='scenes', name='Scenes', cmd=['scenes'], desc='You are moved into cinematic rooms that change on key words behind a 3D satin ribbon, paper silhouette scene, face-tracking HUD. Showpiece, boring or messy rooms.', opts=['words'], fmt='9:16', tag='Showpiece'),
-    dict(id='story', name='Story', cmd=['story'], desc='Storytime: your clip in a floating card on a colour that shifts per chapter, receipts/screenshots slap on, typed captions. Stories with proof.', opts=['palette'], fmt='9:16', tag='Storytime'),
-    dict(id='creator', name='Creator', cmd=['creator'], desc='Energetic: hook title, outlined captions, white-box hero words beside you, yellow keywords, emoji. Fast opinions, explainers, Hinglish talk.', opts=['words', 'hook'], fmt='9:16', tag='Viral'),
-    dict(id='signature', name='Signature', cmd=['signature'], desc='Motivational: picture band, tall Anton captions, red words, full-screen red title cards on key words. Slow, reflective lines.', opts=['words'], fmt='9:16', tag='Motivational'),
-    dict(id='cinematic', name='Split World', cmd=['fx', 'split'], desc='Two worlds behind you (warm vs neon) split by a glowing seam, cinematic titles, letterbox. "X vs Y" contrasts.', opts=['words'], fmt='4:5', tag='3D'),
-    dict(id='chrome', name='Chrome Timeline', cmd=['fx', 'timeline'], desc='A twisted chrome pipe behind you, every word a milestone, hero words slam in as chrome. Stories, timelines, big claims.', opts=['words'], fmt='16:9', tag='3D'),
-    dict(id='hyperjump', name='Warp Tunnel', cmd=['fx', 'warp'], desc='The room flashes away and you jump through a light tunnel on each key word. Sci-fi energy, hooks.', opts=['words'], fmt='9:16', tag='3D'),
-    dict(id='helix', name='DNA Helix', cmd=['fx', 'helix'], desc='Ribbons of light twist around you over a nebula, surge on key words. Science, tech, identity.', opts=['words'], fmt='9:16', tag='3D'),
-    dict(id='glow', name='Word Coil', cmd=['fx', 'coil'], desc='A glowing spiral made of your own words winds around you. Short dense quotes.', opts=[], fmt='9:16', tag='3D'),
-    dict(id='xray', name='Skeleton X-ray', cmd=['fx', 'xray'], desc='A scanner sweep turns you into an X-ray with a skeleton that follows your pose. Health, "inside" topics, fun.', opts=['words'], fmt='9:16', tag='3D'),
-    dict(id='invisible', name='Invisible', cmd=['fx', 'invisible'], desc='You dissolve into a refracting ghost over the empty room and come back. Needs a camera on a stand.', opts=['words'], fmt='9:16', tag='3D'),
-    dict(id='punchy', name='Punchy', cmd=['clean'], desc='Giant word behind your head, bold karaoke captions, punch-ins. Any talking head.', opts=[], fmt='9:16', tag='Classic'),
+    dict(id='custom', name='Captions & Effects', cmd=['custom'], desc='Your full video with a caption style, plus any effects you drag onto parts of it: text styles, confetti, zoom, B&W, titles. No cuts unless you ask.', opts=[], fmt='9:16', tag='Custom', cats=['captions', 'party']),
+    dict(id='studio', name='Studio', cmd=['studio'], desc='Premium tech-creator edit: clean subtitles, giant words behind your head, red-bar lower thirds, question headings, warm cinematic grade. Reviews, tech, "what I use".', opts=['words', 'card'], fmt='9:16', tag='Premium', cats=['cinematic']),
+    dict(id='scenes', name='Scenes', cmd=['scenes'], desc='You are moved into cinematic rooms that change on key words behind a 3D satin ribbon, paper silhouette scene, face-tracking HUD. Showpiece, boring or messy rooms.', opts=['words'], fmt='9:16', tag='Showpiece', cats=['cinematic', '3d']),
+    dict(id='story', name='Story', cmd=['story'], desc='Storytime: your clip in a floating card on a colour that shifts per chapter, receipts/screenshots slap on, typed captions. Stories with proof.', opts=['palette'], fmt='9:16', tag='Storytime', cats=['story']),
+    dict(id='creator', name='Creator', cmd=['creator'], desc='Energetic: hook title, outlined captions, white-box hero words beside you, yellow keywords, emoji. Fast opinions, explainers, Hinglish talk.', opts=['words', 'hook'], fmt='9:16', tag='Viral', cats=['viral']),
+    dict(id='signature', name='Signature', cmd=['signature'], desc='Motivational: picture band, tall Anton captions, red words, full-screen red title cards on key words. Slow, reflective lines.', opts=['words'], fmt='9:16', tag='Motivational', cats=['cinematic', 'story']),
+    dict(id='cinematic', name='Split World', cmd=['fx', 'split'], desc='Two worlds behind you (warm vs neon) split by a glowing seam, cinematic titles, letterbox. "X vs Y" contrasts.', opts=['words'], fmt='4:5', tag='3D', cats=['cinematic', '3d']),
+    dict(id='chrome', name='Chrome Timeline', cmd=['fx', 'timeline'], desc='A twisted chrome pipe behind you, every word a milestone, hero words slam in as chrome. Stories, timelines, big claims.', opts=['words'], fmt='16:9', tag='3D', cats=['3d', 'viral']),
+    dict(id='hyperjump', name='Warp Tunnel', cmd=['fx', 'warp'], desc='The room flashes away and you jump through a light tunnel on each key word. Sci-fi energy, hooks.', opts=['words'], fmt='9:16', tag='3D', cats=['3d', 'party', 'viral']),
+    dict(id='helix', name='DNA Helix', cmd=['fx', 'helix'], desc='Ribbons of light twist around you over a nebula, surge on key words. Science, tech, identity.', opts=['words'], fmt='9:16', tag='3D', cats=['3d']),
+    dict(id='glow', name='Word Coil', cmd=['fx', 'coil'], desc='A glowing spiral made of your own words winds around you. Short dense quotes.', opts=[], fmt='9:16', tag='3D', cats=['3d', 'party']),
+    dict(id='xray', name='Skeleton X-ray', cmd=['fx', 'xray'], desc='A scanner sweep turns you into an X-ray with a skeleton that follows your pose. Health, "inside" topics, fun.', opts=['words'], fmt='9:16', tag='3D', cats=['3d', 'party']),
+    dict(id='invisible', name='Invisible', cmd=['fx', 'invisible'], desc='You dissolve into a refracting ghost over the empty room and come back. Needs a camera on a stand.', opts=['words'], fmt='9:16', tag='3D', cats=['3d']),
+    dict(id='punchy', name='Punchy', cmd=['clean'], desc='Giant word behind your head, bold karaoke captions, punch-ins. Any talking head.', opts=[], fmt='9:16', tag='Classic', cats=['viral', 'captions']),
 ]
 BY_ID = {t['id']: t for t in TEMPLATES}
 JOBS = {}
@@ -116,6 +117,7 @@ def plan_summary(pid):
     edl = json.load(open(edl_f))
     ws = json.load(open(ws_f)) if os.path.exists(ws_f) else []
     return dict(edl=edl, transcript=' '.join(w['w'].strip() for w in ws), words=[w['w'].strip() for w in ws][:2000],
+                timed=[dict(w=w['w'].strip(), t0=round(w['t0'], 2), t1=round(w['t1'], 2)) for w in ws][:4000],
                 duration=round(ws[-1]['t1'], 1) if ws else 0)
 
 
@@ -169,7 +171,7 @@ class H(BaseHTTPRequestHandler):
             if p.startswith('/static/'):
                 return self.send_file(os.path.join(STATIC, os.path.basename(p)))
             if p == '/api/templates':
-                return self.send_json([dict(id=t['id'], name=t['name'], desc=t['desc'], opts=t['opts'], fmt=t['fmt'], tag=t['tag'],
+                return self.send_json([dict(id=t['id'], name=t['name'], desc=t['desc'], opts=t['opts'], fmt=t['fmt'], tag=t['tag'], cats=t.get('cats', []),
                                             preview=f'/preview/{t["id"]}.mp4' if os.path.exists(os.path.join(PREV, t['id'] + '.mp4')) else None) for t in TEMPLATES])
             if p.startswith('/preview/'):
                 return self.send_file(os.path.join(PREV, os.path.basename(unquote(p))))
@@ -226,11 +228,22 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({'job': new_job('analyze', pid, args, after=lambda: plan_summary(pid))})
             if p == '/api/render':
                 o = self.body(); pid = o['id']; t = BY_ID[o['template']]
+                if t['id'] == 'custom' and o.get('captions') is False:
+                    o['captions_style'], o['captions'] = 'none', True      # custom has no --no-captions: the style is 'none'
                 inp, meta = input_file(pid)
                 n = len([f for f in os.listdir(project_dir(pid)) if f.startswith('edit_') and f.endswith('.mp4')]) + 1
                 out = os.path.join(project_dir(pid), f'edit_{n:02d}_{t["id"]}.mp4')
                 work = os.path.join(project_dir(pid), 'work_' + t['id'])
                 args = t['cmd'] + common_args(o, inp, work) + ['-o', out]
+                if t['id'] == 'custom':
+                    off = float(o.get('start') or 0)
+                    edits = dict(captions=o.get('captions_style') or 'bold',
+                                 segments=[dict(sg, t0=max(float(sg['t0']) - off, 0), t1=max(float(sg['t1']) - off, 0)) for sg in o.get('segments', [])])
+                    os.makedirs(work, exist_ok=True)
+                    ef = os.path.join(work, 'edits.json'); json.dump(edits, open(ef, 'w'), indent=1)
+                    args += ['--edits', ef]
+                    if o.get('cut'):
+                        args.append('--cut-silence')
                 if o.get('words') and 'words' in t['opts']:
                     args += ['--words', ','.join(w.strip() for w in o['words'] if w.strip())]
                 if o.get('hook') and 'hook' in t['opts']:

@@ -74,6 +74,29 @@
   .modal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; }
   .modal .box { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px; width:420px; }
   .modal p { color:var(--dim); font-size:13px; margin:8px 0 14px; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+  .tabs button { background:var(--panel); border:1px solid var(--line); color:var(--dim); border-radius:99px; padding:6px 13px; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
+  .tabs button.on { background:#2a2350; color:#fff; border-color:var(--acc); }
+  .rtabs { display:flex; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:3px; gap:3px; margin-bottom:14px; }
+  .rtabs button { flex:1; background:none; border:none; color:var(--dim); padding:8px 0; border-radius:7px; cursor:pointer; font:inherit; font-weight:700; }
+  .rtabs button.on { background:#2b2f3a; color:#fff; }
+  .tl { position:relative; height:74px; background:#101217; border:1px solid var(--line); border-radius:10px; margin-top:10px; cursor:crosshair; overflow:hidden; user-select:none; }
+  .tl .ticks { position:absolute; left:0; right:0; top:6px; height:20px; }
+  .tl .ticks i { position:absolute; top:0; width:2px; height:14px; background:#3a4050; border-radius:1px; }
+  .tl .trk { position:absolute; left:0; right:0; top:30px; height:38px; }
+  .tl .seg { position:absolute; height:16px; border-radius:5px; font-size:10px; font-weight:700; color:#fff; padding:1px 5px; overflow:hidden; white-space:nowrap; opacity:.95; }
+  .tl .sel { position:absolute; top:0; bottom:0; background:#7c5cff33; border-left:2px solid var(--acc); border-right:2px solid var(--acc); pointer-events:none; }
+  .tl .ph { position:absolute; top:0; bottom:0; width:2px; background:#fff; pointer-events:none; }
+  .tlbar { display:flex; gap:6px; align-items:center; margin-top:6px; }
+  .tlbar .hint { margin:0; flex:1; }
+  .mini { padding:5px 9px; font-size:12px; border-radius:8px; }
+  .fxgrid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .fx { background:var(--panel2); border:1px solid var(--line); border-radius:9px; padding:8px; font-size:12px; font-weight:600; cursor:pointer; text-align:left; color:var(--text); font-family:inherit; }
+  .fx:hover { border-color:var(--acc); }
+  .fx small { display:block; color:var(--dim); font-weight:500; font-size:10.5px; }
+  .seglist div { display:flex; align-items:center; gap:8px; font-size:12px; padding:5px 0; border-bottom:1px solid #22262f; }
+  .seglist b { width:10px; height:10px; border-radius:3px; flex:none; }
+  .seglist span { flex:1; } .seglist button { background:none; border:none; color:var(--dim); cursor:pointer; font-size:14px; }
   code { background:#262a33; padding:1px 5px; border-radius:4px; font-size:12px; }
 </style>
 </head>
@@ -94,6 +117,8 @@
     <div id="srcBox" style="display:none">
       <video class="src" id="srcVid" controls playsinline></video>
       <div class="meta" id="meta"></div>
+      <div class="tl" id="tl"><div class="ticks" id="ticks"></div><div class="trk" id="trk"></div><div class="sel" id="sel" style="display:none"></div><div class="ph" id="ph"></div></div>
+      <div class="tlbar"><span class="hint" id="selHint">Drag on the timeline to select a part</span><button class="btn mini" onclick="selectAll()">Whole video</button><button class="btn mini" onclick="clearSel()">Clear</button></div>
       <div class="row"><label>Start (s)</label><input type="number" id="start" step="0.1" placeholder="0"></div>
       <div class="row"><label>End (s)</label><input type="number" id="end" step="0.1" placeholder="full"></div>
       <div class="row"><button class="btn wide" id="analyzeBtn" onclick="analyze()">Analyze speech</button></div>
@@ -107,7 +132,7 @@
   </section>
 
   <section class="center">
-    <h3>Templates</h3>
+    <div class="tabs" id="cats"></div>
     <div class="grid" id="grid"></div>
     <div class="result" id="result">
       <h3>Your edit</h3>
@@ -118,6 +143,20 @@
   </section>
 
   <section class="right">
+    <div class="rtabs"><button class="on" id="rtTpl" onclick="rtab('tpl')">Template</button><button id="rtFx" onclick="rtab('fx')">Effects</button></div>
+    <div id="paneFx" style="display:none">
+      <div class="hint" id="fxTarget" style="margin:0 0 10px">Applies to: <b>whole video</b> (drag on the timeline to pick a part)</div>
+      <h3>Text style</h3><div class="fxgrid" id="fxText"></div>
+      <h3 style="margin-top:14px">Overlays</h3><div class="fxgrid" id="fxOver"></div>
+      <h3 style="margin-top:14px">Motion &amp; look</h3><div class="fxgrid" id="fxMotion"></div>
+      <h3 style="margin-top:14px">Title text</h3>
+      <div class="row" style="margin:0"><input type="text" id="titleIn" placeholder="e.g. DAY 1"><button class="btn mini" onclick="addTitle()">Add</button></div>
+      <div class="tog"><div>Cut silences<small>off = keep the full video</small></div><div class="sw" id="cutSw"></div></div>
+      <h3 style="margin-top:14px">On this video</h3>
+      <div class="hint" id="baseCap">Captions: Bold karaoke (whole video)</div>
+      <div class="seglist" id="seglist"></div>
+    </div>
+    <div id="paneTpl">
     <h3>Template</h3>
     <div id="tplName" style="font-weight:800;font-size:17px">Pick a template</div>
     <div class="hint" id="tplDesc" style="margin-bottom:14px"></div>
@@ -142,6 +181,7 @@
 
     <div class="tog"><div>Captions<small>word-by-word subtitles</small></div><div class="sw on" id="capSw"></div></div>
     <div class="tog"><div>Smart SFX &amp; VFX<small>sounds and overlays by meaning, cut fillers</small></div><div class="sw" id="smartSw"></div></div>
+    </div>
   </section>
 </main>
 <footer>
@@ -160,7 +200,66 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const S = { project:null, templates:[], tpl:null, format:'9:16', words:[], job:null, analyzed:false, claude:false };
+const S = { project:null, templates:[], tpl:null, format:'9:16', words:[], job:null, analyzed:false, claude:false, cat:'all',
+            sel:null, segs:[], baseCap:'bold', timed:[] };
+const CATS = [['all','All'],['captions','Captions'],['cinematic','Cinematic'],['viral','Viral'],['party','Party'],['story','Story'],['3d','3D']];
+const TEXT = [['bold','Bold karaoke','yellow word'],['cinema','Cinema','film subtitles'],['creator','Creator','outlined + white box'],['studio','Studio','clean wide'],
+              ['signature','Signature','Anton + red'],['story','Story','typed + cursor'],['neon','Neon','party glow'],['pop','Pop pills','party colours']];
+const OVER = [['confetti','Confetti'],['light leak','Light leak'],['fire','Fire'],['glitch','Glitch'],['speed lines','Speed lines'],['explosion','Explosion']];
+const MOTION = [['zoom','Punch zoom','push in'],['shake','Shake','impact'],['bw','Black & white','mood']];
+const COL = { text:'#7c5cff', overlay:'#e0702a', zoom:'#29a3d3', shake:'#d33f5c', bw:'#777', title:'#3ecf8e' };
+function rtab(t) { $('paneFx').style.display = t === 'fx' ? '' : 'none'; $('paneTpl').style.display = t === 'tpl' ? '' : 'none';
+                   $('rtFx').classList.toggle('on', t === 'fx'); $('rtTpl').classList.toggle('on', t === 'tpl'); }
+function renderCats() {
+  $('cats').innerHTML = CATS.map(([id, nm]) => `<button class="${S.cat === id ? 'on' : ''}" onclick="setCat('${id}')">${nm}</button>`).join('');
+  document.querySelectorAll('.card').forEach(c => { const t = S.templates.find(x => x.id === c.dataset.id); c.style.display = S.cat === 'all' || (t.cats || []).includes(S.cat) ? '' : 'none'; });
+}
+function setCat(c) { S.cat = c; renderCats(); }
+function renderFx() {
+  $('fxText').innerHTML = TEXT.map(([id, nm, d]) => `<button class="fx" onclick="addText('${id}')">${nm}<small>${d}</small></button>`).join('');
+  $('fxOver').innerHTML = OVER.map(([q, nm]) => `<button class="fx" onclick="addSeg({type:'overlay', query:'${q}', label:'${nm}'})">${nm}</button>`).join('');
+  $('fxMotion').innerHTML = MOTION.map(([id, nm, d]) => `<button class="fx" onclick="addSeg({type:'${id}', label:'${nm}'})">${nm}<small>${d}</small></button>`).join('');
+}
+const dur = () => S.project ? S.project.duration : 0;
+function range() { return S.sel ? S.sel : [0, dur()]; }
+function useCustom() { if (!S.tpl || S.tpl.id !== 'custom') selectTpl('custom'); }
+function addText(style) {
+  useCustom();
+  if (!S.sel) { S.baseCap = style; $('baseCap').textContent = 'Captions: ' + TEXT.find(t => t[0] === style)[1] + ' (whole video)'; }
+  else addSeg({type:'text', style, label:TEXT.find(t => t[0] === style)[1]});
+  drawTl();
+}
+function addTitle() { const v = $('titleIn').value.trim(); if (!v) return; const [a, b] = S.sel ? S.sel : [0, Math.min(2.5, dur())]; addSeg({type:'title', text:v, label:'“' + v + '”'}, [a, b]); $('titleIn').value = ''; }
+function addSeg(seg, r) {
+  if (!S.project) return; useCustom();
+  const [a, b] = r || range(); S.segs.push({...seg, t0:+a.toFixed(2), t1:+b.toFixed(2)}); renderSegs(); drawTl();
+}
+function renderSegs() {
+  $('seglist').innerHTML = S.segs.map((g, i) => `<div><b style="background:${COL[g.type]}"></b><span>${g.label} · ${g.t0.toFixed(1)}–${g.t1.toFixed(1)}s</span><button onclick="S.segs.splice(${i},1);renderSegs();drawTl()">✕</button></div>`).join('') || '<div class="hint">No effects yet</div>';
+}
+// timeline: drag to select a part, click to seek
+function drawTl() {
+  const d = dur(); if (!d) return;
+  $('ticks').innerHTML = S.timed.map(w => `<i style="left:${(w.t0 / d * 100).toFixed(2)}%"></i>`).join('');
+  const lanes = [];
+  $('trk').innerHTML = S.segs.map(g => { let ln = 0; while ((lanes[ln] || -1) > g.t0) ln++; lanes[ln] = g.t1;
+    return `<div class="seg" style="left:${g.t0 / d * 100}%;width:${Math.max((g.t1 - g.t0) / d * 100, 1)}%;top:${ln * 19}px;background:${COL[g.type]}">${g.label}</div>`; }).join('');
+  const sel = $('sel');
+  if (S.sel) { sel.style.display = ''; sel.style.left = S.sel[0] / d * 100 + '%'; sel.style.width = (S.sel[1] - S.sel[0]) / d * 100 + '%';
+    $('selHint').textContent = `Selected ${S.sel[0].toFixed(1)}–${S.sel[1].toFixed(1)}s`; $('fxTarget').innerHTML = `Applies to: <b>${S.sel[0].toFixed(1)}–${S.sel[1].toFixed(1)}s</b>`; }
+  else { sel.style.display = 'none'; $('selHint').textContent = 'Drag on the timeline to select a part'; $('fxTarget').innerHTML = 'Applies to: <b>whole video</b> (drag on the timeline to pick a part)'; }
+}
+function selectAll() { S.sel = null; drawTl(); }
+function clearSel() { S.sel = null; drawTl(); }
+(function () {
+  const tl = $('tl'); let down = null;
+  const at = (e) => { const r = tl.getBoundingClientRect(); return Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) * dur(); };
+  tl.addEventListener('mousedown', e => { if (!dur()) return; down = at(e); S.sel = [down, down]; });
+  window.addEventListener('mousemove', e => { if (down === null) return; const t = at(e); S.sel = [Math.min(down, t), Math.max(down, t)]; drawTl(); });
+  window.addEventListener('mouseup', e => { if (down === null) return; const t = at(e);
+    if (Math.abs(t - down) < 0.15) { S.sel = null; $('srcVid').currentTime = t; } down = null; drawTl(); });
+  setInterval(() => { const v = $('srcVid'); if (dur()) $('ph').style.left = (v.currentTime / dur() * 100) + '%'; }, 100);
+})();
 
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
@@ -178,6 +277,7 @@ async function loadTemplates() {
       <div class="thumb">${t.preview ? `<video muted loop playsinline preload="metadata" src="${t.preview}#t=1"></video>` : icons[t.id] || '🎥'}<span class="tag">${t.tag}</span></div>
       <div class="nm">${t.name}</div><div class="ds">${t.desc}</div>
     </div>`).join('');
+  renderCats();
   document.querySelectorAll('.card').forEach(c => {
     const v = c.querySelector('video'); if (!v) return;
     c.onmouseenter = () => v.play().catch(()=>{}); c.onmouseleave = () => { v.pause(); };
@@ -195,7 +295,7 @@ function selectTpl(id) {
 }
 function setFormat(v) { S.format = v; document.querySelectorAll('#fmtSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
 document.querySelectorAll('#fmtSeg button').forEach(b => b.onclick = () => setFormat(b.dataset.v));
-['capSw','smartSw'].forEach(id => $(id).onclick = () => $(id).classList.toggle('on'));
+['capSw','smartSw','cutSw'].forEach(id => $(id).onclick = () => $(id).classList.toggle('on'));
 
 // ---------- hero word chips ----------
 function renderChips() {
@@ -218,7 +318,7 @@ async function upload(file) {
   try {
     const r = await fetch('/api/upload?name=' + encodeURIComponent(file.name), { method:'POST', body:file });
     const j = await r.json(); if (!r.ok) throw new Error(j.error);
-    S.project = j; S.analyzed = false; S.words = [];
+    S.project = j; S.analyzed = false; S.words = []; S.segs = []; S.sel = null; S.timed = []; renderSegs(); setTimeout(drawTl, 50);
     drop.style.display = 'none'; $('srcBox').style.display = ''; $('srcVid').src = j.url;
     $('meta').textContent = `${file.name} · ${j.w}×${j.h} · ${j.duration.toFixed(1)}s`;
     $('trBox').style.display = 'none'; $('barFill').style.width = '0';
@@ -248,7 +348,7 @@ async function analyze() {
   try {
     const { job } = await api('/api/analyze', { id:S.project.id, ...trim() });
     watch(job, (res) => {
-      S.analyzed = true; $('trBox').style.display = '';
+      S.analyzed = true; $('trBox').style.display = ''; S.timed = res.timed || []; drawTl();
       $('transcript').innerHTML = res.words.map(w => `<span>${w.replace(/</g,'&lt;')}</span>`).join(' ');
       document.querySelectorAll('#transcript span').forEach(s => s.onclick = () => toggleWord(s.textContent));
       const e = res.edl;
@@ -284,7 +384,8 @@ async function exportVideo() {
   $('result').style.display = 'none';
   const body = { id:S.project.id, template:S.tpl.id, format:S.format, grade:$('grade').value, words:S.words, ...trim(),
                  captions:$('capSw').classList.contains('on'), smart:$('smartSw').classList.contains('on'),
-                 hook:$('hook').value || null, card:$('card').value || null, palette:$('palette').value || null };
+                 hook:$('hook').value || null, card:$('card').value || null, palette:$('palette').value || null,
+                 captions_style:S.baseCap, segments:S.segs.map(({label, ...g}) => g), cut:$('cutSw').classList.contains('on') };
   try {
     const { job } = await api('/api/render', body);
     watch(job, (res) => {
@@ -309,7 +410,7 @@ function openSettings() { $('settings').style.display = 'flex'; }
 function closeSettings() { $('settings').style.display = 'none'; }
 async function saveKey() { await api('/api/settings', { anthropic_api_key:$('keyIn').value }); $('keyIn').value = ''; closeSettings(); loadSettings(); }
 
-loadTemplates(); loadSettings();
+loadTemplates(); loadSettings(); renderFx(); renderSegs();
 </script>
 </body>
 </html>

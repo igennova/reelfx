@@ -18,6 +18,17 @@ This opens a CapCut-style editor in your browser at `http://127.0.0.1:8765`.
 4. Choose the format, colour grade, captions and smart SFX/VFX.
 5. Export, and download the MP4.
 
+**Categories:** All · Captions · Cinematic · Viral · Party · Story · 3D.
+
+**Effects on any part:** open the **Effects** tab, then drag on the timeline under your video to select a part (or leave it empty for the whole video), and tap an effect. It appears as a coloured bar you can delete.
+- **Text styles:** bold karaoke, cinema, creator, studio, signature, story typewriter, neon, pop pills
+- **Overlays:** confetti, light leak, fire, glitch, speed lines, explosion
+- **Motion:** punch zoom, shake
+- **Look:** black-and-white
+- **Title:** your own text
+
+These run on the **Captions & Effects** template: your full video, no cuts unless you switch them on. From the terminal: `reelfx custom clip.mp4 --captions-style neon` or `--edits edits.json`.
+
 Everything runs on your machine. Projects live in `~/.reelfx/projects`, and template preview clips go in `~/.reelfx/previews/<template>.mp4`.
 
 **✨ Edit with Claude** (optional): Claude reads your transcript and the editor brain's plan, then picks the template, hero words, format, grade, trim and hook. It explains each choice before you export. It uses Claude Opus 5.5 with structured output.

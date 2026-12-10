@@ -104,6 +104,11 @@ def main(argv=None):
     so.add_argument('--palette', choices=['royal', 'sunset', 'mint', 'mono'], help='background colours (default: picked to contrast the footage)')
     so.add_argument('--no-captions', action='store_true')
 
+    cu = sub.add_parser('custom', help='your full video + caption style + effects on the whole video or on time ranges (edits.json)'); common(cu)
+    cu.add_argument('--edits', help='edits JSON file (see reelfx/looks/compose.py); default: captions only')
+    cu.add_argument('--captions-style', default='bold', help='caption style when no --edits: ' + ' | '.join(['bold', 'cinema', 'creator', 'studio', 'signature', 'story', 'neon', 'pop', 'none']))
+    cu.add_argument('--cut-silence', action='store_true', help='also cut silences (default: keep the full video)')
+
     p = sub.add_parser('prep', help='shared pipeline only'); common(p)
 
     e = sub.add_parser('edit', help='edit with a saved style preset (reelfx styles)'); common(e)
@@ -225,6 +230,23 @@ def main(argv=None):
         times = creator.build(r, replan=a.replan, captions=not a.no_captions, hook=a.hook,
                               words=[w.strip() for w in a.words.split(',')] if a.words else None)
         smart_cues(r, a, work)
+        project.check(work)
+        log('snapshots ->', project.snapshot(work, times))
+        if not a.no_render:
+            project.render(work, out, 'draft' if a.draft else 'looks'); print(out)
+        else:
+            print(work)
+        return
+    if look == 'custom':                        # full video by default; effects on ranges; no cutout needed
+        import json as _j
+        r = prep.prepare(a.input, work, a.format, cut=a.cut_silence, cut_person=False, start=a.start, end=a.end, smart=a.smart and a.cut_silence)
+        from .looks import compose
+        edits = _j.load(open(a.edits)) if a.edits else {'captions': a.captions_style, 'segments': []}
+        times = compose.build(r, edits, captions=True)
+        look_grade = getattr(a, 'grade', None)
+        if look_grade and look_grade != 'none':
+            from . import grade
+            grade.apply(work, look_grade)
         project.check(work)
         log('snapshots ->', project.snapshot(work, times))
         if not a.no_render:
