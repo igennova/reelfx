@@ -34,7 +34,7 @@ def track(cut, W, H, dur, step=0.25):
         a, s = alpha_at(cut, float(t), W, H)
         rows = np.where(a.sum(axis=1) > a.shape[1] * 0.06)[0]
         if len(rows) == 0:
-            out.append([float(t), W / 2, H * 0.3, W * 0.4]); continue
+            out.append([float(t), W / 2, H * 0.3, W * 0.4, H * 0.45]); continue   # nobody in frame (b-roll)
         top = rows[0]
         band = a[top:top + max(3, int(a.shape[0] * 0.12))].sum(axis=0)
         cx = float((band * np.arange(a.shape[1])).sum() / max(band.sum(), 1e-6))

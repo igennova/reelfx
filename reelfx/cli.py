@@ -79,6 +79,11 @@ def main(argv=None):
     cr.add_argument('--hook', help='hook title typed at the top (default: the opening line)')
     cr.add_argument('--no-captions', action='store_true')
 
+    stu = sub.add_parser('studio', help='premium tech-creator edit: wide type, clean subtitles, words behind the head, red-bar lower thirds, question headings, story-sticker card'); common(stu)
+    stu.add_argument('--words', help='hero words (behind-the-head titles / callouts), comma-separated (default: picked by the editor brain)')
+    stu.add_argument('--card', help='text for an "Ask me a question" story sticker')
+    stu.add_argument('--no-captions', action='store_true')
+
     p = sub.add_parser('prep', help='shared pipeline only'); common(p)
 
     e = sub.add_parser('edit', help='edit with a saved style preset (reelfx styles)'); common(e)
@@ -137,9 +142,9 @@ def main(argv=None):
         look = st.get('look', 'fx')
         if look == 'fx':
             a.cmd, a.effect = 'fx', st['effect']
-        elif look in ('signature', 'creator'):
+        elif look in ('signature', 'creator', 'studio'):
             a.cmd = look
-            a.hook = None
+            a.hook = None; a.card = None
         else:
             a.cmd = look
             a.theme = a.theme or st.get('theme', 'yellow')
@@ -184,6 +189,19 @@ def main(argv=None):
         from .looks import creator
         times = creator.build(r, replan=a.replan, captions=not a.no_captions, hook=a.hook,
                               words=[w.strip() for w in a.words.split(',')] if a.words else None)
+        smart_cues(r, a, work)
+        project.check(work)
+        log('snapshots ->', project.snapshot(work, times))
+        if not a.no_render:
+            project.render(work, out, 'draft' if a.draft else 'looks'); print(out)
+        else:
+            print(work)
+        return
+    if look == 'studio':
+        r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end, smart=a.smart)
+        from .looks import studio
+        times = studio.build(r, replan=a.replan, captions=not a.no_captions, card=a.card,
+                             words=[w.strip() for w in a.words.split(',')] if a.words else None)
         smart_cues(r, a, work)
         project.check(work)
         log('snapshots ->', project.snapshot(work, times))

@@ -1,0 +1,213 @@
+"""STUDIO look: premium tech-creator editing (wide geometric type, clean subtitles, words behind the head,
+red-bar lower thirds, question headings, a story-sticker card, warm cinematic grade, jump-cut punch-ins).
+
+Every hero moment becomes one designed element, chosen by what is being said:
+  question sentence        -> big centred heading that blurs in letter by letter ("Is it color accurate?")
+  number / spec            -> lower-third label with a red bar ("32inch Monitor") + optional small subtitle
+  other hero words         -> alternating: a giant word BEHIND the speaker's head with a small kicker line above
+                              ("used my / MAC"), or a two-line callout beside the head ("Color / Accuracy")
+  --card "TEXT" (or a viewer-question hook) -> an "Ask me a question" story sticker pops in
+
+Plan (editable): <work>/build/plan_studio.json - "elements" (type, t0, t1, text, kicker, sub, side), "zoom" (punch-ins).
+Delete it or pass --replan to regenerate."""
+import html, json, os, re
+from .. import project, sfx as SFX
+from ..util import log
+from .common import clean, groups, STOP
+from .. import brain
+
+RED = '#E5262D'
+
+
+def _title(s):
+    return ' '.join(w if w.isupper() and len(w) > 1 else w[:1].upper() + w[1:] for w in s.split())
+
+
+def plan(tl, dur, trk, W, words=None, card=None):
+    ws = tl['words']
+    if not ws:
+        return dict(elements=[], zoom=[])
+    edl = brain.analyze(ws, dur)
+    want = {w.upper() for w in words} if words else None
+    S = brain.sentences(ws)
+    els, busy = [], []
+
+    def free(a, b):
+        return all(b <= x0 or a >= x1 for x0, x1 in busy)
+
+    def add(e):
+        if free(e['t0'] - 0.2, e['t1'] + 0.2) and e['t1'] - e['t0'] > 0.6:
+            els.append(e); busy.append((e['t0'], e['t1']))
+
+    head_x = lambda t: min(trk, key=lambda r: abs(r[0] - t))[1] / W if trk else 0.5
+    # questions -> headings (the sentence itself, short ones only)
+    for s in S:
+        if s[-1]['w'].rstrip().endswith('?') and 2 <= len(s) <= 7:
+            add(dict(type='heading', t0=round(s[0]['t0'] - 0.05, 3), t1=round(min(s[-1]['t1'] + 0.9, dur), 3),
+                     text=' '.join(w['w'].strip() for w in s)))
+    # numbers / specs -> lower thirds
+    for k, w in enumerate(ws):
+        if re.search(r'\d', w['w']):
+            phrase = [clean(w['w'])] + [clean(x['w']) for x in ws[k + 1:k + 3] if clean(x['w']) and x['t0'] - w['t1'] < 0.8][:1]
+            s = next(s for s in S if w in s)
+            add(dict(type='label', t0=round(w['t0'], 3), t1=round(min(w['t0'] + 2.4, dur), 3), text=_title(' '.join(phrase)),
+                     sub=' '.join(x['w'].strip() for x in s)[:46] if len(s) > 4 else ''))
+    # heroes -> behind-the-head titles and side callouts, alternating
+    heroes = [dict(t=round(w['t0'], 3), word=clean(w['w']).upper()) for w in ws if want and clean(w['w']).upper() in want] if want else edl['heroes']
+    alt = 0
+    for h in heroes:
+        k = min(range(len(ws)), key=lambda i: abs(ws[i]['t0'] - h['t']))
+        w = ws[k]
+        t0, t1 = round(w['t0'] - 0.05, 3), round(min(w['t0'] + 1.9, dur), 3)
+        if alt % 2 == 0:
+            kick = ' '.join(clean(x['w']).lower() for x in ws[max(0, k - 2):k] if clean(x['w']))
+            add(dict(type='behind', t0=t0, t1=t1, text=clean(w['w']).upper(), kicker=kick))
+        else:
+            nxt = clean(ws[k + 1]['w']) if k + 1 < len(ws) and ws[k + 1]['t0'] - w['t1'] < 0.5 else ''
+            if nxt.lower() in STOP | brain.WEAK:
+                nxt = ''
+            side = 'L' if head_x(w['t0']) > 0.5 else 'R'
+            add(dict(type='callout', t0=t0, t1=t1, text=_title(clean(w['w']) + (' ' + nxt if nxt and len(nxt) > 2 else '')), side=side))
+        alt += 1
+    if card is None and edl.get('hook') and S[0][-1]['w'].rstrip().endswith('?'):
+        card = ' '.join(w['w'].strip() for w in S[0])
+    if card:
+        a = next((x for x in S[1:3] if free(x[0]['t0'], x[0]['t0'] + 2.6)), S[0])[0]['t0'] if len(S) > 1 else 0.3
+        els.append(dict(type='card', t0=round(a, 3), t1=round(min(a + 2.8, dur), 3), text=card))
+    els.sort(key=lambda e: e['t0'])
+    # jump-cut punch-ins: alternate framing on sentence starts (wide / close), like a two-camera shoot
+    zoom, z = [], 1.0
+    for s in S[1:]:
+        z = 1.12 if z == 1.0 else 1.0
+        zoom.append([round(s[0]['t0'] - 0.02, 3), z])
+    return dict(elements=els, zoom=zoom)
+
+
+def bright(cam, t, y0, y1, W, H):
+    """Average luminance (0-1) of the cam frame between rows y0..y1 at time t: picks white or dark ink for text."""
+    import subprocess
+    import numpy as np
+    w, h = 96, max(8, int(96 * H / W))
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{t:.3f}', '-i', cam, '-frames:v', '1', '-vf', f'scale={w}:{h},format=gray',
+                          '-f', 'rawvideo', '-'], capture_output=True).stdout
+    if len(raw) < w * h:
+        return 0.3
+    a = np.frombuffer(raw, np.uint8).reshape(h, w)[max(0, int(y0 / H * h)):max(1, int(y1 / H * h))]
+    return float(a.mean()) / 255 if a.size else 0.3
+
+
+def build(r, replan=False, captions=True, words=None, card=None):
+    from .fx3d import track
+    W, H, dur, work, A, b = r['W'], r['H'], r['dur'], r['work'], r['assets'], r['build']
+    tl = json.load(open(f'{b}/timeline.json'))
+    trk_f = f'{b}/track.json'
+    if not os.path.exists(trk_f) or os.path.getmtime(trk_f) < os.path.getmtime(f'{A}/cutout.webm') or len(json.load(open(trk_f))[0]) < 5:
+        json.dump(track(f'{A}/cutout.webm', W, H, dur), open(trk_f, 'w'))
+    trk = json.load(open(trk_f))
+    pf = f'{b}/plan_studio.json'
+    if replan or words or card or not os.path.exists(pf):
+        json.dump(plan(tl, dur, trk, W, words, card), open(pf, 'w'), indent=1, ensure_ascii=False)
+    P = json.load(open(pf))
+    k = min(W, H) / 1080
+    port = H > W
+    snd = SFX.write_all(A)
+    css = f'''      @font-face {{ font-family:"Unbounded"; src:url("assets/fonts/Unbounded.ttf"); font-weight:200 900; }}
+      #stage {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; transform-origin:50% 38%; }}
+      #cam {{ filter:contrast(1.08) saturate(1.08) sepia(0.10) brightness(1.02); }}
+      #vig {{ background:radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 58%, rgba(0,0,0,.42) 100%); z-index:9; }}
+      .u {{ font-family:"Unbounded", sans-serif; color:#fff; }}
+      .cap {{ position:absolute; left:{round(W * 0.06)}px; right:{round(W * 0.06)}px; top:{round(H * (0.80 if port else 0.83))}px; text-align:center; z-index:20;
+              font-weight:500; font-size:{round((44 if port else 40) * k)}px; letter-spacing:0.005em; text-shadow:0 2px 12px rgba(0,0,0,.55); }}
+      .cap .w {{ color:rgba(255,255,255,.38); }}
+      .behind {{ position:absolute; left:0; width:{W}px; text-align:center; }}
+      .behind .big {{ font-weight:800; line-height:0.92; letter-spacing:-0.02em; color:rgba(255,255,255,.94); white-space:nowrap; }}
+      .behind .kick {{ font-weight:500; font-size:{round(46 * k)}px; color:rgba(255,255,255,.92); margin-bottom:{round(6 * k)}px; }}
+      .callout {{ position:absolute; z-index:18; font-weight:600; font-size:{round((64 if port else 58) * k)}px; line-height:1.05; text-shadow:0 4px 24px rgba(0,0,0,.45); }}
+      .heading {{ position:absolute; left:{round(W * 0.05)}px; right:{round(W * 0.05)}px; top:{round(H * (0.40 if port else 0.40))}px; text-align:center; z-index:22;
+                  font-weight:600; line-height:1.08; text-shadow:0 4px 30px rgba(0,0,0,.55); }}
+      .heading .c {{ display:inline-block; white-space:pre; }}
+      .label {{ position:absolute; left:{round(W * 0.06)}px; top:{round(H * (0.70 if port else 0.76))}px; z-index:19; padding-left:{round(22 * k)}px; }}
+      .label .bar {{ position:absolute; left:0; top:4%; width:{max(4, round(8 * k))}px; height:92%; background:{RED}; transform-origin:50% 100%; }}
+      .label .t {{ font-weight:600; font-size:{round((58 if port else 52) * k)}px; line-height:1.05; text-shadow:0 3px 18px rgba(0,0,0,.5); }}
+      .label .s {{ font-weight:500; font-size:{round((26 if port else 24) * k)}px; opacity:.92; margin-top:{round(6 * k)}px; text-shadow:0 2px 10px rgba(0,0,0,.6); }}
+      .card {{ position:absolute; z-index:24; width:{round(W * (0.62 if port else 0.30))}px; border-radius:{round(26 * k)}px; overflow:hidden; background:#fff;
+               box-shadow:0 18px 50px rgba(0,0,0,.45); font-family:"Montserrat", sans-serif; text-align:center; }}
+      .card .hd {{ background:#26262a; color:#fff; font-weight:700; font-size:{round(30 * k)}px; padding:{round(18 * k)}px {round(20 * k)}px; }}
+      .card .bd {{ color:#111; font-weight:600; font-size:{round(34 * k)}px; line-height:1.2; padding:{round(26 * k)}px {round(28 * k)}px {round(32 * k)}px; }}'''
+    body = ['      <div id="stage" data-layout-allow-overflow data-layout-allow-overlap>',
+            f'      <video id="cam" class="clip full" src="assets/cam.mp4" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="1" data-has-audio="true"></video>']
+    js, sounds, late = [], [], []
+    hide_caps = []
+    for i, e in enumerate(P['elements']):
+        a, z = e['t0'], e['t1']
+        clip = f'class="clip {{}}" data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{{}}"'
+        if e['type'] == 'behind':
+            row = min(trk, key=lambda r: abs(r[0] - a - 0.4))
+            head_top, neck = row[2], row[4] if len(row) > 4 else row[2] + H * 0.15
+            fs = round(min(W * 0.92 / max(len(e['text']) * 0.78, 1), H * 0.24))
+            top = max(round(head_top + (neck - head_top) * 0.15 - fs * 0.55), round(H * 0.04))
+            kick = f'<div class="kick u">{html.escape(e.get("kicker", ""))}</div>' if e.get('kicker') else ''
+            ink = '' if bright(f'{A}/cam.mp4', a + 0.5, top, top + fs, W, H) < 0.62 else ';color:#141416'   # bright wall -> dark letters
+            if kick and ink:
+                kick = kick.replace('class="kick u"', 'class="kick u" style="color:#141416"')
+            body.append(f'      <div id="e{i}" {clip.format("behind u", 3 + i % 2)} style="top:{top - (round(52 * k) if kick else 0)}px{ink}">{kick}<div class="big" style="font-size:{fs}px{ink}">{html.escape(e["text"])}</div></div>')
+            js += [f'tl.fromTo("#e{i} .big", {{clipPath:"inset(0 100% 0 0)", opacity:0.4}}, {{clipPath:"inset(0 0% 0 0)", opacity:1, duration:0.55, ease:"power3.out"}}, {a:.3f});',
+                   f'tl.fromTo("#e{i} .kick", {{opacity:0, y:12}}, {{opacity:1, y:0, duration:0.35, ease:"power2.out"}}, {a + 0.1:.3f});',
+                   f'tl.fromTo("#e{i}", {{scale:1}}, {{scale:1.04, duration:{z - a:.3f}, ease:"none"}}, {a:.3f});',
+                   f'tl.to("#e{i}", {{opacity:0, filter:"blur(10px)", duration:0.3, ease:"power1.in"}}, {z - 0.3:.3f});']
+            sounds.append((max(a - 0.05, 0), snd['whoosh'], 0.5, 0.25))
+        elif e['type'] == 'callout':
+            row = min(trk, key=lambda r: abs(r[0] - a - 0.4))
+            y = round(row[2] + (row[4] - row[2] if len(row) > 4 else H * 0.1) * 0.6)
+            pos = f'left:{round(W * 0.06)}px;text-align:left' if e.get('side') == 'L' else f'right:{round(W * 0.06)}px;text-align:right'
+            lines = '<br>'.join(html.escape(x) for x in e['text'].split(' ', 1))
+            late.append(f'      <div id="e{i}" {clip.format("callout u", 30 + i % 2)} style="top:{y}px;{pos}">{lines}</div>')
+            js += [f'tl.fromTo("#e{i}", {{opacity:0, y:18, filter:"blur(8px)"}}, {{opacity:1, y:0, filter:"blur(0px)", duration:0.45, ease:"power3.out"}}, {a:.3f});',
+                   f'tl.to("#e{i}", {{opacity:0, filter:"blur(8px)", duration:0.3}}, {z - 0.3:.3f});']
+            sounds.append((a, snd['click'], 0.4, 0.35))
+        elif e['type'] == 'heading':
+            n = len(e['text'])
+            fs = round(min((84 if port else 76) * k, W * 0.9 / max(min(n, 22) * 0.62, 1)))
+            chars = ''.join(f'<span class="c">{html.escape(c)}</span>' for c in e['text'])
+            late.append(f'      <div id="e{i}" {clip.format("heading u", 32 + i % 2)} style="font-size:{fs}px">{chars}</div>')
+            js += [f'tl.fromTo("#e{i} .c", {{opacity:0, filter:"blur(10px)", y:10}}, {{opacity:1, filter:"blur(0px)", y:0, duration:0.35, stagger:{min(0.035, 0.6 / max(n, 1)):.3f}, ease:"power2.out"}}, {a:.3f});',
+                   f'tl.to("#e{i}", {{opacity:0, duration:0.25}}, {z - 0.25:.3f});']
+            hide_caps.append((a, z))
+            sounds.append((max(a - 0.05, 0), snd['whoosh'], 0.5, 0.25))
+        elif e['type'] == 'label':
+            sub = f'<div class="s u">{html.escape(e["sub"])}</div>' if e.get('sub') else ''
+            late.append(f'      <div id="e{i}" {clip.format("label", 34 + i % 2)}><i class="bar"></i><div class="t u">{html.escape(e["text"])}</div>{sub}</div>')
+            js += [f'tl.fromTo("#e{i} .bar", {{scaleY:0}}, {{scaleY:1, duration:0.3, ease:"power3.out"}}, {a:.3f});',
+                   f'tl.fromTo("#e{i} .t, #e{i} .s", {{clipPath:"inset(0 100% 0 0)", x:-12}}, {{clipPath:"inset(0 0% 0 0)", x:0, duration:0.45, ease:"power3.out", stagger:0.08}}, {a + 0.1:.3f});',
+                   f'tl.to("#e{i}", {{opacity:0, x:-20, duration:0.3, ease:"power2.in"}}, {z - 0.3:.3f});']
+            sounds.append((a, snd['click'], 0.4, 0.4))
+        elif e['type'] == 'card':
+            row = min(trk, key=lambda r: abs(r[0] - a - 0.4))
+            y = round((row[4] if len(row) > 4 else H * 0.4) + H * 0.01)
+            pos = (f'right:{round(W * 0.05)}px' if row[1] < W * 0.55 else f'left:{round(W * 0.05)}px') + f';top:{min(y, round(H * 0.6))}px'
+            late.append(f'      <div id="e{i}" {clip.format("card", 36)} style="{pos}"><div class="hd">Ask me a question</div><div class="bd">{html.escape(e["text"])}</div></div>')
+            js += [f'tl.fromTo("#e{i}", {{opacity:0, scale:0.6, y:30}}, {{opacity:1, scale:1, y:0, duration:0.45, ease:"back.out(1.8)"}}, {a:.3f});',
+                   f'tl.to("#e{i}", {{opacity:0, scale:0.9, duration:0.25}}, {z - 0.25:.3f});']
+            sounds.append((a, snd['pop'], 0.15, 0.4))
+    body.append(f'      <video id="cut" class="clip full" src="assets/cutout.webm" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="10" muted data-layout-allow-occlusion></video>')
+    body.append('      </div>')
+    body.append(f'      <div id="vig" class="clip full" data-start="0" data-duration="{dur:.3f}" data-track-index="15"></div>')
+    body += late
+    if captions:                                  # clean subtitles: words brighten as they are spoken
+        gs = groups(tl['words'], max_words=4, max_chars=24)
+        for g_i, g in enumerate(gs):
+            t0 = g[0]['t0']
+            t1 = min(g[-1]['t1'] + 0.3, gs[g_i + 1][0]['t0'] - 0.04) if g_i + 1 < len(gs) else min(g[-1]['t1'] + 0.5, dur)
+            if any(a - 0.1 < t0 < z for a, z in hide_caps):
+                continue                          # a heading is saying it already
+            spans = ''.join(f'<span class="w" data-t="{w["t0"]:.3f}">{html.escape(w["w"].strip())} </span>' for w in g)
+            body.append(f'      <div id="c{g_i}" class="clip cap u" data-start="{max(t0 - 0.03, 0):.3f}" data-duration="{max(t1 - t0, 0.1):.3f}" data-track-index="{40 + g_i % 2}">{spans}</div>')
+        js.append('document.querySelectorAll(".cap .w").forEach((w) => tl.to(w, {color:"#ffffff", duration:0.12}, Math.max(+w.dataset.t - 0.02, 0)));')
+    js.insert(0, 'tl.set("#stage", {scale:1}, 0);')
+    for t, z in P['zoom']:
+        js.append(f'tl.set("#stage", {{scale:{z}}}, {t:.3f});')
+    body.append('      ' + project.audio_tags(sounds, dur))
+    project.write(work, project.page(W, H, dur, css, '\n'.join(body), js), 'reelfx-studio')
+    log(f'studio: {len(P["elements"])} elements ({", ".join(sorted({e["type"] for e in P["elements"]}))}), {len(P["zoom"])} punch-ins')
+    times = [0.4] + [e['t0'] + 0.7 for e in P['elements'][:8]] + [dur - 0.3]
+    return sorted({round(min(max(t, 0.1), dur - 0.1), 2) for t in times})

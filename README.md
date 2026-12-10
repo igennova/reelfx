@@ -43,6 +43,7 @@ In Claude Code you just say it:
 | Look | What it does | Command |
 |---|---|---|
 | **Signature** | Widescreen picture in a band, tall Anton captions rising in, red words, full-screen red title cards that wipe in on hero words and a white-then-black closing card | `reelfx signature clip.mp4 --words "FAILURE,CLOSER,GOAL"` |
+| **Studio** | Premium tech-creator edit: wide geometric type, clean subtitles brightening word by word, giant words behind your head, red-bar lower thirds, question headings, story-sticker card, warm grade, punch-ins | `reelfx studio clip.mp4 --words "MAC,MONITOR" --card "Which monitor for Mac?"` |
 | **Creator** | Hook title typed on, heavy outlined Montserrat captions, hero words in white boxes beside you with a flash and punch-in, yellow keywords, emoji pops | `reelfx creator clip.mp4 --words "SMART,CREATIVE"` |
 
 Also in the repo (earlier work, still usable): `reelfx clean` (giant word behind the head + karaoke captions + punch-ins) and `reelfx worldswap` (portal into an AI-generated world).
@@ -128,6 +129,7 @@ reelfx styles new mine --from cinematic         # -> ~/.config/reelfx/styles/min
 | `hyperjump` | Warp Tunnel, a jump on every hero word | 9:16 |
 | `punchy` | giant word + bold karaoke captions + punch-ins | 9:16 |
 | `signature` | the author's motivational style: picture band, Anton captions, red words, full-screen red title cards | 9:16 |
+| `studio` | premium tech-creator: wide type, words behind the head, red-bar lower thirds, question headings | 9:16 |
 | `creator` | the author's energetic style: hook title, outlined captions, white-box hero words, yellow keywords, emoji | 9:16 |
 
 Using Cursor, Codex or another agent instead of Claude Code? Point it at [AGENTS.md](AGENTS.md).
@@ -177,6 +179,6 @@ reelfx is MIT-licensed (see `LICENSE`). It calls these tools as separate program
 | [mflux](https://github.com/filipstrand/mflux) + FLUX.1 [schnell] | world-swap backgrounds | MIT / Apache-2.0 |
 | [FFmpeg](https://ffmpeg.org) | cutting, encoding | LGPL/GPL (invoked as an external program) |
 | [NumPy](https://numpy.org) | matte alignment, SFX synthesis | BSD-3-Clause |
-| Anton, Montserrat (Google Fonts, bundled in `reelfx/assets/fonts`) | giant words, captions | SIL OFL 1.1 (licence files included) |
+| Anton, Montserrat, Unbounded (Google Fonts, bundled in `reelfx/assets/fonts`) | giant words, captions, studio type | SIL OFL 1.1 (licence files included) |
 
 The look and timing logic was ported from hand-built HyperFrames reels made by the author.
