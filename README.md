@@ -5,6 +5,42 @@ Everything runs on your machine: no subscription, no upload, no watermark.
 
 The trick: every effect is a real Three.js scene split at the speaker's depth. One canvas sits **behind** the person cutout and one **in front**, so light, rings, letters and particles genuinely wrap around the body.
 
+## Connect your AI agent (MCP)
+
+reelfx ships an MCP server, so any agent can edit with it: Claude Code, Claude Desktop, Cursor, Windsurf, or anything that speaks MCP.
+
+```bash
+reelfx mcp        # stdio server; your agent app starts it for you
+```
+
+| App | How to connect |
+|---|---|
+| Claude Code | inside this repo it's automatic (`.mcp.json`); anywhere else: `claude mcp add reelfx -- /path/to/reelfx/bin/reelfx mcp` |
+| Claude Desktop | Settings → Developer → Edit config, add `"reelfx": {"command": "/path/to/reelfx/bin/reelfx", "args": ["mcp"]}` under `mcpServers` |
+| Cursor | `.cursor/mcp.json` (project) or `~/.cursor/mcp.json`, same entry as above |
+
+**Tools:**
+
+| Tool | What it does |
+|---|---|
+| `analyze` | transcript, cuts, hook score, hero words, moments, suggested template, best clips |
+| `templates`, `effects` | the catalogues |
+| `preview` | builds the edit and returns its frames as an image, so the agent sees its work |
+| `get_plan`, `set_plan` | read and fix words, timings, positions |
+| `render` | the final MP4, or as a background job polled with `job` |
+| `frames` | verify the final video |
+| `assets_search`, `assets_fetch` | find or download sounds and overlays |
+| `grade_compare` | compare colour grades |
+
+**Prompts (the loops):**
+- `edit_video`: analyze, decide, preview, look, fix (up to 3 rounds), render, verify, report.
+- `podcast_to_shorts`: finds the best clips of a long video and edits each one.
+- `review_edit`: a strict editor checklist on a finished video.
+
+**Resources:** `reelfx://playbook`, `reelfx://templates`, `reelfx://effects`.
+
+In any connected agent, just say *"edit ~/Downloads/clip.mp4 for reels"* or run the `edit_video` prompt.
+
 ## The app (no terminal needed)
 
 ```bash

@@ -11,6 +11,23 @@ reelfx doctor          # every dependency, with the exact fix for anything missi
 reelfx doctor --fix    # also downloads a Whisper model if none is found
 ```
 
+## Connect over MCP (recommended)
+
+`reelfx mcp` is a stdio MCP server; this repo's `.mcp.json` registers it for Claude Code.
+- Tools: `analyze`, `templates`, `effects`, `preview` (returns frames you can see), `get_plan`/`set_plan`, `render`, `job`, `frames`, `assets_search`, `assets_fetch`, `grade_compare`.
+- Prompts: `edit_video`, `podcast_to_shorts`, `review_edit`.
+
+The loop is always:
+1. analyze
+2. decide
+3. preview and look
+4. fix (up to 3 rounds)
+5. render
+6. frames to verify
+7. report
+
+Without MCP, use the CLI below; it's the same engine.
+
 ## Think first: the editor brain
 
 Before choosing anything, run `reelfx plan IN.mp4`: it tells you what to cut, how strong the hook is, the hero words, every SFX/VFX cue with a reason, and which look fits.

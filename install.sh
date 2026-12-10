@@ -9,7 +9,7 @@ rm -rf "$D/.venv"
 for py in ${REELFX_PYTHON:-} python3.13 python3.12 python3.11 python3.10 python3.14 python3; do
   command -v "$py" >/dev/null 2>&1 || continue
   "$py" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null || continue
-  if "$py" -m venv "$D/.venv" >/dev/null 2>&1 && "$D/.venv/bin/python" -m pip -q install numpy anthropic >/dev/null 2>&1; then
+  if "$py" -m venv "$D/.venv" >/dev/null 2>&1 && "$D/.venv/bin/python" -m pip -q install numpy anthropic mcp >/dev/null 2>&1; then
     echo "python: $("$D/.venv/bin/python" --version) -> $D/.venv"; break
   fi
   rm -rf "$D/.venv"

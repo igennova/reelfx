@@ -137,6 +137,7 @@ def main(argv=None):
     gr.add_argument('input'); gr.add_argument('-o', '--output', help='comparison PNG (default: <input>.grades.png)')
     gr.add_argument('--at', type=float, help='frame time in seconds (default: 40%% in)')
 
+    sub.add_parser('mcp', help='run the reelfx MCP server (stdio) so AI agents (Claude, Cursor...) can edit with reelfx')
     ap_ = sub.add_parser('app', help='open the reelfx editor in your browser (drop a video, pick a template, export)')
     ap_.add_argument('--port', type=int, default=8765); ap_.add_argument('--no-browser', action='store_true')
 
@@ -151,6 +152,9 @@ def main(argv=None):
         if a.cmd == 'assets' and a.action in ('search', 'fetch') and not a.query:
             sys.exit(f'reelfx assets {a.action} "QUERY"')
         library.cmd(a); return
+    if a.cmd == 'mcp':
+        from . import mcp_server
+        mcp_server.main(); return
     if a.cmd == 'app':
         from .app import server
         server.main(a.port, not a.no_browser); return
