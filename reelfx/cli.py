@@ -10,6 +10,31 @@ import argparse, os, sys
 from .util import log
 
 
+def make_edl(r):
+    """Run the editor brain on a prepared clip and save build/edl.json (kept if it already exists and is newer)."""
+    import json
+    from . import brain, prep
+    f = f'{r["build"]}/edl.json'
+    tl = f'{r["build"]}/timeline.json'
+    if os.path.exists(f) and os.path.getmtime(f) >= os.path.getmtime(tl):
+        return json.load(open(f))
+    shots = []
+    try:
+        if r['src_words'] and r['src_words'][-1]['t1'] < 240:
+            shots = [prep.to_cut(t, r['segs'], r['dur']) for t in prep.shot_cuts(r['src'])]
+    except Exception:
+        pass
+    edl = brain.resolve(brain.analyze(r['words'], r['dur'], shots))
+    json.dump(edl, open(f, 'w'), indent=1, ensure_ascii=False)
+    return edl
+
+
+def smart_cues(r, a, work):
+    if getattr(a, 'smart', False):
+        from . import cues
+        cues.inject(work, r['W'], r['H'], r['dur'], make_edl(r))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='reelfx', description='Free, local, one-command reel effects (HyperFrames + Whisper).')
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -26,6 +51,7 @@ def main(argv=None):
         p.add_argument('--no-render', action='store_true', help='build the HyperFrames project + snapshots only')
         p.add_argument('--draft', action='store_true', help='fast draft-quality render')
         p.add_argument('--replan', action='store_true', help='regenerate the editable plan_*.json')
+        p.add_argument('--smart', action='store_true', help='editor brain: cut fillers/retakes and add SFX + overlay VFX cues by meaning (build/edl.json)')
 
     c = sub.add_parser('clean', help='giant word behind the head + karaoke captions + punch-ins + SFX'); common(c)
     from .themes import THEMES
@@ -69,10 +95,25 @@ def main(argv=None):
     s.add_argument('name', nargs='?')
     s.add_argument('--from', dest='base', help='style to copy for `new` (default: cinematic)')
 
+    pl = sub.add_parser('plan', help='editor brain: where to cut, hook, hero words, SFX/VFX cues, best look, best clips'); common(pl)
+
+    li = sub.add_parser('library', help='asset folders the editor can use (your SFX / VFX)')
+    li.add_argument('action', nargs='?', choices=['list', 'add'], default='list'); li.add_argument('path', nargs='?')
+    asp = sub.add_parser('assets', help='list / search your SFX + VFX, or fetch new ones (Freesound / Pixabay)')
+    asp.add_argument('action', nargs='?', choices=['list', 'search', 'fetch'], default='list'); asp.add_argument('query', nargs='?')
+    asp.add_argument('--kind', choices=['sfx', 'vfx'])
+
     d = sub.add_parser('doctor', help='check ffmpeg, node, whisper, model, HyperFrames')
     d.add_argument('--fix', action='store_true', help='download a Whisper model if none is found')
 
     a = ap.parse_args(argv)
+    if a.cmd in ('library', 'assets'):
+        from . import library
+        if a.cmd == 'library' and a.action == 'add' and not a.path:
+            sys.exit('reelfx library add DIR')
+        if a.cmd == 'assets' and a.action in ('search', 'fetch') and not a.query:
+            sys.exit(f'reelfx assets {a.action} "QUERY"')
+        library.cmd(a); return
     if a.cmd == 'doctor':
         from . import doctor
         sys.exit(doctor.main(fix=a.fix))
@@ -110,16 +151,27 @@ def main(argv=None):
         sys.exit('reelfx worldswap: give --prompt "..." or --bg image.png')
 
     from . import prep, project
+    if look == 'plan':
+        a.smart = True
+        r = prep.prepare(a.input, work, a.format if a.format != 'source' else '9:16', cut=not a.no_cut, cut_person=False,
+                         start=a.start, end=a.end, smart=True)
+        edl = make_edl(r)
+        from . import brain
+        clips = brain.best_clips(r['src_words'], r['dur']) if r['src_words'] and r['src_words'][-1]['t1'] > 90 else None
+        print(brain.report(edl, r['cuts'], clips))
+        print(f'\nplan -> {work}/build/edl.json  (edit it, then: reelfx edit IN.mp4 --style {edl["look"]["name"]} --smart)')
+        return
     if look == 'signature':                     # keep a widescreen picture whole (shown in a band); no cutout needed
         from .util import probe
         info = probe(a.input)
         fmt = a.format if a.format != 'source' else ('9:16' if info['h'] >= info['w'] else '16:9')
         wide = info['w'] > info['h'] * 1.2
-        r = prep.prepare(a.input, work, '16:9' if wide else fmt, cut=not a.no_cut, cut_person=False, start=a.start, end=a.end)
+        r = prep.prepare(a.input, work, '16:9' if wide else fmt, cut=not a.no_cut, cut_person=False, start=a.start, end=a.end, smart=a.smart)
         r['W'], r['H'] = prep.FORMATS[fmt]
         from .looks import signature
         times = signature.build(r, replan=a.replan, captions=not a.no_captions, src_wide=wide,
                                 words=[w.strip() for w in a.words.split(',')] if a.words else None)
+        smart_cues(r, a, work)
         project.check(work)
         log('snapshots ->', project.snapshot(work, times))
         if not a.no_render:
@@ -128,10 +180,11 @@ def main(argv=None):
             print(work)
         return
     if look == 'creator':                       # full-frame reframe, no cutout needed
-        r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, cut_person=False, start=a.start, end=a.end)
+        r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, cut_person=False, start=a.start, end=a.end, smart=a.smart)
         from .looks import creator
         times = creator.build(r, replan=a.replan, captions=not a.no_captions, hook=a.hook,
                               words=[w.strip() for w in a.words.split(',')] if a.words else None)
+        smart_cues(r, a, work)
         project.check(work)
         log('snapshots ->', project.snapshot(work, times))
         if not a.no_render:
@@ -139,7 +192,7 @@ def main(argv=None):
         else:
             print(work)
         return
-    r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end)
+    r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end, smart=a.smart)
     if look == 'prep':
         print(work); return
     if a.cmd == 'fx':
@@ -152,6 +205,7 @@ def main(argv=None):
     else:
         from .looks import worldswap
         times = worldswap.build(r, prompt=a.prompt, bg=a.bg, at=a.at, seed=a.seed, replan=a.replan, captions=not a.no_captions)
+    smart_cues(r, a, work)
     project.check(work)
     snaps = project.snapshot(work, times)
     log('snapshots ->', snaps)

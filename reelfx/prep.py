@@ -298,7 +298,7 @@ def alpha_at(path, t, W, H, scale=8):
 
 
 # ---------------------------------------------------------------- entry point
-def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=None):
+def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=None, smart=False):
     src = os.path.abspath(src)
     b, assets = f'{work}/build', f'{work}/assets'
     os.makedirs(b, exist_ok=True); os.makedirs(assets, exist_ok=True)
@@ -316,7 +316,24 @@ def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=No
         fmt = '9:16' if info['h'] >= info['w'] else '16:9'
     W, H = FORMATS[fmt]
     words = transcribe(src, b) if info['audio'] else []
+    cuts = []
+    if smart and words:                                 # editor brain: drop fillers and retakes, then cut those spans out
+        from .brain import smart_cut
+        words, cuts = smart_cut(words)
+        json.dump(cuts, open(f'{b}/cuts.json', 'w'), indent=1)
+        log(f'smart cut: {len(cuts)} fillers/retakes removed')
     segs = segments(words, info['dur'], cut)
+    for c in cuts:                                      # subtract each cut span from the kept segments
+        a0, a1 = c['t0'] - 0.02, c['t1'] + 0.02
+        nxt = []
+        for x0, x1 in segs:
+            if a1 <= x0 or a0 >= x1:
+                nxt.append((x0, x1)); continue
+            if a0 - x0 > 0.12:
+                nxt.append((x0, round(a0, 3)))
+            if x1 - a1 > 0.12:
+                nxt.append((round(a1, 3), x1))
+        segs = nxt
     m, dur = cutmap(segs)
     cx = speaker_x(src, b, info) if info['w'] / info['h'] > W / H + 0.01 else 0.5
     render_cam(src, b, assets, info, segs, W, H, cx)
@@ -329,4 +346,4 @@ def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=No
     log(f'{fmt} {W}x{H}: {info["dur"]:.1f}s -> {dur:.1f}s after silence cut, {len(cw)} words')
     if cut_person:
         cutout(b, assets, W, H)
-    return dict(W=W, H=H, dur=dur, words=cw, work=work, assets=assets, build=b)
+    return dict(W=W, H=H, dur=dur, words=cw, work=work, assets=assets, build=b, src=src, segs=m, src_words=words, cuts=cuts)
