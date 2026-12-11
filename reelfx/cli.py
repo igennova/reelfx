@@ -88,6 +88,11 @@ def main(argv=None):
     cr.add_argument('--hook', help='hook title typed at the top (default: the opening line)')
     cr.add_argument('--no-captions', action='store_true')
 
+    gl = sub.add_parser('glass', help='premium frosted glass: clip in a floating glass pane over its blurred self, speaker in front of a glass slab, glass words behind the head, glass caption pills, stat cards that count up, glass icon tiles, shatter transitions'); common(gl)
+    gl.add_argument('--words', help='hero words (glass letters), comma-separated (default: picked by the editor brain)')
+    gl.add_argument('--palette', choices=['aurora', 'clear', 'gold'], help='light colours (default aurora)')
+    gl.add_argument('--no-captions', action='store_true')
+
     pc = sub.add_parser('papercut', help='paper-craft collage: torn paper card, white-border sticker cutout, scissors cut transitions, cut-out ransom letters, paper-strip captions, hand-drawn marks'); common(pc)
     pc.add_argument('--words', help='hero words for the cut-out letters, comma-separated (default: picked by the editor brain)')
     pc.add_argument('--palette', choices=['kraft', 'newsprint', 'pastel'], help='paper colours (default kraft)')
@@ -291,6 +296,19 @@ def main(argv=None):
         if getattr(a, 'smart', False):
             from . import cues
             cues.inject(work, r['W'], r['H'], r['dur'], make_edl(r))
+        project.check(work)
+        log('snapshots ->', project.snapshot(work, times))
+        if not a.no_render:
+            project.render(work, out, 'draft' if a.draft else 'looks'); print(out)
+        else:
+            print(work)
+        return
+    if look == 'glass':
+        r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end, smart=a.smart)
+        from .looks import glass
+        times = glass.build(r, replan=a.replan, captions=not a.no_captions, palette=a.palette,
+                            words=[w.strip() for w in a.words.split(',')] if a.words else None)
+        smart_cues(r, a, work)
         project.check(work)
         log('snapshots ->', project.snapshot(work, times))
         if not a.no_render:

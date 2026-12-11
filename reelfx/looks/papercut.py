@@ -304,7 +304,7 @@ SOUNDS = {   # cue -> library searches, in order of preference
 }
 
 
-def library_sounds(A, built):
+def library_sounds(A, built, sounds=None, look='papercut'):
     """-> {cue: [(rel path, seconds)]} copied into the project. Library first (your Pixabay / Freesound folders);
     for scissors, a CC0 sound is fetched from Freesound when FREESOUND_API_KEY is set; the synthesised sound is the last resort."""
     import shutil
@@ -314,7 +314,7 @@ def library_sounds(A, built):
     dur = lambda f: float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f],
                                          capture_output=True, text=True).stdout.strip() or 0.5)
     out = {}
-    for cue, qs in SOUNDS.items():
+    for cue, qs in (sounds or SOUNDS).items():
         files = []
         for q in qs:
             files = [x['path'] for x in library.search(q, 'sfx', n=3, items=items) if not x.get('builtin') and x.get('path')
@@ -335,11 +335,11 @@ def library_sounds(A, built):
                 got.append((f'assets/sfx/lib/{name}', dur(f)))
             out[cue] = got
         else:
-            if cue == 'zombie':
-                continue                                  # no growl in the library: the puppets stay silent apart from paper
+            if cue == 'zombie' or cue not in built and cue not in ('tape', 'circle', 'underline', 'arrow'):
+                continue                                  # nothing in the library and no built-in fallback: stay silent                                  # no growl in the library: the puppets stay silent apart from paper
             fb = {'tape': 'stamp', 'circle': 'stamp', 'underline': 'stamp', 'arrow': 'stamp'}.get(cue, cue)
             out[cue] = [(built[fb], None)]
-            log(f'papercut: no {cue!r} sound in your library, using the built-in one '
+            log(f'{look}: no {cue!r} sound in your library, using the built-in one '
                 f'(add one: put a file named like "{qs[0]}.mp3" in a library folder, or set FREESOUND_API_KEY)')
     return out
 
