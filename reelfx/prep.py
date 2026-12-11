@@ -16,6 +16,14 @@ def transcribe(src, b):
     if not fresh(wav, src):
         run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-vn', '-ac', '1', '-ar', '16000', wav])
     if not fresh(out, wav):
+        # shared cache: the same audio is only ever transcribed once (analyze, preview, export, any template)
+        import hashlib, shutil
+        h = hashlib.sha1(open(wav, 'rb').read()).hexdigest()[:20] + '_' + os.path.basename(whisper_model()).replace('.bin', '')
+        cache = os.path.join(os.path.expanduser('~/.reelfx/cache/transcripts'), h + '.json')
+        if os.path.exists(cache):
+            shutil.copy(cache, out)
+            log('transcript reused from cache')
+            return json.load(open(out))
         run(['whisper-cli', '-m', whisper_model(), '-f', wav, '-ml', '1', '-sow', '-oj', '-of', f'{b}/whisper', '-np'],
             heavy=True, stdout=subprocess.DEVNULL)
         raw = json.load(open(f'{b}/whisper.json'))['transcription']
@@ -31,6 +39,8 @@ def transcribe(src, b):
             words.append(dict(w=txt, t0=round(t0, 3), t1=round(max(t1, t0 + 0.05), 3)))
         refine(words, loudness(wav))
         json.dump(words, open(out, 'w'), indent=0)
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        shutil.copy(out, cache)
     return json.load(open(out))
 
 
