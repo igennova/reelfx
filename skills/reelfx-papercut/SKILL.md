@@ -41,6 +41,8 @@ put it on screen as a paper prop for ~2 s, entering from the edge away from the 
   words (`PROP_WORDS`): "zombie / zombies / undead" brings in a zombie; the last mention brings them from both sides.
 - For anything else, use an image: search the library first (`assets_search` over MCP, or `reelfx assets search "dollar"`),
   or fetch one (`assets_fetch`). A transparent PNG works best; it gets the white sticker border automatically.
+- Puppets are silent apart from the paper sound. Add `"sound": true` to a prop only if the user asks for a creature
+  sound (it plays very quietly, under the voice).
 - New puppet: write an SVG function in `PROPS` with separate `.head` and `.arms` groups (they wobble), then add its
   trigger words to `PROP_WORDS`. Keep it flat paper colours, 3-5 shapes per part, no gradients.
 

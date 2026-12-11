@@ -515,8 +515,8 @@ def build(r, replan=False, captions=True, words=None, palette=None):
                    f'puppet("#{pid}", {a0 + 0.34:.3f}, {pr["t1"] - 0.3:.3f}, {31 + i * 7 + j});',
                    f'tl.to("#{pid}", {{x:{dx * 1.05:.0f}, rotation:{-6 if sd == "L" else 6}, duration:0.28, ease:"steps(4)"}}, {pr["t1"] - 0.3:.3f});']
             sounds.append((a0, *cue(snd, 'paper', i + j, 1.0, 0.35)))
-        if pr.get('name') in ('zombie',) and 'zombie' in snd:
-            sounds.append((pr['t0'] + 0.1, *cue(snd, 'zombie', i, 1.6, 0.4)))
+        if pr.get('sound') and pr.get('name') in snd:        # creature sounds only on request, and very quiet
+            sounds.append((pr['t0'] + 0.1, *cue(snd, pr['name'], i, 1.4, 0.1)))
     # hand-drawn marks
     for i, m in enumerate(P.get('marks', [])):
         d = MARKS.get(m.get('type'), MARKS['underline'])
