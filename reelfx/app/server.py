@@ -53,10 +53,10 @@ def input_file(pid):
     return os.path.join(d, meta['file']), meta
 
 
-def run_job(jid, args, log, out=None, after=None):
+def run_job(jid, args, log, out=None, after=None, env=None):
     j = JOBS[jid]
     with open(log, 'w') as lf:
-        p = subprocess.Popen([BIN] + args, stdout=lf, stderr=subprocess.STDOUT, cwd=ROOT)
+        p = subprocess.Popen([BIN] + args, stdout=lf, stderr=subprocess.STDOUT, cwd=ROOT, env=dict(os.environ, **(env or {})))
         j['pid'] = p.pid
         while p.poll() is None:
             time.sleep(0.6)
@@ -87,11 +87,11 @@ def update(j, log):
     j['tail'] = txt[-600:]
 
 
-def new_job(kind, pid, args, out=None, after=None):
+def new_job(kind, pid, args, out=None, after=None, env=None):
     jid = uuid.uuid4().hex[:12]
     log = os.path.join(project_dir(pid), f'job_{jid}.log')
     JOBS[jid] = dict(id=jid, kind=kind, project=pid, status='running', progress=2, stage='Starting', out=out)
-    threading.Thread(target=run_job, args=(jid, args, log, out, after), daemon=True).start()
+    threading.Thread(target=run_job, args=(jid, args, log, out, after, env), daemon=True).start()
     return jid
 
 
@@ -239,9 +239,9 @@ class H(BaseHTTPRequestHandler):
                     o['captions_style'], o['captions'] = 'none', True      # custom has no --no-captions: the style is 'none'
                 inp, meta = input_file(pid)
                 n = len([f for f in os.listdir(project_dir(pid)) if f.startswith('edit_') and f.endswith('.mp4')]) + 1
-                out = os.path.join(project_dir(pid), f'edit_{n:02d}_{t["id"]}.mp4')
+                out = os.path.join(project_dir(pid), f'preview_{t["id"]}_{int(time.time())}.mp4' if o.get('preview') else f'edit_{n:02d}_{t["id"]}.mp4')
                 work = os.path.join(project_dir(pid), 'work_' + t['id'])
-                args = t['cmd'] + common_args(o, inp, work) + (['--no-render'] if o.get('preview') else ['-o', out])
+                args = t['cmd'] + common_args(o, inp, work) + ['-o', out] + (['--draft'] if o.get('preview') else [])
                 if o.get('preview'):
                     shutil.rmtree(os.path.join(work, 'snapshots'), ignore_errors=True)   # only this preview's frames
                 if t['id'] == 'custom':
@@ -266,8 +266,9 @@ class H(BaseHTTPRequestHandler):
                 rel = os.path.relpath(out, project_dir(pid))
                 def after(work=work):
                     snaps = sorted(f for f in os.listdir(os.path.join(work, 'snapshots')) if f.endswith('.png')) if os.path.isdir(os.path.join(work, 'snapshots')) else []
-                    return dict(video=None if o.get('preview') else f'/files/{pid}/{rel}', preview=bool(o.get('preview')), snapshots=[f'/files/{pid}/{os.path.relpath(work, project_dir(pid))}/snapshots/{s}' for s in snaps])
-                return self.send_json({'job': new_job('preview' if o.get('preview') else 'render', pid, args, out=out, after=after)})
+                    return dict(video=f'/files/{pid}/{rel}', preview=bool(o.get('preview')), snapshots=[f'/files/{pid}/{os.path.relpath(work, project_dir(pid))}/snapshots/{s}' for s in snaps])
+                return self.send_json({'job': new_job('preview' if o.get('preview') else 'render', pid, args, out=out, after=after,
+                                                      env={'REELFX_RENDER_FPS': '15'} if o.get('preview') else None)})
             if p == '/api/claude':                                  # Claude picks template + words + settings
                 from .. import ai_editor, brain
                 o = self.body(); pid = o['id']

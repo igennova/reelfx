@@ -39,7 +39,8 @@ def snapshot(work, times):
 
 
 def render(work, out_mp4, quality='looks'):
-    npx_hf('render', work, '-o', os.path.abspath(out_mp4), '-q', quality, '--quiet',
+    fps = os.environ.get('REELFX_RENDER_FPS')            # previews render at a lower frame rate (about 2x faster)
+    npx_hf('render', work, '-o', os.path.abspath(out_mp4), '-q', quality, '--quiet', *(['--fps', fps] if fps else []),
            *(['--no-browser-gpu'] if software_gl(work) else []), heavy=True)
     log('rendered', out_mp4)
     return out_mp4

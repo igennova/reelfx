@@ -187,6 +187,8 @@
   .lc.glitch { font:900 calc(68 * var(--k)) Montserrat; text-transform:uppercase; color:#fff; } .lc.glitch .w { opacity:0; } .lc.glitch .w.said { opacity:1; } .lc.glitch .w.on { text-shadow:-5px 0 #ff2bd6, 5px 0 #2be8ff; transform:skewX(8deg); }
   .lc.gradient { font:900 calc(72 * var(--k)) Montserrat; text-transform:uppercase; } .lc.gradient .w { opacity:0; background:linear-gradient(90deg,#ff2bd6,#ffd400,#3df0c6,#7c5cff); -webkit-background-clip:text; background-clip:text; color:transparent; } .lc.gradient .w.said { opacity:1; }
   .lc.outline { font:900 calc(78 * var(--k)) Montserrat; text-transform:uppercase; color:transparent; -webkit-text-stroke:calc(3 * var(--k)) #fff; } .lc.outline .w.said { color:#fff; }
+  .bigplay { position:absolute; left:50%; top:50%; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:50%; background:#000a; border:1px solid #ffffff40; color:#fff;
+             display:flex; align-items:center; justify-content:center; font-size:22px; padding-left:4px; pointer-events:none; backdrop-filter:blur(6px); transition:opacity .15s; }
   .liveHint { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); font-size:11.5px; color:#fff; background:#000a; border:1px solid #ffffff26; padding:4px 10px; border-radius:99px; white-space:nowrap; }
   .pvstrip { display:flex; gap:6px; overflow-x:auto; max-width:100%; }
   .pvstrip img { height:92px; border-radius:6px; border:1px solid var(--line); cursor:zoom-in; }
@@ -225,6 +227,7 @@
   <div class="sp"></div>
   <button class="chip-status" onclick="openSettings()"><span class="dot" id="claudeDot"></span><span id="claudeTxt">Claude not connected</span></button>
   <button class="btn settingsBtn" onclick="document.body.classList.toggle('show-settings')">Settings</button>
+  <button class="btn" id="pvTopBtn" onclick="previewVideo()" disabled>▶ Preview</button>
   <button class="btn primary" id="exportBtn" onclick="exportVideo()" disabled>Export</button>
 </header>
 <div class="seg views" id="views"><button data-v="lib">Library</button><button data-v="stage" class="on">Preview</button><button data-v="settings">Settings</button></div>
@@ -260,11 +263,12 @@
         <div class="trust"><span>Runs on your Mac</span><span>·</span><span>Nothing uploaded</span><span>·</span><span>No watermark</span></div>
       </div>
       <div class="player" id="player" style="display:none">
-        <div class="seg vtabs" id="vtabs" style="display:none"><button class="on" id="vtSrc" onclick="showVid('src')">Original</button><button id="vtOut" onclick="showVid('out')">Edit</button></div>
-        <div class="vwrap"><div class="frame" id="frame"><video id="srcVid" playsinline></video><div class="live" id="live"></div><div class="liveHint" id="liveHint">Live preview · captions appear after Analyze speech</div></div>
+        <div class="seg vtabs" id="vtabs" style="display:none"><button class="on" id="vtSrc" onclick="showVid('src')">Live</button><button id="vtPv" onclick="showVid('pv')" style="display:none">Preview</button><button id="vtOut" onclick="showVid('out')" style="display:none">Export</button></div>
+        <div class="vwrap"><div class="frame" id="frame" onclick="togglePlay()"><video id="srcVid" playsinline></video><div class="bigplay" id="bigplay">▶</div><div class="live" id="live"></div><div class="liveHint" id="liveHint">Live preview · captions appear after Analyze speech</div></div>
+          <video id="pvVid" controls playsinline loop style="display:none;max-height:100%;max-width:100%;border-radius:12px"></video>
           <video id="outVid" controls playsinline style="display:none;max-height:100%;max-width:100%;border-radius:12px"></video></div>
         <div class="stageBar"><button class="btn sm" id="playBtn" onclick="togglePlay()">Play</button><span class="meta" id="meta"></span>
-          <button class="btn sm" id="pvBtn" onclick="previewFrames()" disabled>Preview frames</button><a class="btn sm" id="dl" download style="display:none">Download MP4</a></div>
+          <a class="btn sm" id="dl" download style="display:none">Download MP4</a></div>
         <div class="pvstrip" id="pvStrip"></div>
       </div>
       <input type="file" id="pick" accept="video/*" hidden>
@@ -421,14 +425,15 @@ function drawLive() {
   live.innerHTML = `<div class="lc ${st} b${gi % 4}" style="top:${(TOPS[st] || .72) * 100}%">${inner}</div>`;
 }
 (function tick() { drawLive(); requestAnimationFrame(tick); })();
-async function previewFrames() {
+async function previewVideo() {                    // a fast draft render (15 fps) of the real edit, played right here
   if (!S.project || !S.tpl) return;
   try {
     const { job } = await api('/api/render', { ...exportBody(), preview:true });
-    $('pvStrip').innerHTML = '';
+    setStage('Building a preview…', 3);
     watch(job, (res) => {
-      $('pvStrip').innerHTML = (res.snapshots || []).map(s => `<img src="${s}?t=${Date.now()}" onclick="$('lbImg').src=this.src;$('lightbox').style.display='flex'">`).join('');
-      setStage('Preview ready: these are real frames of the edit. Click one to enlarge.', 0);
+      $('pvVid').src = res.video + '?t=' + Date.now(); $('vtabs').style.display = ''; $('vtPv').style.display = ''; showVid('pv'); $('pvVid').play().catch(() => {});
+      $('pvStrip').innerHTML = '';
+      setStage('Preview ready (draft quality). Happy? Export for full quality.', 100);
     });
   } catch (e) { setStage('⚠ ' + e.message, 0); }
 }
@@ -487,7 +492,7 @@ function clearSel() { S.sel = null; drawTl(); }
   window.addEventListener('mousemove', e => { if (down === null) return; const t = at(e); S.sel = [Math.min(down, t), Math.max(down, t)]; drawTl(); });
   window.addEventListener('mouseup', e => { if (down === null) return; const t = at(e);
     if (Math.abs(t - down) < 0.15) { S.sel = null; $('srcVid').currentTime = t; showVid('src'); } down = null; drawTl(); });
-  setInterval(() => { $('playBtn').textContent = $('srcVid').paused ? 'Play' : 'Pause'; const v = $('frame').style.display !== 'none' ? $('srcVid') : $('outVid'); if (dur()) $('ph').style.left = (v.currentTime / dur() * 100) + '%'; }, 80);
+  setInterval(() => { $('playBtn').textContent = $('srcVid').paused ? 'Play' : 'Pause'; $('bigplay').style.opacity = $('srcVid').paused ? 1 : 0; const v = $('frame').style.display !== 'none' ? $('srcVid') : ($('pvVid').style.display !== 'none' ? $('pvVid') : $('outVid')); if (dur()) $('ph').style.left = (v.currentTime / dur() * 100) + '%'; }, 80);
 })();
 
 const norm = (w) => w.replace(/[^\w'$%-]/g, '').toUpperCase();
@@ -504,15 +509,20 @@ const drop = $('drop'), canvas = $('canvas');
 ['dragleave','drop'].forEach(ev => canvas.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
 canvas.addEventListener('drop', e => e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]));
 $('pick').onchange = (e) => e.target.files[0] && upload(e.target.files[0]);
-function showVid(w) { $('frame').style.display = w === 'src' ? '' : 'none'; $('outVid').style.display = w === 'out' ? '' : 'none'; $('playBtn').style.display = w === 'src' ? '' : 'none';
-  $('vtSrc').classList.toggle('on', w === 'src'); $('vtOut').classList.toggle('on', w === 'out'); $('dl').style.display = w === 'out' ? '' : 'none'; }
+function showVid(w) {
+  $('frame').style.display = w === 'src' ? '' : 'none'; $('pvVid').style.display = w === 'pv' ? '' : 'none'; $('outVid').style.display = w === 'out' ? '' : 'none';
+  $('playBtn').style.display = w === 'src' ? '' : 'none';
+  [['src','vtSrc'],['pv','vtPv'],['out','vtOut']].forEach(([k, id]) => $(id).classList.toggle('on', k === w));
+  if (w !== 'src') $('srcVid').pause(); if (w !== 'pv') $('pvVid').pause(); if (w !== 'out') $('outVid').pause();
+  $('dl').style.display = w === 'out' ? '' : 'none';
+}
 async function upload(file) {
   setStage('Uploading ' + file.name + '…', 5);
   try {
     const r = await fetch('/api/upload?name=' + encodeURIComponent(file.name), { method:'POST', body:file });
     const j = await r.json(); if (!r.ok) throw new Error(j.error);
     Object.assign(S, { project:j, analyzed:false, words:[], segs:[], sel:null, timed:[] });
-    $('empty').style.display = 'none'; $('player').style.display = ''; $('vtabs').style.display = 'none'; showVid('src');
+    $('empty').style.display = 'none'; $('player').style.display = ''; $('vtabs').style.display = ''; $('vtPv').style.display = 'none'; $('vtOut').style.display = 'none'; showVid('src');
     $('srcVid').src = j.url; $('pvStrip').innerHTML = ''; setTimeout(fitFrame, 30); $('projName').textContent = file.name; $('meta').textContent = `${j.w}×${j.h} · ${j.duration.toFixed(1)}s`;
     $('trBox').style.display = 'none'; renderSegs(); renderChips(); setTimeout(drawTl, 30);
     setStage('Loaded. Analyze speech, pick a template, or add effects.', 0); refresh();
@@ -576,14 +586,14 @@ async function exportVideo() {
   try {
     const { job } = await api('/api/render', body);
     watch(job, (res) => {
-      $('outVid').src = res.video + '?t=' + Date.now(); $('dl').href = res.video; $('vtabs').style.display = ''; showVid('out');
+      $('outVid').src = res.video + '?t=' + Date.now(); $('dl').href = res.video; $('vtabs').style.display = ''; $('vtOut').style.display = ''; showVid('out');
       $('snapBox').style.display = (res.snapshots || []).length ? '' : 'none';
       $('snaps').innerHTML = (res.snapshots || []).map(s => `<img src="${s}">`).join('');
       setStage('Done. Your edit is ready.', 100);
     });
   } catch (e) { setStage('⚠ ' + e.message, 0); }
 }
-function refresh() { $('exportBtn').disabled = !(S.project && S.tpl) || !!S.job; $('pvBtn').disabled = !(S.project && S.tpl) || !!S.job; $('analyzeBtn').disabled = !S.project || !!S.job; }
+function refresh() { $('exportBtn').disabled = !(S.project && S.tpl) || !!S.job; $('pvTopBtn').disabled = !(S.project && S.tpl) || !!S.job; $('analyzeBtn').disabled = !S.project || !!S.job; }
 
 async function loadSettings() { const s = await api('/api/settings'); S.claude = s.claude;
   $('claudeTxt').textContent = s.claude ? 'Claude connected' : 'Claude not connected'; $('claudeDot').classList.toggle('on', s.claude); }
