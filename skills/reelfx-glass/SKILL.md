@@ -20,6 +20,7 @@ Over MCP: `preview` / `render` with template `glass`; `get_plan` / `set_plan` wi
 
 | Piece | What it is | Use it for |
 |---|---|---|
+| `rail` hook (first 1.5 s) | a train of moments from the video rushes up a tilted, glowing rail with motion blur, brakes, and the live clip in the middle zooms forward into the glass device | on by default for clips over 6 s: it shows the whole video in one second and makes people stay. `"hook": "none"` turns it off |
 | `pane` scene | the clip in a floating rounded glass pane over its own blurred room with drifting colour light; a light sweep crosses it on entry | the default; the hook, explaining |
 | `slab` scene | the speaker cut out in front of a frosted glass slab | the key point of a section; required for glass words behind the head |
 | `full` scene | the clip full frame | b-roll, emotional moments, a break in rhythm |
@@ -50,7 +51,7 @@ Over MCP: `preview` / `render` with template `glass`; `get_plan` / `set_plan` wi
 `<work>/build/plan_glass.json`, times in OUTPUT seconds:
 ```json
 {
- "palette": "aurora", "captions": true,
+ "palette": "aurora", "captions": true, "hook": "rail",
  "beats":  [{"t0": 0, "t1": 3.9, "scene": "pane", "in": "slide"},
             {"t0": 3.9, "t1": 6.3, "scene": "full", "in": "shatter"}],
  "words":  [{"text": "CREATIVE", "t0": 8.7, "t1": 10.6, "place": "behind"}],
@@ -76,4 +77,5 @@ Over MCP: `preview` / `render` with template `glass`; `get_plan` / `set_plan` wi
 - [ ] Icons match the words being said at that moment.
 - [ ] Shatters only on real turns; the cracks start near the middle of the frame.
 - [ ] Captions sit below the pane and inside the frame.
-- [ ] The first second already moves (the pane slides in, the light sweep crosses it).
+- [ ] The first second already moves (the rail hook, or the pane sliding in with the light sweep).
+- [ ] The rail stops dead centre and the hero clip lands exactly in the screen (no jump when the bezel fades in).

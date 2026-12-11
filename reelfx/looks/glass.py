@@ -111,7 +111,7 @@ def plan(tl, dur, trk, W, H, palette='aurora', words=None, rolls=()):
         icons.append(dict(emoji=em, t0=round(max(w['t0'] - 0.1, 0), 3), t1=round(min(w['t0'] + 2.2, dur - 0.05), 3),
                           side='L' if head_x(w['t0']) > 0.5 else 'R'))
         last = w['t0']
-    return dict(palette=palette, captions=True, beats=beats, words=P['words'], chips=chips, stats=stats, icons=icons)
+    return dict(palette=palette, captions=True, hook='rail', beats=beats, words=P['words'], chips=chips, stats=stats, icons=icons)
 
 
 # ---------------------------------------------------------------- builder
@@ -145,6 +145,21 @@ def build(r, replan=False, captions=True, words=None, palette=None):
     beats = sorted(P['beats'], key=lambda x: x['t0'])
     scene_at = lambda t: next((bt['scene'] for bt in beats if bt['t0'] <= t < bt['t1']), beats[-1]['scene'])
     head = lambda t: min(trk, key=lambda row: abs(row[0] - t))
+    rail_on = P.get('hook', 'rail') == 'rail' and dur > 6
+    hook_end = 1.55 if rail_on else 0
+    if rail_on:                                           # nothing else lands while the train runs
+        def after(items, min_left=0.8):
+            out = []
+            for x in items:
+                x = dict(x)
+                if x['t0'] < hook_end:
+                    if x['t1'] - hook_end < min_left:
+                        continue
+                    x['t0'] = hook_end
+                out.append(x)
+            return out
+        P['words'], P['icons'], P['stats'] = after(P.get('words', [])), after(P.get('icons', [])), after(P.get('stats', []))
+        P['chips'] = after(P.get('chips', []), 0.6)
     R = round(58 * k); bz = round(24 * k); r_in = max(R - bz, round(18 * k))          # bezel radius, bezel width, screen radius
     px = lambda v: f'{max(1, round(v * k))}px'
     noise = ("url(\"data:image/svg+xml,%3Csvg viewBox='0 0 300 300' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' "
@@ -280,20 +295,30 @@ def build(r, replan=False, captions=True, words=None, palette=None):
                f'tl.set("#bezel", {{opacity:{1 if sc == "pane" else 0}}}, {a:.3f});',
                f'tl.set("#slabbox, #cutwrap", {{opacity:{1 if sc == "slab" else 0}, y:0, scale:1, filter:"blur(0px)"}}, {a:.3f});']
         tgt = '#slabbox, #cutwrap' if sc == 'slab' else '#devwrap'
-        if bt.get('in') == 'slide' or (i == 0 and bt.get('in') != 'cut'):
+        if not (rail_on and i == 0) and (bt.get('in') == 'slide' or (i == 0 and bt.get('in') != 'cut')):
             js.append(f'tl.fromTo("{tgt}", {{y:{round(H * 0.06)}, scale:0.94, opacity:0, filter:"blur(20px)"}}, {{y:0, scale:1, opacity:1, filter:"blur(0px)", duration:0.55, ease:"power3.out", immediateRender:false}}, {a:.3f});')
             if cue('slide', i, 1, 0.4):
                 sounds.append((max(a - 0.08, 0), *cue('slide', i, 1.0, 0.32)))
-        if sc == 'pane' and z - a > 1.6:                    # the device floats: a slow 3D tilt that comes back flat by the cut
+        a2 = max(a, hook_end) if i == 0 else a
+        if sc == 'pane' and z - a2 > 1.6:                   # the device floats: a slow 3D tilt that comes back flat by the cut
             sgn = 1 if i % 2 else -1
-            js.append(f'tl.to("#device", {{rotationY:{3.5 * sgn}, rotationX:{-2.2}, duration:{(z - a) / 2:.3f}, ease:"sine.inOut", yoyo:true, repeat:1}}, {a:.3f});')
+            js.append(f'tl.to("#device", {{rotationY:{3.5 * sgn}, rotationX:{-2.2}, duration:{(z - a2) / 2:.3f}, ease:"sine.inOut", yoyo:true, repeat:1}}, {a2:.3f});')
         if sc in ('pane', 'slab'):
             sw, bw = ('#sweep', Pn['w']) if sc == 'pane' else ('#slabsweep', Sb['w'])
-            js += [f'tl.fromTo("{sw}", {{x:{-bw * 0.35:.0f}, opacity:1}}, {{x:{bw * 1.25:.0f}, opacity:1, duration:1.0, ease:"power2.inOut", immediateRender:false}}, {a + 0.25:.3f});',
-                   f'tl.set("{sw}", {{opacity:0}}, {a + 1.27:.3f});']
+            js += [f'tl.fromTo("{sw}", {{x:{-bw * 0.35:.0f}, opacity:1}}, {{x:{bw * 1.25:.0f}, opacity:1, duration:1.0, ease:"power2.inOut", immediateRender:false}}, {a2 + 0.25:.3f});',
+                   f'tl.set("{sw}", {{opacity:0}}, {a2 + 1.27:.3f});']
         if bt.get('in') == 'shatter' and i > 0:
             js_s, html_s, snd_s = shatter(i, scene_still(beats[i - 1]['scene'], i, a), a, W, H, k, cue)
             js += js_s; late += html_s; sounds += snd_s
+    if rail_on:                                           # the hook: a train of moments rushes up the rail, the live clip zooms forward
+        from . import rail
+        sc0 = beats[0]['scene']
+        tgt = dict(x=Pn['x'] + bz, y=Pn['y'] + bz, w=Pn['w'] - 2 * bz, h=Pn['h'] - 2 * bz) if sc0 == 'pane' else dict(x=0, y=0, w=W, h=H)
+        h_html, h_js, h_snd, end = rail.rail_hook(A, W, H, k, dur, tgt, r_in if sc0 == 'pane' else 0, pal['accent'], pal['glow'], snd, cue)
+        late += h_html; js += h_js; sounds += h_snd
+        js += ['tl.set("#devwrap, #slabbox, #cutwrap", {opacity:0}, 0);',
+               f'tl.set("{"#slabbox, #cutwrap" if sc0 == "slab" else "#devwrap"}", {{opacity:1}}, {end - 0.03:.3f});',
+               'tl.set("#bezel", {opacity:0}, 0);', f'tl.to("#bezel", {{opacity:1, duration:0.4, ease:"power2.out"}}, {end - 0.05:.3f});']
     # stat cards that count up
     for i, st in enumerate(P.get('stats', [])):
         a, z = st['t0'], st['t1']

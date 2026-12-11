@@ -109,7 +109,7 @@ In Claude Code you just say it:
 
 | Skill | What it does | Command |
 |---|---|---|
-| **Glass** | Premium frosted glass: the clip in a floating glass pane over its own blurred room with drifting colour light, the speaker cut out in front of a frosted slab, clear glass letters behind the head, frosted caption pills, numbers as glass stat cards that count up, glass icon tiles for what is said (💰 🤖 💡 🧟), and a shatter transition (cracks, then flying shards) on topic changes | `reelfx glass clip.mp4 [--palette aurora\|clear\|gold] [--words "CREATIVE,AI"]` |
+| **Glass** | Premium frosted glass: the clip in a floating glass pane over its own blurred room with drifting colour light, the speaker cut out in front of a frosted slab, clear glass letters behind the head, frosted caption pills, numbers as glass stat cards that count up, glass icon tiles for what is said (💰 🤖 💡 🧟), a shatter transition (cracks, then flying shards) on topic changes, and a rail hook (a train of moments rushes up a rail, brakes, the clip zooms forward) | `reelfx glass clip.mp4 [--palette aurora\|clear\|gold] [--words "CREATIVE,AI"]` |
 | **Paper Cut** | Handmade paper collage: the clip printed on a torn paper card, the speaker as a white-border sticker on kraft paper, scissors that cut the frame along a dotted line on topic changes (the halves fall away), hero words in cut-out ransom letters (behind the head in sticker scenes), captions on torn paper strips with a highlighter, marker underlines, tape labels, 12 fps stop-motion jitter, scissor and paper sounds. B-roll is detected and shown full frame | `reelfx papercut clip.mp4 [--palette kraft\|newsprint\|pastel] [--words "TWO,CREATIVE,AI"]` |
 
 **Creator styles** (2D, no cutout, fast), ported from the author's own reels:
