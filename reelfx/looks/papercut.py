@@ -227,6 +227,63 @@ def rolls_from(cut, W, H, dur, step=0.2):
     return [(round(a, 2), round(min(b, dur), 2)) for a, b in out]
 
 
+# ---------------------------------------------------------------- sounds: real recordings from the asset library first
+
+SOUNDS = {   # cue -> library searches, in order of preference
+    'snip': ['scissors', 'scissor', 'snip', 'shears'],
+    'paper': ['paper slide', 'paper flip', 'paper'],
+    'stamp': ['pop soft', 'soft click', 'pop'],
+    'tape': ['soft click', 'click'],
+    'circle': ['marker circle', 'marker'],
+    'underline': ['marker scribble', 'marker'],
+    'arrow': ['marker scribble', 'marker'],
+}
+
+
+def library_sounds(A, built):
+    """-> {cue: [(rel path, seconds)]} copied into the project. Library first (your Pixabay / Freesound folders);
+    for scissors, a CC0 sound is fetched from Freesound when FREESOUND_API_KEY is set; the synthesised sound is the last resort."""
+    import shutil
+    from .. import library
+    items = library.index()
+    os.makedirs(f'{A}/sfx/lib', exist_ok=True)
+    dur = lambda f: float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f],
+                                         capture_output=True, text=True).stdout.strip() or 0.5)
+    out = {}
+    for cue, qs in SOUNDS.items():
+        files = []
+        for q in qs:
+            files = [x['path'] for x in library.search(q, 'sfx', n=3, items=items) if not x.get('builtin') and x.get('path')
+                     and q.split()[0] in x['id'].lower()]                 # the file itself must be named for it
+            if files:
+                break
+        if not files and cue == 'snip' and os.environ.get('FREESOUND_API_KEY'):
+            try:
+                files = library.fetch('scissors cut', 'sfx', n=2)
+            except (SystemExit, Exception) as e:
+                log(f'papercut: could not fetch a scissors sound ({e})')
+        if files:
+            got = []
+            for f in files[:3]:
+                name = os.path.basename(f)
+                if not os.path.exists(f'{A}/sfx/lib/{name}'):
+                    shutil.copy(f, f'{A}/sfx/lib/{name}')
+                got.append((f'assets/sfx/lib/{name}', dur(f)))
+            out[cue] = got
+        else:
+            fb = {'tape': 'stamp', 'circle': 'stamp', 'underline': 'stamp', 'arrow': 'stamp'}.get(cue, cue)
+            out[cue] = [(built[fb], None)]
+            log(f'papercut: no {cue!r} sound in your library, using the built-in one '
+                f'(add one: put a file named like "{qs[0]}.mp3" in a library folder, or set FREESOUND_API_KEY)')
+    return out
+
+
+def cue(lib, name, k=0, length=None, vol=0.5):
+    """One sound for an audio_tags entry: (path, length, volume), rotating through the library matches."""
+    f, d = lib[name][k % len(lib[name])]
+    return f, min(d or length or 0.5, length or d or 0.5, 2.5), vol
+
+
 # ---------------------------------------------------------------- builder
 
 def still(src, t, out, alpha=False):
@@ -252,7 +309,7 @@ def build(r, replan=False, captions=True, words=None, palette=None):
     P = json.load(open(pf))
     pal = PALETTES.get(P.get('palette'), PALETTES['kraft'])
     L = layout(W, H); k = L['k']; C = L['card']
-    snd = SFX.write_all(A)
+    snd = library_sounds(A, SFX.write_all(A))
     os.makedirs(f'{A}/pc', exist_ok=True)
     beats = sorted(P['beats'], key=lambda x: x['t0'])
     scene_at = lambda t: next((bt['scene'] for bt in beats if bt['t0'] <= t < bt['t1']), beats[-1]['scene'])
@@ -337,7 +394,7 @@ def build(r, replan=False, captions=True, words=None, palette=None):
                *([] if wd['t1'] >= dur - 0.05 else   # the closing word stays to the end
                  [f'tl.to("#rw{i} .lw", {{y:-{round(30 * k)}, opacity:0, duration:0.05, ease:"steps(2)", stagger:0.03}}, {max(wd["t1"] - 0.25, wd["t0"] + 0.5):.3f});'])]
         for j in range(min(n, 4)):
-            sounds.append((wd['t0'] + j * min(0.07, 0.5 / max(n, 1)) * max(1, n // 4), snd['stamp'], 0.09, 0.45))
+            sounds.append((wd['t0'] + j * min(0.07, 0.5 / max(n, 1)) * max(1, n // 4), *cue(snd, 'stamp', j, 0.4, 0.4)))
     # the live scenes: one cam (in the card or full frame), one cutout (sticker scenes)
     body.append(f'      <div id="cardbox" class="layer"><div id="cardboil" class="layer">'
                 + card_html(f'<video id="cam" class="clip" src="assets/cam.mp4" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="7" data-has-audio="true"></video>', ' id="cpos"')
@@ -359,7 +416,7 @@ def build(r, replan=False, captions=True, words=None, palette=None):
         tgt = '#stickbox' if sc == 'sticker' else '#cardbox'
         if bt.get('in') == 'stack' or (i == 0 and bt.get('in') != 'cut'):
             js.append(f'tl.fromTo("{tgt}", {{y:{-round(H * 0.06)}, rotation:{tilt + 6}, scale:1.08, opacity:0.2}}, {{y:0, rotation:{tilt}, scale:1, opacity:1, duration:0.26, ease:"steps(4)", immediateRender:false}}, {a:.3f});')
-            sounds.append((max(a - 0.05, 0), snd['paper'], 0.55, 0.35))
+            sounds.append((max(a - 0.05, 0), *cue(snd, 'paper', i, 1.0, 0.45)))
         js.append(f'boil("{"#stickboil" if sc == "sticker" else "#cardboil"}", {a + 0.3:.3f}, {z:.3f}, {0.35 if sc != "full" else 0.12}, {1.5 * k:.1f}, {i + 1});')
         if bt.get('in') == 'scissors' and i > 0:
             prev = beats[i - 1]
@@ -372,6 +429,7 @@ def build(r, replan=False, captions=True, words=None, palette=None):
         late.append(f'      <svg id="mk{i}" class="clip mark" data-start="{m["t0"]:.3f}" data-duration="{m["t1"] - m["t0"]:.3f}" data-track-index="{34 + i % 2}" '
                     f'viewBox="0 0 100 100" preserveAspectRatio="none" style="left:{x:.0f}px;top:{y:.0f}px;width:{w:.0f}px;height:{h:.0f}px;transform:rotate({m.get("rot", 0)}deg)">'
                     f'<path d="{d}" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>')
+        sounds.append((m['t0'], *cue(snd, m.get('type') if m.get('type') in SOUNDS else 'underline', i, 0.6, 0.35)))
         js += [f'tl.to("#mk{i} path", {{strokeDashoffset:0, duration:0.36, ease:"power2.out"}}, {m["t0"]:.3f});',
                f'tl.to("#mk{i}", {{opacity:0, duration:0.05, ease:"steps(1)"}}, {m["t1"] - 0.2:.3f});']
     # tape labels
@@ -379,7 +437,7 @@ def build(r, replan=False, captions=True, words=None, palette=None):
         late.append(f'      <div id="lb{i}" class="clip tape" data-start="{lb["t0"]:.3f}" data-duration="{lb["t1"] - lb["t0"]:.3f}" data-track-index="{36 + i % 2}">{html.escape(lb["text"])}</div>')
         js += [f'tl.fromTo("#lb{i}", {{scale:1.4, opacity:0, rotation:-9}}, {{scale:1, opacity:1, rotation:-3, duration:0.15, ease:"steps(3)"}}, {lb["t0"]:.3f});',
                f'tl.to("#lb{i}", {{opacity:0, y:-{round(20 * k)}, duration:0.12, ease:"steps(2)"}}, {lb["t1"] - 0.15:.3f});']
-        sounds.append((lb['t0'], snd['stamp'], 0.09, 0.35))
+        sounds.append((lb['t0'], *cue(snd, 'tape', i, 0.4, 0.4)))
     # captions on torn paper strips; the spoken word gets a highlighter stroke
     if P.get('captions', True) and captions and tl['words']:
         gs = groups(tl['words'], max_words=4, max_chars=22)
@@ -451,11 +509,11 @@ def scissors(i, prev, T, W, H, L, pal, card_html, bands_html, A, k, snd, card_cl
         js += [f'tl.set("#sc{i} .ba", {{rotation:-16}}, {t:.3f});', f'tl.set("#sc{i} .bb", {{rotation:16}}, {t:.3f});',
                f'tl.set("#sc{i} .ba", {{rotation:-2}}, {t + 0.09:.3f});', f'tl.set("#sc{i} .bb", {{rotation:2}}, {t + 0.09:.3f});']
         if n % 2 == 0:
-            snd_s.append((t + 0.03, snd['snip'], 0.11, 0.55))
+            snd_s.append((t + 0.03, *cue(snd, 'snip', n // 2, 0.35, 0.6)))
         t += 0.16; n += 1
     js += [f'tl.to("#sha{i}", {{y:{-H * 0.55:.0f}, x:{-W * 0.08:.0f}, rotation:-9, duration:{fall:.3f}, ease:"power2.in"}}, {T + 0.03:.3f});',
            f'tl.to("#shb{i}", {{y:{H * 0.62:.0f}, x:{W * 0.1:.0f}, rotation:8, duration:{fall:.3f}, ease:"power2.in"}}, {T + 0.03:.3f});']
-    snd_s.append((T - 0.02, snd['paper'], 0.55, 0.6))
+    snd_s.append((T - 0.02, *cue(snd, 'paper', i + 1, 1.0, 0.6)))
     return js, html_s, snd_s
 
 

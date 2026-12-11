@@ -172,7 +172,7 @@ class H(BaseHTTPRequestHandler):
             if p.startswith('/static/'):
                 return self.send_file(os.path.join(STATIC, os.path.basename(p)))
             if p == '/api/templates':
-                return self.send_json([dict(id=t['id'], name=t['name'], desc=t['desc'], opts=t['opts'], fmt=t['fmt'], tag=t['tag'], cats=t.get('cats', []),
+                return self.send_json([dict(id=t['id'], name=t['name'], desc=t['desc'], opts=t['opts'], fmt=t['fmt'], tag=t['tag'], cats=t.get('cats', []), palettes=t.get('palettes'),
                                             preview=f'/preview/{t["id"]}.mp4' if os.path.exists(os.path.join(PREV, t['id'] + '.mp4')) else None) for t in TEMPLATES])
             if p.startswith('/fonts/'):
                 return self.send_file(os.path.join(PKG, 'assets', 'fonts', os.path.basename(unquote(p))))
