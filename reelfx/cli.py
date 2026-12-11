@@ -88,6 +88,10 @@ def main(argv=None):
     cr.add_argument('--hook', help='hook title typed at the top (default: the opening line)')
     cr.add_argument('--no-captions', action='store_true')
 
+    dd = sub.add_parser('doodle', help='full-screen clip with a moving camera (push-ins, punch zooms, whips, shakes) and white marker doodles drawn around the speaker: body outline, crowns, sparkles, arrows, handwritten words'); common(dd)
+    dd.add_argument('--words', help='hero words (handwritten), comma-separated (default: picked by the editor brain)')
+    dd.add_argument('--no-captions', action='store_true')
+
     gl = sub.add_parser('glass', help='premium frosted glass: clip in a floating glass pane over its blurred self, speaker in front of a glass slab, glass words behind the head, glass caption pills, stat cards that count up, glass icon tiles, shatter transitions'); common(gl)
     gl.add_argument('--words', help='hero words (glass letters), comma-separated (default: picked by the editor brain)')
     gl.add_argument('--palette', choices=['aurora', 'clear', 'gold'], help='light colours (default aurora)')
@@ -296,6 +300,19 @@ def main(argv=None):
         if getattr(a, 'smart', False):
             from . import cues
             cues.inject(work, r['W'], r['H'], r['dur'], make_edl(r))
+        project.check(work)
+        log('snapshots ->', project.snapshot(work, times))
+        if not a.no_render:
+            project.render(work, out, 'draft' if a.draft else 'looks'); print(out)
+        else:
+            print(work)
+        return
+    if look == 'doodle':
+        r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end, smart=a.smart)
+        from .looks import doodle
+        times = doodle.build(r, replan=a.replan, captions=not a.no_captions,
+                             words=[w.strip() for w in a.words.split(',')] if a.words else None)
+        smart_cues(r, a, work)
         project.check(work)
         log('snapshots ->', project.snapshot(work, times))
         if not a.no_render:
