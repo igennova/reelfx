@@ -29,7 +29,7 @@ def make_edl(r):
     return edl
 
 
-DEFAULT_GRADE = {'studio': 'cinematic', 'creator': 'clean'}
+DEFAULT_GRADE = {'studio': 'cinematic', 'creator': 'clean', 'keynote': 'cinematic'}
 
 
 def smart_cues(r, a, work):
@@ -87,6 +87,13 @@ def main(argv=None):
     cr.add_argument('--words', help='hero words (white box + flash + punch-in), comma-separated (default: picked from the transcript)')
     cr.add_argument('--hook', help='hook title typed at the top (default: the opening line)')
     cr.add_argument('--no-captions', action='store_true')
+
+    kn = sub.add_parser('keynote', help='cinematic product-film edit: graded full-frame shots with letterbox, grain and flares, the speaker cut out over live motion graphics (grid floor, hologram rings, waves, light, particles), giant words scrolling behind, serif titles, name lower third, counting stats, light-leak transitions'); common(kn)
+    kn.add_argument('--words', help='hero words, comma-separated (default: picked by the editor brain)')
+    kn.add_argument('--palette', choices=['ion', 'ember', 'mono'], help='motion-graphics colour (default ion)')
+    kn.add_argument('--name', help='lower third: the speaker name')
+    kn.add_argument('--title', help='lower third: their title')
+    kn.add_argument('--no-captions', action='store_true')
 
     dd = sub.add_parser('doodle', help='full-screen clip with a moving camera (push-ins, punch zooms, whips, shakes) and white marker doodles drawn around the speaker: body outline, crowns, sparkles, arrows, handwritten words'); common(dd)
     dd.add_argument('--words', help='hero words (handwritten), comma-separated (default: picked by the editor brain)')
@@ -300,6 +307,19 @@ def main(argv=None):
         if getattr(a, 'smart', False):
             from . import cues
             cues.inject(work, r['W'], r['H'], r['dur'], make_edl(r))
+        project.check(work)
+        log('snapshots ->', project.snapshot(work, times))
+        if not a.no_render:
+            project.render(work, out, 'draft' if a.draft else 'looks'); print(out)
+        else:
+            print(work)
+        return
+    if look == 'keynote':
+        r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end, smart=a.smart)
+        from .looks import keynote
+        times = keynote.build(r, replan=a.replan, captions=not a.no_captions, palette=a.palette, name=a.name, title=a.title,
+                              words=[w.strip() for w in a.words.split(',')] if a.words else None)
+        smart_cues(r, a, work)
         project.check(work)
         log('snapshots ->', project.snapshot(work, times))
         if not a.no_render:

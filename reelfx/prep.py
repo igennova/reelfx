@@ -304,7 +304,9 @@ def alpha_at(path, t, W, H, scale=8):
     w, h = W // scale, H // scale
     r = subprocess.run(['ffmpeg', '-v', 'error', '-c:v', 'libvpx-vp9', '-ss', f'{t:.3f}', '-i', path, '-frames:v', '1',
                         '-vf', f'scale={w}:{h},format=rgba', '-f', 'rawvideo', '-'], capture_output=True).stdout
-    return np.frombuffer(r, np.uint8).reshape(h, w, 4)[..., 3].astype(np.float32) / 255, scale
+    if len(r) < w * h * 4:                              # past the end of the cutout: an empty frame
+        return np.zeros((h, w), np.float32), scale
+    return np.frombuffer(r[:w * h * 4], np.uint8).reshape(h, w, 4)[..., 3].astype(np.float32) / 255, scale
 
 
 # ---------------------------------------------------------------- entry point
