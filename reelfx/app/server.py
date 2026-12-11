@@ -173,8 +173,15 @@ class H(BaseHTTPRequestHandler):
             if p == '/api/templates':
                 return self.send_json([dict(id=t['id'], name=t['name'], desc=t['desc'], opts=t['opts'], fmt=t['fmt'], tag=t['tag'], cats=t.get('cats', []),
                                             preview=f'/preview/{t["id"]}.mp4' if os.path.exists(os.path.join(PREV, t['id'] + '.mp4')) else None) for t in TEMPLATES])
+            if p.startswith('/fonts/'):
+                return self.send_file(os.path.join(PKG, 'assets', 'fonts', os.path.basename(unquote(p))))
+            if p.startswith('/preview/fx/'):
+                return self.send_file(os.path.join(PREV, 'fx', os.path.basename(unquote(p))))
             if p.startswith('/preview/'):
                 return self.send_file(os.path.join(PREV, os.path.basename(unquote(p))))
+            if p == '/api/fxpreviews':
+                d = os.path.join(PREV, 'fx')
+                return self.send_json(sorted(f[:-4] for f in os.listdir(d) if f.endswith('.mp4')) if os.path.isdir(d) else [])
             if p.startswith('/files/'):
                 parts = unquote(p[len('/files/'):]).split('/')
                 d = project_dir(parts[0])
@@ -234,7 +241,9 @@ class H(BaseHTTPRequestHandler):
                 n = len([f for f in os.listdir(project_dir(pid)) if f.startswith('edit_') and f.endswith('.mp4')]) + 1
                 out = os.path.join(project_dir(pid), f'edit_{n:02d}_{t["id"]}.mp4')
                 work = os.path.join(project_dir(pid), 'work_' + t['id'])
-                args = t['cmd'] + common_args(o, inp, work) + ['-o', out]
+                args = t['cmd'] + common_args(o, inp, work) + (['--no-render'] if o.get('preview') else ['-o', out])
+                if o.get('preview'):
+                    shutil.rmtree(os.path.join(work, 'snapshots'), ignore_errors=True)   # only this preview's frames
                 if t['id'] == 'custom':
                     off = float(o.get('start') or 0)
                     edits = dict(captions=o.get('captions_style') or 'bold',
@@ -257,8 +266,8 @@ class H(BaseHTTPRequestHandler):
                 rel = os.path.relpath(out, project_dir(pid))
                 def after(work=work):
                     snaps = sorted(f for f in os.listdir(os.path.join(work, 'snapshots')) if f.endswith('.png')) if os.path.isdir(os.path.join(work, 'snapshots')) else []
-                    return dict(video=f'/files/{pid}/{rel}', snapshots=[f'/files/{pid}/{os.path.relpath(work, project_dir(pid))}/snapshots/{s}' for s in snaps])
-                return self.send_json({'job': new_job('render', pid, args, out=out, after=after)})
+                    return dict(video=None if o.get('preview') else f'/files/{pid}/{rel}', preview=bool(o.get('preview')), snapshots=[f'/files/{pid}/{os.path.relpath(work, project_dir(pid))}/snapshots/{s}' for s in snaps])
+                return self.send_json({'job': new_job('preview' if o.get('preview') else 'render', pid, args, out=out, after=after)})
             if p == '/api/claude':                                  # Claude picks template + words + settings
                 from .. import ai_editor, brain
                 o = self.body(); pid = o['id']
