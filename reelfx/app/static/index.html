@@ -359,7 +359,7 @@ const GLOW = [['neon','Neon outline','glowing edge'],['aura','Aura','glow behind
 const OVER = [['confetti','Confetti'],['light leak','Light leak'],['fire','Fire'],['glitch','Glitch'],['speed lines','Speed lines'],['explosion','Explosion']];
 const MOTION = [['zoom','Punch zoom','push in'],['shake','Shake','impact'],['bw','Black & white','mood']];
 const COL = new Proxy({}, { get: () => '#e5e5e5' });   // monochrome UI: every effect tag is the same light grey
-const ICON = { custom:'✦', studio:'◆', scenes:'▣', story:'▤', creator:'⚡', signature:'■', cinematic:'◐', chrome:'◎', hyperjump:'✶', helix:'≋', glow:'◌', xray:'☍', invisible:'◇', punchy:'●' };
+const ICON = { papercut:'✂', custom:'✦', studio:'◆', scenes:'▣', story:'▤', creator:'⚡', signature:'■', cinematic:'◐', chrome:'◎', hyperjump:'✶', helix:'≋', glow:'◌', xray:'☍', invisible:'◇', punchy:'●' };
 
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
@@ -395,6 +395,7 @@ function selectTpl(id) {
   $('optHook').style.display = S.tpl.opts.includes('hook') ? '' : 'none';
   $('optCard').style.display = S.tpl.opts.includes('card') ? '' : 'none';
   $('optPalette').style.display = S.tpl.opts.includes('palette') ? '' : 'none';
+  if (S.tpl.palettes) $('palette').innerHTML = '<option value="">Auto</option>' + S.tpl.palettes.map(p => `<option>${p}</option>`).join('');
   setFormat(S.tpl.fmt); refresh();
 }
 function setFormat(v) { S.format = v; document.querySelectorAll('#fmtSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); fitFrame(); }

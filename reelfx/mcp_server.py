@@ -18,6 +18,7 @@ JOBS = {}
 INSTRUCTIONS = """reelfx edits talking-head videos (reels, shorts, podcasts) locally. Work like a human editor, in a loop:
 1. analyze(video) - read the transcript, hero words, moments, suggested template and (for long videos) best clips.
 2. Decide the template (templates()), hero words, format, grade, trim, and optional effects (effects()).
+   If the template has a skill (templates() shows it), call skill(template) and follow its rules: it is the style guide.
 3. preview(...) - builds the edit WITHOUT rendering and returns its frames as an image. LOOK at them.
 4. Fix what is wrong: change arguments, or get_plan/set_plan to edit words, timings and positions. Preview again.
    Stop after 3 fix rounds, or as soon as the checklist passes (face clear, text readable and inside the frame,
@@ -102,8 +103,22 @@ def _edit_args(video, template, work, words=None, format=None, grade=None, start
 # ------------------------------------------------------------------ tools
 @mcp.tool(description='List the templates (whole-video edit styles) with what each is for and which options it takes.')
 def templates() -> str:
-    return json.dumps([dict(id=t['id'], name=t['name'], for_=t['desc'], options=t['opts'], default_format=t['fmt'], categories=t.get('cats', []))
+    return json.dumps([dict(id=t['id'], name=t['name'], for_=t['desc'], options=t['opts'], default_format=t['fmt'], categories=t.get('cats', []),
+                            **({'skill': True} if _skill_path(t['id']) else {}), **({'palettes': t['palettes']} if t.get('palettes') else {}))
                        for t in _templates()], indent=1)
+
+
+def _skill_path(template):
+    p = os.path.join(ROOT, 'skills', f'reelfx-{template}', 'SKILL.md')
+    return p if os.path.exists(p) else None
+
+
+@mcp.tool(description='The style guide (skill) for a template: its pieces, rules, plan format and frame checklist. Read it before editing in that style.')
+def skill(template: str) -> str:
+    p = _skill_path(template)
+    if not p:
+        return f'no skill for {template!r}; templates() lists the ones that have one'
+    return open(p).read()
 
 
 @mcp.tool(description='List effects for the "custom" template: caption styles, glow & 3D effects, overlays, motion. '
@@ -254,6 +269,7 @@ Work in this loop and do not skip steps:
 2. Decide and say in one line each: template (check templates()), 2-4 hero words copied exactly from the transcript,
    format (9:16 reels/shorts/tiktok, 4:5 instagram feed, 16:9 youtube), colour grade, and any effects for "custom".
    Rules: one look per video; effects only where the words earn them; never cover the face; sincere lines get no SFX.
+   If the template has a skill, call skill(template) first and follow it.
 3. preview(...) and LOOK at the frames. Check: face clear; every text readable and inside the frame; hero words spelled right;
    effects land on the right words; nothing important hidden behind overlays; the first second already hooks.
 4. If anything fails, fix it (change arguments, or get_plan + set_plan for words/timings/positions) and preview again.

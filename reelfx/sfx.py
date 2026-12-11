@@ -93,7 +93,37 @@ def tick(d=0.04):
     return _norm(np.sin(2 * np.pi * 2600 * t) * np.exp(-t * 260), 0.4)
 
 
-ALL = dict(whoosh=whoosh, pop=pop, punch=punch, riser=riser, boom=boom, shimmer=shimmer, click=click, tick=tick)
+def snip(d=0.11):
+    """Scissor blades closing: a bright metallic scrape into a tight click with a short ring."""
+    t = _t(d); g = np.random.default_rng(11)
+    scrape = (_lp(g.standard_normal(len(t)), 9000) - _lp(g.standard_normal(len(t)), 2500)) * np.clip(t / 0.05, 0, 1) * np.exp(-np.maximum(t - 0.05, 0) * 120)
+    k = int(0.05 * SR); hit = np.zeros_like(t); hit[k:] = np.exp(-(t[k:] - t[k]) * 260)
+    ring = (np.sin(2 * np.pi * 3150 * t) + 0.6 * np.sin(2 * np.pi * 4870 * t)) * hit * 0.35
+    clickn = _lp(g.standard_normal(len(t)), 7000) * hit
+    return _norm(scrape * 0.5 + clickn + ring, 0.75)
+
+
+def paper(d=0.55):
+    """Paper rustle: dense crackle with a soft body, swelling and settling (a sheet being moved)."""
+    t = _t(d); u = t / d; g = np.random.default_rng(5)
+    crackle = np.zeros_like(t)
+    idx = g.choice(len(t), size=int(260 * d), replace=False)
+    crackle[idx] = g.uniform(-1, 1, len(idx))
+    crackle = _lp(crackle, 6500) * 6
+    body = _lp(g.standard_normal(len(t)), 1800) - _lp(g.standard_normal(len(t)), 300)
+    env = np.sin(np.pi * u) ** 1.5
+    return _norm((crackle + 0.5 * body) * env, 0.7)
+
+
+def stamp(d=0.09):
+    """A paper cut-out landing: a dry low tap with a little paper flick."""
+    t = _t(d); g = np.random.default_rng(9)
+    tap = _lp(g.standard_normal(len(t)), 900) * np.exp(-t * 70) * 3
+    flick = _lp(g.standard_normal(len(t)), 5000) * np.exp(-t * 220)
+    return _norm(np.tanh(tap + 0.6 * flick), 0.7)
+
+
+ALL = dict(whoosh=whoosh, pop=pop, punch=punch, riser=riser, boom=boom, shimmer=shimmer, click=click, tick=tick, snip=snip, paper=paper, stamp=stamp)
 
 
 def write_all(assets):
