@@ -29,7 +29,7 @@ def make_edl(r):
     return edl
 
 
-DEFAULT_GRADE = {'studio': 'cinematic', 'creator': 'clean', 'keynote': 'cinematic'}
+DEFAULT_GRADE = {'studio': 'cinematic', 'creator': 'clean', 'keynote': 'cinematic', 'hype': 'cinematic'}
 
 
 def smart_cues(r, a, work):
@@ -94,6 +94,11 @@ def main(argv=None):
     kn.add_argument('--name', help='lower third: the speaker name')
     kn.add_argument('--title', help='lower third: their title')
     kn.add_argument('--no-captions', action='store_true')
+
+    hy = sub.add_parser('hype', help='high-energy creator edit: on the strongest lines words slam onto the chest in bold colour, the hero word lands in chrome behind the head, a neon light ribbon swoops behind the speaker, the room turns into a neon light tunnel, glitch cuts, punch-ins'); common(hy)
+    hy.add_argument('--words', help='hero words (chrome headline), comma-separated (default: picked by the editor brain)')
+    hy.add_argument('--palette', choices=['red', 'violet', 'acid'], help='accent colour (default red)')
+    hy.add_argument('--no-captions', action='store_true')
 
     dd = sub.add_parser('doodle', help='full-screen clip with a moving camera (push-ins, punch zooms, whips, shakes) and white marker doodles drawn around the speaker: body outline, crowns, sparkles, arrows, handwritten words'); common(dd)
     dd.add_argument('--words', help='hero words (handwritten), comma-separated (default: picked by the editor brain)')
@@ -319,6 +324,19 @@ def main(argv=None):
         from .looks import keynote
         times = keynote.build(r, replan=a.replan, captions=not a.no_captions, palette=a.palette, name=a.name, title=a.title,
                               words=[w.strip() for w in a.words.split(',')] if a.words else None)
+        smart_cues(r, a, work)
+        project.check(work)
+        log('snapshots ->', project.snapshot(work, times))
+        if not a.no_render:
+            project.render(work, out, 'draft' if a.draft else 'looks'); print(out)
+        else:
+            print(work)
+        return
+    if look == 'hype':
+        r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end, smart=a.smart)
+        from .looks import hype
+        times = hype.build(r, replan=a.replan, captions=not a.no_captions, palette=a.palette,
+                           words=[w.strip() for w in a.words.split(',')] if a.words else None)
         smart_cues(r, a, work)
         project.check(work)
         log('snapshots ->', project.snapshot(work, times))
