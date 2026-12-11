@@ -49,6 +49,48 @@ MARKS = {   # hand-drawn paths in a 100x100 box (pathLength=100 so they draw on 
 }
 
 
+# ---------------------------------------------------------------- props: paper cut-out puppets drawn in code
+
+def zombie_svg(v=0):
+    """A waist-up paper-cut zombie facing right with both arms reaching forward. Parts are separate groups
+    (.arms, .head) so they can wobble like a stop-motion puppet. v picks a colour variant."""
+    skin, skin2, shirt, shirt2, hair = [('#9cc47a', '#7aa25c', '#6b5a92', '#544673', '#2a2622'),
+                                        ('#a9c98a', '#86a86a', '#8a4b3c', '#6c392d', '#3a2f26'),
+                                        ('#8fb8a0', '#6f9a83', '#3f5f7f', '#2f4a63', '#1f1d1b')][v % 3]
+    return f"""<svg viewBox="0 0 500 540" width="100%" height="100%" style="overflow:visible">
+<g class="body">
+  <path d="M70,300 C110,286 250,282 300,298 L322,540 L48,540 Z" fill="{shirt}"/>
+  <path d="M48,540 L62,512 L80,536 L101,505 L118,538 L140,510 L158,540 Z" fill="{shirt2}"/>
+  <path d="M120,330 L150,372 L132,392 Z M238,360 L262,410 L240,420 Z M90,430 L120,452 L96,470 Z" fill="{shirt2}"/>
+  <path d="M168,300 L192,346 L214,300 Z" fill="#e9e2d0"/>
+  <rect x="160" y="256" width="62" height="52" rx="8" fill="{skin2}"/>
+</g>
+<g class="arms" style="transform-origin:270px 330px">
+  <path d="M230,352 L410,366 L412,400 L232,396 Z" fill="{shirt2}"/>
+  <path d="M404,364 C430,356 452,360 458,372 L470,370 L466,382 L474,386 L462,394 L468,402 L452,404 C440,410 420,410 406,402 Z" fill="{skin2}"/>
+  <path d="M250,318 L420,322 L424,356 L252,360 Z" fill="{shirt}"/>
+  <path d="M414,320 C442,312 462,316 468,328 L482,326 L478,338 L488,342 L474,350 L480,358 L462,360 C450,366 430,366 416,358 Z" fill="{skin}"/>
+  <path d="M300,326 L316,340 L304,352 Z M360,330 L372,346 L356,350 Z" fill="{shirt2}"/>
+</g>
+<g class="head" style="transform-origin:192px 260px">
+  <path d="M118,120 C112,70 160,38 206,42 C258,46 284,86 280,134 C278,178 270,222 240,250 C214,272 166,274 140,252 C118,232 120,170 118,120 Z" fill="{skin}"/>
+  <path d="M232,72 C262,92 276,130 268,176 C262,214 248,240 230,254 C252,214 258,150 232,72 Z" fill="{skin2}"/>
+  <path d="M116,104 L124,58 L140,80 L150,34 L168,64 L184,28 L198,60 L218,30 L226,62 L250,40 L252,74 L276,66 L268,100 C230,78 170,76 116,104 Z" fill="{hair}"/>
+  <path d="M150,132 L188,142 M216,140 L256,128" stroke="{hair}" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="172" cy="166" r="22" fill="#f4f0e2"/><circle cx="176" cy="170" r="7" fill="#1b1b1b"/>
+  <circle cx="236" cy="162" r="27" fill="#f6e98a"/><circle cx="236" cy="162" r="27" fill="none" stroke="#c9402f" stroke-width="5"/><circle cx="242" cy="166" r="6" fill="#1b1b1b"/>
+  <path d="M158,214 C180,204 222,204 246,210 L238,240 C216,248 184,248 164,238 Z" fill="#2a1414"/>
+  <path d="M176,210 L182,226 L190,209 Z M206,208 L211,224 L218,208 Z M222,238 L228,226 L233,238 Z" fill="#f4f0e2"/>
+  <path d="M128,196 L160,186 M134,184 L140,200 M146,180 L152,196" stroke="#3a2a22" stroke-width="4" stroke-linecap="round"/>
+  <path d="M262,104 C266,112 262,120 256,122" stroke="{skin2}" stroke-width="6" fill="none" stroke-linecap="round"/>
+</g>
+</svg>"""
+
+
+PROPS = {'zombie': zombie_svg}
+PROP_WORDS = {'zombie': {'zombie', 'zombies', 'undead', 'walker', 'walkers'}}   # words that call a prop in
+
+
 # ---------------------------------------------------------------- geometry (shared by the planner and the builder)
 
 def layout(W, H):
@@ -134,8 +176,12 @@ def plan(tl, dur, trk, W, H, palette='kraft', words=None, rolls=()):
     # one ransom word per beat (the strongest), behind the head in sticker beats
     want = {w.upper() for w in words} if words else None
     med = sorted(w.get('db', -20) for w in ws)[len(ws) // 2] if ws else -20
-    NUM = {'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'hundred', 'thousand', 'million', 'billion', 'zero', 'half', 'double'}
+    NUM = {'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'hundred', 'thousand', 'million', 'billion', 'zero', 'half', 'double'}
     MODAL = {'must', 'should', 'could', 'would', 'might', 'will', 'can', 'shall', 'may', 'also', 'one', 'ones'} - NUM
+    VERBS = {'hire', 'hired', 'happens', 'happen', 'happened', 'covering', 'cover', 'goes', 'going', 'went', 'thinks', 'think', 'trying', 'try',
+             'coming', 'come', 'came', 'telling', 'tell', 'told', 'getting', 'gets', 'doing', 'done', 'makes', 'making', 'made', 'saying', 'says',
+             'wanted', 'wanting', 'looking', 'look', 'looks', 'seeing', 'seen', 'saw', 'gives', 'giving', 'gave', 'takes', 'taking', 'took',
+             'while', 'kind', 'something', 'anything', 'everything', 'someone', 'somebody', 'people', 'person', 'guys', 'stuff', 'okay', 'yeah'}
     from collections import Counter
     freq = Counter(clean(w['w']).lower() for w in ws)
     last = id(ws[-1]) if ws else None
@@ -153,13 +199,14 @@ def plan(tl, dur, trk, W, H, palette='kraft', words=None, rolls=()):
                     return dict(t=round(w['t0'], 3), word=u, score=50)
                 continue
             lc = c.lower().replace("'", '')
-            if lc not in NUM and (lc in STOP | brain.WEAK | MODAL or (len(c) < 3 and not c.isupper() and not any(ch.isdigit() for ch in c))):
+            if lc not in NUM and (lc in STOP | brain.WEAK | MODAL | VERBS or (len(c) < 3 and not c.isupper() and not any(ch.isdigit() for ch in c))):
                 continue
             sc = (min(len(c), 7) + 8 + (w.get('db', med) - med) * 0.35
                   + (7 if lc in NUM or any(ch.isdigit() for ch in c) else 0)       # numbers carry the structure
                   + (4 if freq[lc] == 2 else 0)                                    # said twice: a contrast / the topic pair
                   + (10 if id(w) == last else 0) + (5 if c.isupper() and len(c) > 1 else 0)   # the punchline, acronyms
-                  - (9 if u in used else 0))
+                  - (9 if u in used else 0)
+                  - (5 if any(lc in keys for keys in PROP_WORDS.values()) else 0))      # a puppet already shows it
             if best is None or sc > best[0]:
                 best = (sc, dict(t=round(w['t0'], 3), word=u, score=sc))
         return best[1] if best else None
@@ -171,7 +218,12 @@ def plan(tl, dur, trk, W, H, palette='kraft', words=None, rolls=()):
             used.add(h['word'])
         picks.append(h)
     has_roll = lambda b: any(min(b['t1'], z) - max(b['t0'], a) > 0.15 for a, z in rolls)   # nobody in frame: no sticker
-    ranked = sorted((i for i in range(1, len(beats)) if picks[i] and len(picks[i]['word']) <= 9 and not has_roll(beats[i])),
+    keep, n_max = set(), max(2, round(dur / 6))      # only the strongest words, ~one every 6 s and never closer than 4 s
+    for i in sorted((i for i in range(len(picks)) if picks[i]), key=lambda i: -picks[i]['score']):
+        if len(keep) < n_max and all(abs(picks[i]['t'] - picks[j]['t']) >= 4 for j in keep):
+            keep.add(i)
+    picks = [h if i in keep else None for i, h in enumerate(picks)]
+    ranked = sorted((i for i in range(1, len(beats)) if picks[i] and 4 <= len(picks[i]['word']) <= 9 and not has_roll(beats[i])),
                     key=lambda i: -picks[i]['score'])
     stick = set(ranked[:max(1, len(beats) // 2)])
     for i, b in enumerate(beats):                     # strongest words get the sticker scene; the rest alternate card / full
@@ -183,7 +235,7 @@ def plan(tl, dur, trk, W, H, palette='kraft', words=None, rolls=()):
         if not h:
             continue
         t0, t1 = round(h['t'] - 0.08, 3), round(min(h['t'] + 1.9, b['t1'] - (0.02 if b['t1'] >= dur - 0.05 else 0.08)), 3)
-        place = 'behind' if b['scene'] == 'sticker' else 'top'
+        place = 'behind' if b['scene'] == 'sticker' and len(h['word']) >= 4 else 'top'
         out_words.append(dict(text=h['word'], t0=t0, t1=t1, place=place))
         if place == 'top':                            # underline it in marker
             fs, top = word_box(h['word'], 'top', L, W, H)
@@ -195,7 +247,18 @@ def plan(tl, dur, trk, W, H, palette='kraft', words=None, rolls=()):
     for i in sorted(chosen):
         n += 1
         labels.append(dict(text=f'No. {n:02d}', t0=round(beats[i]['t0'] + 0.8, 3), t1=round(min(beats[i]['t0'] + 2.9, beats[i]['t1']), 3)))
-    return dict(palette=palette, captions=True, beats=beats, words=out_words, marks=marks, labels=labels)
+    props, last_t = [], -9.0
+    hits = [(w['t0'], name) for w in ws for name, keys in PROP_WORDS.items() if clean(w['w']).lower() in keys]
+    for t, name in hits:                              # a puppet pops in when its word is said (not more than every 3.5 s)
+        if t - last_t < 3.5 or t > dur - 1.0:
+            continue
+        hx = min(trk, key=lambda r: abs(r[0] - t))[1] / W if trk else 0.5
+        props.append(dict(name=name, t0=round(max(t - 0.15, 0), 3), t1=round(min(t + 2.4, dur - 0.05), 3), side='L' if hx > 0.5 else 'R',
+                          size=0.34, y=1.08, variant=len(props) % 3))
+        last_t = t
+    if len(props) >= 2:
+        props[-1]['side'] = 'both'                    # the last call is the biggest: they come from both sides
+    return dict(palette=palette, captions=True, beats=beats, words=out_words, marks=marks, labels=labels, props=props)
 
 
 def rolls_from(cut, W, H, dur, step=0.2):
@@ -237,6 +300,7 @@ SOUNDS = {   # cue -> library searches, in order of preference
     'circle': ['marker circle', 'marker'],
     'underline': ['marker scribble', 'marker'],
     'arrow': ['marker scribble', 'marker'],
+    'zombie': ['zombie growl', 'zombie', 'growl'],
 }
 
 
@@ -271,6 +335,8 @@ def library_sounds(A, built):
                 got.append((f'assets/sfx/lib/{name}', dur(f)))
             out[cue] = got
         else:
+            if cue == 'zombie':
+                continue                                  # no growl in the library: the puppets stay silent apart from paper
             fb = {'tape': 'stamp', 'circle': 'stamp', 'underline': 'stamp', 'arrow': 'stamp'}.get(cue, cue)
             out[cue] = [(built[fb], None)]
             log(f'papercut: no {cue!r} sound in your library, using the built-in one '
@@ -422,6 +488,35 @@ def build(r, replan=False, captions=True, words=None, palette=None):
             prev = beats[i - 1]
             js_s, html_s, snd_s = scissors(i, prev, a, W, H, L, pal, card_html, bands_html, A, k, snd, card_clip)
             js += js_s; late += html_s; sounds += snd_s
+    # paper puppets / image stickers popping in from the frame edge
+    for i, pr in enumerate(P.get('props', [])):
+        sides = ['L', 'R'] if pr.get('side') == 'both' else [pr.get('side', 'L')]
+        hgt = H * pr.get('size', 0.36); wid = hgt * 500 / 540
+        if pr.get('img'):
+            src = os.path.expanduser(pr['img'])
+            if not os.path.exists(src):
+                log(f'papercut: prop image not found, skipped: {src}'); continue
+            import shutil
+            name = f'prop{i}{os.path.splitext(src)[1]}'; shutil.copy(src, f'{A}/pc/{name}')
+            art = lambda v: f'<img src="assets/pc/{name}" style="width:100%;height:100%;object-fit:contain;object-position:50% 100%">'
+        else:
+            draw = PROPS.get(pr.get('name'), zombie_svg)
+            art = lambda v: draw(v)
+        for j, sd in enumerate(sides):
+            pid = f'pp{i}{sd}'
+            x = -wid * 0.16 if sd == 'L' else W - wid * 0.84
+            flip = 'transform:scaleX(-1);' if sd == 'R' else ''
+            late.append(f'      <div id="{pid}" class="clip sticker" data-start="{pr["t0"]:.3f}" data-duration="{pr["t1"] - pr["t0"]:.3f}" data-track-index="{26 + (i * 2 + j) % 4}" '
+                        f'style="position:absolute;left:{x:.0f}px;top:{H * pr.get("y", 1.0) - hgt:.0f}px;width:{wid:.0f}px;height:{hgt:.0f}px">'
+                        f'<div style="width:100%;height:100%;{flip}">{art(pr.get("variant", i) + j)}</div></div>')
+            dx = -wid if sd == 'L' else wid
+            a0 = pr['t0'] + j * 0.18
+            js += [f'tl.fromTo("#{pid}", {{x:{dx:.0f}, rotation:{-8 if sd == "L" else 8}}}, {{x:0, rotation:0, duration:0.34, ease:"steps(5)", immediateRender:false}}, {a0:.3f});',
+                   f'puppet("#{pid}", {a0 + 0.34:.3f}, {pr["t1"] - 0.3:.3f}, {31 + i * 7 + j});',
+                   f'tl.to("#{pid}", {{x:{dx * 1.05:.0f}, rotation:{-6 if sd == "L" else 6}, duration:0.28, ease:"steps(4)"}}, {pr["t1"] - 0.3:.3f});']
+            sounds.append((a0, *cue(snd, 'paper', i + j, 1.0, 0.35)))
+        if pr.get('name') in ('zombie',) and 'zombie' in snd:
+            sounds.append((pr['t0'] + 0.1, *cue(snd, 'zombie', i, 1.6, 0.4)))
     # hand-drawn marks
     for i, m in enumerate(P.get('marks', [])):
         d = MARKS.get(m.get('type'), MARKS['underline'])
@@ -457,13 +552,16 @@ def build(r, replan=False, captions=True, words=None, palette=None):
     body.append(f'      <div id="grainall" class="clip grainall" data-start="0" data-duration="{dur:.3f}" data-track-index="60"></div>')
     body.append('      ' + project.audio_tags(sounds, dur))
     helpers = ['function rnd(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}',
+               'function puppet(sel,t0,t1,seed){const r=rnd(seed);let k=0;for(let t=t0;t<t1;t+=1/8,k++){const s=k%2?1:-1;'
+               'tl.set(sel,{rotation:s*(1+r()*1.5),y:(r()-0.5)*8},t);'
+               'tl.set(sel+" .head",{rotation:s*(3+r()*4),svgOrigin:"192 262"},t);tl.set(sel+" .arms",{rotation:-s*(2+r()*4),svgOrigin:"250 340"},t);}}',
                'function boil(sel,t0,t1,deg,px,seed){const r=rnd(seed);for(let t=t0;t<t1;t+=1/12){tl.set(sel,{rotation:(r()-0.5)*2*deg,x:(r()-0.5)*2*px,y:(r()-0.5)*2*px},t);}}']
     project.write(work, project.page(W, H, dur, css, '\n'.join(body), helpers + js), 'reelfx-papercut')
     n_sc = sum(1 for bt in beats if bt.get('in') == 'scissors')
     log(f'papercut: palette {P.get("palette")}, {len(beats)} beats ({", ".join(bt["scene"] for bt in beats)}), {n_sc} scissors cuts, '
-        f'{len(P.get("words", []))} cut-out words, {len(P.get("marks", []))} marks')
+        f'{len(P.get("words", []))} cut-out words, {len(P.get("marks", []))} marks, {len(P.get("props", []))} props')
     times = [0.5] + [bt['t0'] + 0.6 for bt in beats] + [bt['t0'] - 0.35 for bt in beats if bt.get('in') == 'scissors'] \
-            + [bt['t0'] + 0.2 for bt in beats if bt.get('in') == 'scissors'] + [w['t0'] + 0.8 for w in P.get('words', [])] + [dur - 0.3]
+            + [bt['t0'] + 0.2 for bt in beats if bt.get('in') == 'scissors'] + [w['t0'] + 0.8 for w in P.get('words', [])] + [p['t0'] + 0.9 for p in P.get('props', [])] + [dur - 0.3]
     return sorted({round(min(max(t, 0.1), dur - 0.1), 2) for t in times})
 
 
