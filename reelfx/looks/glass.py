@@ -78,7 +78,13 @@ def plan(tl, dur, trk, W, H, palette='aurora', words=None, rolls=()):
     P = papercut.plan(tl, dur, trk, W, H, 'kraft', words, rolls)
     scene = {'card': 'pane', 'sticker': 'slab', 'full': 'full'}
     trans = {'scissors': 'shatter', 'stack': 'slide', 'cut': 'cut'}
-    beats = [dict(t0=b['t0'], t1=b['t1'], scene=scene[b['scene']], **{'in': trans.get(b.get('in'), 'cut')}) for b in P['beats']]
+    in_roll = lambda b: sum(max(0, min(b['t1'], z) - max(b['t0'], a)) for a, z in rolls) > (b['t1'] - b['t0']) * 0.5
+    # glass lives in the device: full frame only for b-roll; the paper planner's 'full' beats become panes
+    beats = [dict(t0=b['t0'], t1=b['t1'], scene='full' if in_roll(b) else scene[b['scene']].replace('full', 'pane'),
+                  **{'in': trans.get(b.get('in'), 'cut')}) for b in P['beats']]
+    for i in range(1, len(beats)):                       # pane to pane: glide, never a hard cut inside the device
+        if beats[i]['in'] == 'cut' and beats[i]['scene'] == beats[i - 1]['scene'] == 'pane':
+            beats[i]['in'] = 'slide'
     chips = [dict(text=l['text'].replace('No. ', ''), t0=l['t0'], t1=l['t1']) for l in P['labels']]
     ws = tl['words']
     head_x = lambda t: (min(trk, key=lambda r: abs(r[0] - t))[1] / W) if trk else 0.5
@@ -139,50 +145,63 @@ def build(r, replan=False, captions=True, words=None, palette=None):
     beats = sorted(P['beats'], key=lambda x: x['t0'])
     scene_at = lambda t: next((bt['scene'] for bt in beats if bt['t0'] <= t < bt['t1']), beats[-1]['scene'])
     head = lambda t: min(trk, key=lambda row: abs(row[0] - t))
-    rad = round(46 * k)
-    glass_bg = 'linear-gradient(160deg, rgba(255,255,255,.26), rgba(255,255,255,.07) 55%, rgba(255,255,255,.14))'
+    R = round(58 * k); bz = round(24 * k); r_in = max(R - bz, round(18 * k))          # bezel radius, bezel width, screen radius
+    px = lambda v: f'{max(1, round(v * k))}px'
+    noise = ("url(\"data:image/svg+xml,%3Csvg viewBox='0 0 300 300' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' "
+             "baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")")
     css = f'''      @font-face {{ font-family:"Unbounded"; src:url("assets/fonts/Unbounded.ttf"); font-weight:200 900; }}
       .layer {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; }}
-      #bgv {{ position:absolute; left:-6%; top:-6%; width:112%; height:112%; object-fit:cover; filter:blur({round(40 * k)}px) brightness(.62) saturate(1.35); }}
-      .orb {{ position:absolute; border-radius:50%; mix-blend-mode:screen; opacity:.55; filter:blur({round(60 * k)}px); }}
-      #panebox {{ position:absolute; left:{Pn["x"]:.0f}px; top:{Pn["y"]:.0f}px; width:{Pn["w"]:.0f}px; height:{Pn["h"]:.0f}px; border-radius:{rad}px; overflow:hidden;
-                  box-shadow:0 {round(34 * k)}px {round(90 * k)}px rgba(0,0,0,.5); }}
-      #panebox video, .pimg {{ position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; object-position:50% 30%; }}
-      .rim {{ position:absolute; inset:0; border-radius:inherit; pointer-events:none;
-              box-shadow:inset 0 0 0 {max(2, round(2.5 * k))}px rgba(255,255,255,.42), inset 0 {max(2, round(3 * k))}px 0 rgba(255,255,255,.55), inset 0 -{round(40 * k)}px {round(60 * k)}px rgba(0,0,0,.18);
-              background:linear-gradient(135deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 36%, rgba(255,255,255,0) 72%, rgba(255,255,255,.10) 100%); }}
-      .sweep {{ position:absolute; top:-20%; height:140%; width:28%; left:0; transform:skewX(-18deg); opacity:0; pointer-events:none;
-                background:linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.38), rgba(255,255,255,0)); }}
-      .slab {{ position:absolute; left:{Sb["x"]:.0f}px; top:{Sb["y"]:.0f}px; width:{Sb["w"]:.0f}px; height:{Sb["h"]:.0f}px; border-radius:{round(56 * k)}px; overflow:hidden;
-               background:linear-gradient(160deg, rgba(255,255,255,.42), rgba(255,255,255,.12) 50%, rgba(255,255,255,.24));
-               backdrop-filter:blur({round(26 * k)}px) saturate(1.6) brightness(1.15); -webkit-backdrop-filter:blur({round(26 * k)}px) saturate(1.6) brightness(1.15);
-               box-shadow:0 {round(30 * k)}px {round(80 * k)}px rgba(0,0,0,.4), inset 0 0 0 {max(2, round(3 * k))}px rgba(255,255,255,.6), inset 0 {max(2, round(4 * k))}px 0 rgba(255,255,255,.8); }}
-      .frost {{ background:rgba(22,20,34,.30); backdrop-filter:blur({round(18 * k)}px) saturate(1.6); -webkit-backdrop-filter:blur({round(18 * k)}px) saturate(1.6);
-                box-shadow:inset 0 0 0 {max(1, round(1.5 * k))}px rgba(255,255,255,.38), inset 0 {max(1, round(2 * k))}px 0 rgba(255,255,255,.45), 0 {round(14 * k)}px {round(40 * k)}px rgba(0,0,0,.3); }}
-      .gword {{ position:absolute; left:0; width:{W}px; text-align:center; white-space:nowrap; font-family:"Unbounded", sans-serif; font-weight:800; line-height:1; letter-spacing:-0.02em;
-                filter:drop-shadow(0 {round(12 * k)}px {round(22 * k)}px rgba(0,0,0,.35)); }}
-      .gword .c {{ display:inline-block; color:transparent; -webkit-text-stroke:{max(2, round(3 * k))}px rgba(255,255,255,.88);
-                   background:linear-gradient(170deg, rgba(255,255,255,.85) 0%, rgba(255,255,255,.22) 42%, rgba(255,255,255,.06) 55%, rgba(255,255,255,.42) 100%);
-                   background-size:100% 200%; -webkit-background-clip:text; background-clip:text; }}
-      .gcard {{ position:absolute; left:0; width:{W}px; text-align:center; }}
-      .gcard .in {{ display:inline-block; padding:{round(18 * k)}px {round(40 * k)}px; border-radius:{round(34 * k)}px; color:#fff; font-family:"Unbounded", sans-serif; font-weight:700;
-                    letter-spacing:0.01em; text-shadow:0 2px 14px rgba(0,0,0,.35); }}
+      #base {{ background:#05060b; }}
+      #bgv {{ position:absolute; left:-8%; top:-8%; width:116%; height:116%; object-fit:cover; opacity:.55; filter:blur({round(52 * k)}px) brightness(.8) saturate(1.8); }}
+      .orb {{ position:absolute; border-radius:50%; mix-blend-mode:screen; opacity:.8; filter:blur({round(70 * k)}px); }}
+      #grain {{ background:{noise}; background-size:{round(300 * k)}px; opacity:.07; mix-blend-mode:overlay; pointer-events:none; }}
+      #vig {{ background:radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 45%, rgba(0,0,0,.55) 100%); pointer-events:none; }}
+      /* the glass material: frosted body, bevel light on the top edge, a specular rim, a soft glare */
+      .glass {{ position:absolute; overflow:hidden; background:linear-gradient(160deg, rgba(255,255,255,.17), rgba(255,255,255,.05) 46%, rgba(255,255,255,.10));
+                backdrop-filter:blur({round(30 * k)}px) saturate(1.9); -webkit-backdrop-filter:blur({round(30 * k)}px) saturate(1.9);
+                box-shadow:inset 0 {px(2)} 0 rgba(255,255,255,.78), inset 0 -{px(1.2)} 0 rgba(255,255,255,.16), inset 0 0 0 {px(1.2)} rgba(255,255,255,.2),
+                           inset 0 0 {px(40)} rgba(255,255,255,.07), 0 {px(30)} {px(70)} rgba(0,0,0,.55), 0 {px(4)} {px(10)} rgba(0,0,0,.25); }}
+      .glass:before {{ content:""; position:absolute; inset:0; border-radius:inherit; padding:{px(1.8)}; pointer-events:none;
+                       background:linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,255,255,.12) 32%, rgba(255,255,255,0) 58%, rgba(255,255,255,.45));
+                       -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }}
+      .glass:after {{ content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+                      background:radial-gradient(120% 70% at 18% -10%, rgba(255,255,255,.22), rgba(255,255,255,0) 55%); }}
+      .tint {{ background:linear-gradient(160deg, rgba(40,36,64,.46), rgba(14,13,24,.34) 55%, rgba(40,36,64,.4)); }}
+      .bezel {{ position:absolute; inset:0; border-radius:{R}px; }}
+      .screen {{ position:absolute; overflow:hidden; border-radius:{r_in}px; box-shadow:0 0 0 {px(1)} rgba(0,0,0,.6), 0 {px(2)} {px(8)} rgba(0,0,0,.5); }}
+      .screen video, .screen img {{ position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; object-position:50% 30%; }}
+      .glare {{ position:absolute; inset:0; pointer-events:none; background:linear-gradient(128deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 34%, rgba(255,255,255,0) 78%, rgba(255,255,255,.06)); }}
+      .sweep {{ position:absolute; top:-20%; height:140%; width:22%; left:0; transform:skewX(-20deg); opacity:0; pointer-events:none;
+                background:linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.34), rgba(255,255,255,0)); mix-blend-mode:screen; }}
+      .slab {{ left:{Sb["x"]:.0f}px; top:{Sb["y"]:.0f}px; width:{Sb["w"]:.0f}px; height:{Sb["h"]:.0f}px; border-radius:{round(62 * k)}px;
+               background:linear-gradient(160deg, rgba(255,255,255,.24), rgba(255,255,255,.07) 48%, rgba(255,255,255,.14)); }}
+      #cutwrap {{ filter:drop-shadow(0 0 {px(2)} rgba(255,255,255,.35)) drop-shadow(0 {px(30)} {px(40)} rgba(0,0,0,.55)); }}
+      .gword {{ position:absolute; left:0; overflow:visible; filter:drop-shadow(0 {px(14)} {px(24)} rgba(0,0,0,.5)); }}
       .pill {{ position:absolute; left:0; width:{W}px; text-align:center; top:{L["cap_y"]:.0f}px; }}
-      .pill .in {{ display:inline-block; max-width:{round(W * 0.88)}px; padding:{round(14 * k)}px {round(34 * k)}px; border-radius:{round(30 * k)}px;
-                   font-family:"Montserrat", sans-serif; font-weight:700; font-size:{round((50 if L["port"] else 42) * k)}px; line-height:1.15; color:#fff; }}
-      .pill .w {{ opacity:.5; }}
-      .chip {{ position:absolute; left:{round(W * 0.06)}px; top:{round(H * 0.035)}px; padding:{round(10 * k)}px {round(24 * k)}px {round(10 * k)}px {round(20 * k)}px; border-radius:99px;
+      .pill .glass {{ position:relative; display:inline-block; max-width:{round(W * 0.88)}px; padding:{px(16)} {px(36)}; border-radius:{px(34)};
+                      font-family:"Montserrat", sans-serif; font-weight:700; font-size:{round((50 if L["port"] else 42) * k)}px; line-height:1.15; color:#fff; }}
+      .pill .w {{ opacity:.42; }}
+      .chip {{ left:{round(W * 0.06)}px; top:{round(H * 0.032)}px; padding:{px(12)} {px(26)} {px(12)} {px(22)}; border-radius:99px;
                font-family:"Unbounded", sans-serif; font-weight:600; font-size:{round(26 * k)}px; color:#fff; letter-spacing:0.08em; }}
-      .chip i {{ display:inline-block; width:{round(14 * k)}px; height:{round(14 * k)}px; border-radius:50%; background:{pal["accent"]}; box-shadow:0 0 {round(14 * k)}px {pal["glow"]};
-                 margin-right:{round(12 * k)}px; vertical-align:middle; }}
-      .stat {{ position:absolute; width:{round(W * (0.4 if L["port"] else 0.24))}px; padding:{round(26 * k)}px {round(28 * k)}px; border-radius:{round(34 * k)}px; color:#fff; }}
-      .stat .n {{ font-family:"Unbounded", sans-serif; font-weight:800; font-size:{round(84 * k)}px; line-height:1; letter-spacing:-0.03em;
-                  background:linear-gradient(180deg, #fff, {pal["accent"]}); -webkit-background-clip:text; background-clip:text; color:transparent; }}
-      .stat .l {{ font-family:"Montserrat", sans-serif; font-weight:600; font-size:{round(28 * k)}px; opacity:.85; margin-top:{round(10 * k)}px; }}
-      .icon {{ position:absolute; width:{round(W * (0.19 if L["port"] else 0.11))}px; height:{round(W * (0.19 if L["port"] else 0.11))}px; border-radius:{round(46 * k)}px;
-               display:flex; align-items:center; justify-content:center; font-size:{round(W * (0.11 if L["port"] else 0.065))}px; }}
+      .chip i {{ display:inline-block; width:{px(14)}; height:{px(14)}; border-radius:50%; background:{pal["accent"]}; box-shadow:0 0 {px(16)} {pal["glow"]};
+                 margin-right:{px(12)}; vertical-align:middle; }}
+      .stat {{ width:{round(W * (0.42 if L["port"] else 0.24))}px; padding:{px(28)} {px(30)}; border-radius:{px(40)}; color:#fff; }}
+      .stat .n {{ position:relative; font-family:"Unbounded", sans-serif; font-weight:800; font-size:{round(86 * k)}px; line-height:1; letter-spacing:-0.03em;
+                  background:linear-gradient(180deg, #fff 30%, {pal["accent"]}); -webkit-background-clip:text; background-clip:text; color:transparent; }}
+      .stat .l {{ position:relative; font-family:"Montserrat", sans-serif; font-weight:600; font-size:{round(28 * k)}px; opacity:.85; margin-top:{px(10)}; }}
+      .icon {{ width:{round(W * (0.2 if L["port"] else 0.12))}px; height:{round(W * (0.2 if L["port"] else 0.12))}px; border-radius:{px(52)};
+               display:flex; align-items:center; justify-content:center; font-size:{round(W * (0.115 if L["port"] else 0.068))}px; }}
+      .icon span {{ position:relative; filter:drop-shadow(0 {px(8)} {px(10)} rgba(0,0,0,.4)); }}
       .shard {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; }}
       .shard .in {{ position:absolute; inset:0; }}'''
+
+    def device(media, ids=True, tilt=0):
+        """The glass device: a frosted bezel with the clip on a screen inside it."""
+        i = (lambda s: f' id="{s}"') if ids else (lambda s: '')
+        return (f'<div{i("device")} style="position:absolute;left:{Pn["x"]:.0f}px;top:{Pn["y"]:.0f}px;width:{Pn["w"]:.0f}px;height:{Pn["h"]:.0f}px;transform:rotate({tilt}deg)">'
+                f'<div{i("bezel")} class="glass bezel"></div>'
+                f'<div{i("screen")} class="screen" style="left:{bz}px;top:{bz}px;width:{Pn["w"] - 2 * bz:.0f}px;height:{Pn["h"] - 2 * bz:.0f}px">{media}'
+                f'<div class="glare"></div><div class="sweep"{i("sweep")}></div></div></div>')
 
     def scene_still(sc, i, T):
         """The outgoing scene as images, laid out exactly like the live one (for the shatter)."""
@@ -190,82 +209,101 @@ def build(r, replan=False, captions=True, words=None, palette=None):
         if sc == 'full':
             return f'<img src="assets/gl/cam{i}.jpg" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px">'
         blurred(f'{A}/gl/cam{i}.jpg', f'{A}/gl/bg{i}.jpg', W, H)
-        bg = f'<img src="assets/gl/bg{i}.jpg" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px">'
+        bg = (f'<div class="layer" style="background:#05060b"></div><img src="assets/gl/bg{i}.jpg" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;opacity:.6">'
+              f'<div class="layer" id="" style="background:radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 45%, rgba(0,0,0,.55) 100%)"></div>')
         if sc == 'pane':
-            return bg + (f'<div style="position:absolute;left:{Pn["x"]:.0f}px;top:{Pn["y"]:.0f}px;width:{Pn["w"]:.0f}px;height:{Pn["h"]:.0f}px;border-radius:{rad}px;overflow:hidden">'
-                         f'<img class="pimg" src="assets/gl/cam{i}.jpg"><div class="rim"></div></div>')
+            return bg + device(f'<img src="assets/gl/cam{i}.jpg">', ids=False)
         papercut.still(f'{A}/cutout.webm', T - 0.04, f'{A}/gl/cut{i}.png', alpha=True)
-        return bg + f'<div class="slab" style="backdrop-filter:none;-webkit-backdrop-filter:none"><div class="rim"></div></div>' \
-                    f'<img src="assets/gl/cut{i}.png" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px">'
+        return bg + f'<div class="glass slab"></div><img src="assets/gl/cut{i}.png" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px">'
 
     body = ['      <div id="stage" class="layer" data-layout-allow-overflow data-layout-allow-overlap>',
-            f'      <video id="bgv" class="clip" src="assets/cam.mp4" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="1" muted></video>']
-    js, late, sounds = [], [], []
-    for j, c in enumerate(pal['orbs']):                     # light orbs drifting over the blurred room
-        sz = W * (0.9 - j * 0.15)
-        body.append(f'      <div id="orb{j}" class="clip orb" data-start="0" data-duration="{dur:.3f}" data-track-index="{2 + j}" '
-                    f'style="width:{sz:.0f}px;height:{sz:.0f}px;left:{W * (-0.25 + 0.5 * (j % 2)):.0f}px;top:{H * (0.05 + 0.3 * j):.0f}px;background:radial-gradient(circle, {c}, transparent 65%)"></div>')
-        js.append(f'tl.to("#orb{j}", {{x:{W * (0.25 if j % 2 == 0 else -0.25):.0f}, y:{H * (0.08 if j else -0.06):.0f}, duration:{dur:.3f}, ease:"sine.inOut"}}, 0);')
-    body.append(f'      <div id="slabbox" class="layer"><div class="slab" id="slab"><div class="rim"></div><div class="sweep" id="slabsweep"></div></div></div>')
-    # glass words behind the head (between slab and cutout)
+            f'      <div id="base" class="clip layer" data-start="0" data-duration="{dur:.3f}" data-track-index="1"></div>',
+            f'      <video id="bgv" class="clip" src="assets/cam.mp4" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="2" muted></video>']
+    js, late, sounds = ['tl.set("#device", {transformPerspective:1800}, 0);'], [], []
+    for j, c in enumerate(pal['orbs']):                     # vivid light drifting behind the glass
+        sz = W * (1.05 - j * 0.18)
+        body.append(f'      <div id="orb{j}" class="clip orb" data-start="0" data-duration="{dur:.3f}" data-track-index="{3 + j}" '
+                    f'style="width:{sz:.0f}px;height:{sz:.0f}px;left:{W * (-0.35 + 0.6 * (j % 2)):.0f}px;top:{H * (-0.05 + 0.33 * j):.0f}px;background:radial-gradient(circle, {c}, transparent 64%)"></div>')
+        js.append(f'tl.to("#orb{j}", {{x:{W * (0.3 if j % 2 == 0 else -0.3):.0f}, y:{H * (0.1 if j else -0.08):.0f}, scale:{1.15 if j % 2 else 0.9}, duration:{dur:.3f}, ease:"sine.inOut"}}, 0);')
+    body.append(f'      <div id="vig" class="clip layer" data-start="0" data-duration="{dur:.3f}" data-track-index="6"></div>')
+    body.append(f'      <div id="slabbox" class="layer"><div class="glass slab" id="slab"><div class="sweep" id="slabsweep"></div></div></div>')
+    # glass words: real lit glass (SVG lighting), behind the head in slab scenes or over the device's top edge
     for i, wd in enumerate(P.get('words', [])):
         place = wd.get('place', 'top')
         if place == 'behind' and (scene_at(wd['t0'] + 0.05) != 'slab' or any(a - 0.2 < wd['t0'] < z for a, z in rolls)):
             place = 'top'
         n = max(len(wd['text']), 1)
-        chars = ''.join(f'<span class="c">{html.escape(ch)}</span>' if ch != ' ' else ' ' for ch in wd['text'])
         a, z = wd['t0'], wd['t1']
         if place == 'behind':
             fs = min(H * (0.13 if L['port'] else 0.2), W * 0.9 / (n * 0.86))
-            top = max(head(a + 0.3)[2] - fs * 0.42, H * 0.03)
-            body.append(f'      <div id="gw{i}" class="clip gword" data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{5 + i % 2}" style="top:{top:.0f}px;font-size:{fs:.0f}px">{chars}</div>')
-            js += [f'tl.fromTo("#gw{i} .c", {{opacity:0, y:{round(40 * k)}, filter:"blur(14px)"}}, {{opacity:1, y:0, filter:"blur(0px)", duration:0.5, ease:"power3.out", stagger:{min(0.05, 0.4 / n):.3f}}}, {a:.3f});',
-                   f'tl.fromTo("#gw{i} .c", {{backgroundPosition:"0% 0%"}}, {{backgroundPosition:"0% 100%", duration:{z - a:.3f}, ease:"none"}}, {a:.3f});',
-                   *([] if z >= dur - 0.05 else [f'tl.to("#gw{i}", {{opacity:0, filter:"blur(12px)", duration:0.3}}, {max(z - 0.3, a + 0.5):.3f});'])]
+            top = max(head(a + 0.3)[2] - fs * 0.5, H * 0.03)
         else:
-            fs = min((70 if L['port'] else 60) * k, W * 0.78 / (n * 0.78))
-            top = max(Pn['y'] - fs * 0.9, H * 0.012) if L['port'] else H * 0.03
-            late.append(f'      <div id="gw{i}" class="clip gcard" data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{30 + i % 2}" style="top:{top:.0f}px">'
-                        f'<div class="in frost" style="font-size:{fs:.0f}px">{html.escape(wd["text"])}</div></div>')
-            js += [f'tl.fromTo("#gw{i} .in", {{opacity:0, y:{round(24 * k)}, scale:0.92, filter:"blur(10px)"}}, {{opacity:1, y:0, scale:1, filter:"blur(0px)", duration:0.42, ease:"power3.out"}}, {a:.3f});',
-                   *([] if z >= dur - 0.05 else [f'tl.to("#gw{i} .in", {{opacity:0, y:-{round(16 * k)}, filter:"blur(8px)", duration:0.28}}, {max(z - 0.28, a + 0.5):.3f});'])]
-        if cue('icon', i, 0.6, 0.35):
-            sounds.append((a, *cue('icon', i, 0.6, 0.3)))
-    body.append(f'      <div id="panewrap" class="layer"><div id="panebox"><video id="cam" class="clip" src="assets/cam.mp4" data-start="0" data-media-start="0" data-duration="{dur:.3f}" '
-                f'data-track-index="8" data-has-audio="true"></video><div class="rim" id="panerim"></div><div class="sweep" id="panesweep"></div></div></div>')
-    body.append(f'      <div id="cutwrap" class="layer" style="filter:drop-shadow(0 {round(24 * k)}px {round(40 * k)}px rgba(0,0,0,.35))">'
-                f'<video id="cut" class="clip" src="assets/cutout.webm" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="10" muted '
-                f'style="position:absolute;left:0;top:0;width:{W}px;height:{H}px" data-layout-allow-occlusion></video></div>')
+            fs = min(H * (0.085 if L['port'] else 0.13), W * 0.86 / (n * 0.86))
+            top = max(Pn['y'] - fs * 0.72, H * 0.01) if scene_at(a + 0.05) != 'slab' else H * 0.04
+        hgt = fs * 1.35
+        svg = (f'<svg id="gw{i}" class="clip gword" data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{(7 + i % 2) if place == "behind" else (30 + i % 2)}" '
+               f'width="{W}" height="{hgt:.0f}" viewBox="0 0 {W} {hgt:.0f}" style="top:{top:.0f}px">'
+               f'<defs><linearGradient id="gf{i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".46" stop-color="#fff" stop-opacity=".1"/>'
+               f'<stop offset=".74" stop-color="{pal["accent"]}" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity=".32"/></linearGradient>'
+               f'<filter id="gt{i}" x="-5%" y="-30%" width="110%" height="160%" color-interpolation-filters="sRGB">'
+               f'<feGaussianBlur in="SourceAlpha" stdDeviation="{max(2, 3.4 * k):.1f}" result="b"/>'
+               f'<feSpecularLighting in="b" surfaceScale="{6:.0f}" specularConstant="1.3" specularExponent="24" lighting-color="#ffffff" result="s">'
+               f'<fePointLight id="lt{i}" x="{-W * 0.2:.0f}" y="{-fs * 0.8:.0f}" z="{fs * 2.4:.0f}"/></feSpecularLighting>'
+               f'<feComposite in="s" in2="SourceAlpha" operator="in" result="si"/>'
+               f'<feMorphology in="SourceAlpha" operator="erode" radius="{max(1.2, 2.2 * k):.1f}" result="er"/>'
+               f'<feComposite in="SourceAlpha" in2="er" operator="out" result="edge"/>'
+               f'<feFlood flood-color="#ffffff" flood-opacity=".9"/><feComposite in2="edge" operator="in" result="ew"/>'
+               f'<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="ew"/><feMergeNode in="si"/></feMerge></filter></defs>'
+               f'<text x="{W / 2:.0f}" y="{fs * 1.0:.0f}" text-anchor="middle" font-family="Unbounded" font-weight="800" font-size="{fs:.0f}" letter-spacing="{-fs * 0.02:.1f}" '
+               f'fill="url(#gf{i})" filter="url(#gt{i})">{html.escape(wd["text"])}</text></svg>')
+        (body if place == 'behind' else late).append('      ' + svg)
+        js += [f'tl.fromTo("#gw{i}", {{clipPath:"inset(0 100% 0 0)", filter:"blur({round(14 * k)}px) drop-shadow(0 {round(14 * k)}px {round(24 * k)}px rgba(0,0,0,.5))", scale:1.06}}, '
+               f'{{clipPath:"inset(0 0% 0 0)", filter:"blur(0px) drop-shadow(0 {round(14 * k)}px {round(24 * k)}px rgba(0,0,0,.5))", scale:1, duration:0.55, ease:"power3.out"}}, {a:.3f});',
+               f'tl.fromTo("#lt{i}", {{attr:{{x:{-W * 0.2:.0f}}}}}, {{attr:{{x:{W * 1.2:.0f}}}, duration:{min(1.6, z - a):.2f}, ease:"power1.inOut"}}, {a + 0.15:.3f});',
+               *([] if z >= dur - 0.05 else [f'tl.to("#gw{i}", {{opacity:0, filter:"blur({round(12 * k)}px)", duration:0.3}}, {max(z - 0.3, a + 0.55):.3f});'])]
+        if cue('icon', i, 0.6, 0.3):
+            sounds.append((a, *cue('icon', i, 0.6, 0.28)))
+    body.append('      <div id="devwrap" class="layer">' + device(f'<video id="cam" class="clip" src="assets/cam.mp4" data-start="0" data-media-start="0" '
+                                                             f'data-duration="{dur:.3f}" data-track-index="9" data-has-audio="true"></video>') + '</div>')
+    body.append(f'      <div id="cutwrap" class="layer"><video id="cut" class="clip" src="assets/cutout.webm" data-start="0" data-media-start="0" data-duration="{dur:.3f}" '
+                f'data-track-index="10" muted style="position:absolute;left:0;top:0;width:{W}px;height:{H}px" data-layout-allow-occlusion></video></div>')
     body.append('      </div>')
-    pane_set = f'{{left:{Pn["x"]:.0f}, top:{Pn["y"]:.0f}, width:{Pn["w"]:.0f}, height:{Pn["h"]:.0f}, borderRadius:{rad}}}'
-    full_set = f'{{left:0, top:0, width:{W}, height:{H}, borderRadius:0}}'
+    dev_pane = f'{{left:{Pn["x"]:.0f}, top:{Pn["y"]:.0f}, width:{Pn["w"]:.0f}, height:{Pn["h"]:.0f}}}'
+    dev_full = f'{{left:0, top:0, width:{W}, height:{H}}}'
+    scr_pane = f'{{left:{bz}, top:{bz}, width:{Pn["w"] - 2 * bz:.0f}, height:{Pn["h"] - 2 * bz:.0f}, borderRadius:{r_in}}}'
+    scr_full = f'{{left:0, top:0, width:{W}, height:{H}, borderRadius:0}}'
     for i, bt in enumerate(beats):
         a, z, sc = bt['t0'], bt['t1'], bt['scene']
-        js += [f'tl.set("#panewrap", {{opacity:{0 if sc == "slab" else 1}, y:0, scale:1, filter:"blur(0px)"}}, {a:.3f});',
-               f'tl.set("#panebox", {pane_set if sc == "pane" else full_set}, {a:.3f});',
-               f'tl.set("#panerim", {{opacity:{1 if sc == "pane" else 0}}}, {a:.3f});',
+        js += [f'tl.set("#devwrap", {{opacity:{0 if sc == "slab" else 1}, y:0, scale:1, filter:"blur(0px)"}}, {a:.3f});',
+               f'tl.set("#device", {{...{dev_pane if sc == "pane" else dev_full}, rotationX:0, rotationY:0}}, {a:.3f});',
+               f'tl.set("#screen", {scr_pane if sc == "pane" else scr_full}, {a:.3f});',
+               f'tl.set("#bezel", {{opacity:{1 if sc == "pane" else 0}}}, {a:.3f});',
                f'tl.set("#slabbox, #cutwrap", {{opacity:{1 if sc == "slab" else 0}, y:0, scale:1, filter:"blur(0px)"}}, {a:.3f});']
-        tgt = '#slabbox, #cutwrap' if sc == 'slab' else '#panewrap'
+        tgt = '#slabbox, #cutwrap' if sc == 'slab' else '#devwrap'
         if bt.get('in') == 'slide' or (i == 0 and bt.get('in') != 'cut'):
-            js.append(f'tl.fromTo("{tgt}", {{y:{round(H * 0.05)}, scale:0.96, opacity:0, filter:"blur(18px)"}}, {{y:0, scale:1, opacity:1, filter:"blur(0px)", duration:0.5, ease:"power3.out", immediateRender:false}}, {a:.3f});')
+            js.append(f'tl.fromTo("{tgt}", {{y:{round(H * 0.06)}, scale:0.94, opacity:0, filter:"blur(20px)"}}, {{y:0, scale:1, opacity:1, filter:"blur(0px)", duration:0.55, ease:"power3.out", immediateRender:false}}, {a:.3f});')
             if cue('slide', i, 1, 0.4):
-                sounds.append((max(a - 0.08, 0), *cue('slide', i, 1.0, 0.35)))
+                sounds.append((max(a - 0.08, 0), *cue('slide', i, 1.0, 0.32)))
+        if sc == 'pane' and z - a > 1.6:                    # the device floats: a slow 3D tilt that comes back flat by the cut
+            sgn = 1 if i % 2 else -1
+            js.append(f'tl.to("#device", {{rotationY:{3.5 * sgn}, rotationX:{-2.2}, duration:{(z - a) / 2:.3f}, ease:"sine.inOut", yoyo:true, repeat:1}}, {a:.3f});')
         if sc in ('pane', 'slab'):
-            sw, bw = ('#panesweep', Pn['w']) if sc == 'pane' else ('#slabsweep', Sb['w'])
-            js.append(f'tl.fromTo("{sw}", {{x:{-bw * 0.4:.0f}, opacity:1}}, {{x:{bw * 1.3:.0f}, opacity:1, duration:0.95, ease:"power2.inOut", immediateRender:false}}, {a + 0.2:.3f});')
-            js.append(f'tl.set("{sw}", {{opacity:0}}, {a + 1.16:.3f});')
+            sw, bw = ('#sweep', Pn['w']) if sc == 'pane' else ('#slabsweep', Sb['w'])
+            js += [f'tl.fromTo("{sw}", {{x:{-bw * 0.35:.0f}, opacity:1}}, {{x:{bw * 1.25:.0f}, opacity:1, duration:1.0, ease:"power2.inOut", immediateRender:false}}, {a + 0.25:.3f});',
+                   f'tl.set("{sw}", {{opacity:0}}, {a + 1.27:.3f});']
         if bt.get('in') == 'shatter' and i > 0:
             js_s, html_s, snd_s = shatter(i, scene_still(beats[i - 1]['scene'], i, a), a, W, H, k, cue)
             js += js_s; late += html_s; sounds += snd_s
     # stat cards that count up
     for i, st in enumerate(P.get('stats', [])):
         a, z = st['t0'], st['t1']
-        x = round(W * 0.06) if st.get('side', 'R') == 'L' else round(W * (0.54 if L['port'] else 0.7))
-        y = round(Pn['y'] + Pn['h'] * 0.52) if L['port'] else round(H * 0.5)
+        x = round(W * 0.06) if st.get('side', 'R') == 'L' else round(W * (0.52 if L['port'] else 0.7))
+        y = round(Pn['y'] + Pn['h'] * 0.55) if L['port'] else round(H * 0.5)
         m = re.match(r'([^\d]*)([\d,.]+)(.*)', st['text'])
-        late.append(f'      <div id="st{i}" class="clip stat frost" data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{32 + i % 2}" style="left:{x}px;top:{y}px">'
+        late.append(f'      <div id="st{i}" class="clip glass tint stat" data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{32 + i % 2}" style="left:{x}px;top:{y}px">'
                     f'<div class="n" id="stn{i}">{html.escape(st["text"])}</div><div class="l">{html.escape(st.get("label", ""))}</div></div>')
-        js.append(f'tl.fromTo("#st{i}", {{opacity:0, y:{round(30 * k)}, scale:0.9, filter:"blur(10px)"}}, {{opacity:1, y:0, scale:1, filter:"blur(0px)", duration:0.45, ease:"back.out(1.6)"}}, {a:.3f});')
+        js.append(f'tl.fromTo("#st{i}", {{opacity:0, y:{round(30 * k)}, scale:0.9, rotationY:{-25 if x < W / 2 else 25}, filter:"blur(10px)"}}, '
+                  f'{{opacity:1, y:0, scale:1, rotationY:0, filter:"blur(0px)", duration:0.55, ease:"back.out(1.5)", transformPerspective:1200}}, {a:.3f});')
         if m:
             pre, num, post = m.group(1), m.group(2), m.group(3)
             try:
@@ -277,28 +315,29 @@ def build(r, replan=False, captions=True, words=None, palette=None):
                 pass
         js.append(f'tl.to("#st{i}", {{opacity:0, y:-{round(20 * k)}, filter:"blur(8px)", duration:0.3}}, {z - 0.3:.3f});')
         if cue('stat', i, 1, 0.3):
-            sounds.append((a + 0.1, *cue('stat', i, 0.9, 0.3)))
+            sounds.append((a + 0.1, *cue('stat', i, 0.9, 0.28)))
     # floating glass icon tiles
     for i, ic in enumerate(P.get('icons', [])):
         a, z = ic['t0'], ic['t1']
         side = ic.get('side', 'R')
-        tile = W * (0.19 if L['port'] else 0.11)
-        x = round(W * 0.07) if side == 'L' else round(W * 0.93 - tile)
-        y = round(Pn['y'] + Pn['h'] * (0.18 + 0.22 * (i % 2))) if L['port'] else round(H * 0.25)
-        late.append(f'      <div id="ic{i}" class="clip icon frost" data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{34 + i % 2}" style="left:{x}px;top:{y}px">{ic["emoji"]}</div>')
-        js += [f'tl.fromTo("#ic{i}", {{opacity:0, scale:0.4, rotation:{-14 if side == "L" else 14}, filter:"blur(10px)"}}, {{opacity:1, scale:1, rotation:{-6 if side == "L" else 6}, filter:"blur(0px)", duration:0.5, ease:"back.out(2)"}}, {a:.3f});',
-               f'tl.to("#ic{i}", {{y:-{round(16 * k)}, duration:{max((z - a - 0.8) / 2, 0.3):.3f}, ease:"sine.inOut", yoyo:true, repeat:1}}, {a + 0.5:.3f});',
-               f'tl.to("#ic{i}", {{opacity:0, scale:0.8, filter:"blur(8px)", duration:0.3}}, {z - 0.3:.3f});']
+        tile = W * (0.2 if L['port'] else 0.12)
+        x = round(W * 0.05) if side == 'L' else round(W * 0.95 - tile)
+        y = round(Pn['y'] + Pn['h'] * (0.16 + 0.22 * (i % 2))) if L['port'] else round(H * 0.25)
+        late.append(f'      <div id="ic{i}" class="clip glass tint icon" data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{34 + i % 2}" style="left:{x}px;top:{y}px"><span>{ic["emoji"]}</span></div>')
+        js += [f'tl.fromTo("#ic{i}", {{opacity:0, scale:0.4, rotation:{-16 if side == "L" else 16}, rotationY:{-40 if side == "L" else 40}, filter:"blur(10px)"}}, '
+               f'{{opacity:1, scale:1, rotation:{-7 if side == "L" else 7}, rotationY:0, filter:"blur(0px)", duration:0.55, ease:"back.out(1.9)", transformPerspective:900}}, {a:.3f});',
+               f'tl.to("#ic{i}", {{y:-{round(18 * k)}, rotation:{-3 if side == "L" else 3}, duration:{max((z - a - 0.85) / 2, 0.3):.3f}, ease:"sine.inOut", yoyo:true, repeat:1}}, {a + 0.55:.3f});',
+               f'tl.to("#ic{i}", {{opacity:0, scale:0.85, filter:"blur(8px)", duration:0.3}}, {z - 0.3:.3f});']
         name = 'coin' if ic['emoji'] == '💰' and 'coin' in snd else 'icon'
         if cue(name, i, 0.8, 0.3):
-            sounds.append((a, *cue(name, i, 0.8, 0.3)))
+            sounds.append((a, *cue(name, i, 0.8, 0.28)))
     # chapter chips
     for i, ch in enumerate(P.get('chips', [])):
-        late.append(f'      <div id="ch{i}" class="clip chip frost" data-start="{ch["t0"]:.3f}" data-duration="{ch["t1"] - ch["t0"]:.3f}" data-track-index="{36 + i % 2}"><i></i>{html.escape(ch["text"])}</div>')
-        js += [f'tl.fromTo("#ch{i}", {{opacity:0, x:-{round(30 * k)}, filter:"blur(8px)"}}, {{opacity:1, x:0, filter:"blur(0px)", duration:0.4, ease:"power3.out"}}, {ch["t0"]:.3f});',
+        late.append(f'      <div id="ch{i}" class="clip glass tint chip" data-start="{ch["t0"]:.3f}" data-duration="{ch["t1"] - ch["t0"]:.3f}" data-track-index="{36 + i % 2}"><i></i>{html.escape(ch["text"])}</div>')
+        js += [f'tl.fromTo("#ch{i}", {{opacity:0, x:-{round(30 * k)}, filter:"blur(8px)"}}, {{opacity:1, x:0, filter:"blur(0px)", duration:0.45, ease:"power3.out"}}, {ch["t0"]:.3f});',
                f'tl.to("#ch{i}", {{opacity:0, filter:"blur(8px)", duration:0.3}}, {ch["t1"] - 0.3:.3f});']
         if cue('chip', i, 0.5, 0.3):
-            sounds.append((ch['t0'], *cue('chip', i, 0.5, 0.25)))
+            sounds.append((ch['t0'], *cue('chip', i, 0.5, 0.22)))
     # captions in a frosted glass pill
     if P.get('captions', True) and captions and tl['words']:
         gs = groups(tl['words'], max_words=4, max_chars=24)
@@ -308,17 +347,18 @@ def build(r, replan=False, captions=True, words=None, palette=None):
             if t1 - t0 < 0.08:
                 continue
             spans = ' '.join(f'<span class="w" data-t="{w["t0"]:.3f}">{html.escape(w["w"].strip())}</span>' for w in g)
-            late.append(f'      <div id="cp{g_i}" class="clip pill" data-start="{max(t0 - 0.03, 0):.3f}" data-duration="{t1 - t0:.3f}" data-track-index="{40 + g_i % 2}"><div class="in frost">{spans}</div></div>')
-            js.append(f'tl.fromTo("#cp{g_i} .in", {{opacity:0, y:{round(10 * k)}}}, {{opacity:1, y:0, duration:0.16, ease:"power2.out"}}, {max(t0 - 0.03, 0):.3f});')
+            late.append(f'      <div id="cp{g_i}" class="clip pill" data-start="{max(t0 - 0.03, 0):.3f}" data-duration="{t1 - t0:.3f}" data-track-index="{40 + g_i % 2}"><div class="glass tint">{spans}</div></div>')
+            js.append(f'tl.fromTo("#cp{g_i} .glass", {{opacity:0, y:{round(12 * k)}, scale:0.97}}, {{opacity:1, y:0, scale:1, duration:0.18, ease:"power2.out"}}, {max(t0 - 0.03, 0):.3f});')
         js.append(f'document.querySelectorAll(".pill .w").forEach((w) => tl.to(w, {{opacity:1, textShadow:"0 0 {round(18 * k)}px {pal["glow"]}", duration:0.12}}, Math.max(+w.dataset.t - 0.02, 0)));')
     body += late
+    body.append(f'      <div id="grain" class="clip layer" data-start="0" data-duration="{dur:.3f}" data-track-index="60"></div>')
     body.append('      ' + project.audio_tags(sounds, dur))
     project.write(work, project.page(W, H, dur, css, '\n'.join(body), js), 'reelfx-glass')
     n_sh = sum(1 for bt in beats if bt.get('in') == 'shatter')
     log(f'glass: palette {P.get("palette")}, {len(beats)} beats ({", ".join(bt["scene"] for bt in beats)}), {n_sh} shatters, '
         f'{len(P.get("words", []))} glass words, {len(P.get("stats", []))} stats, {len(P.get("icons", []))} icons')
-    times = [0.6] + [bt['t0'] + 0.7 for bt in beats] + [bt['t0'] - 0.06 for bt in beats if bt.get('in') == 'shatter'] \
-            + [bt['t0'] + 0.25 for bt in beats if bt.get('in') == 'shatter'] + [w['t0'] + 0.8 for w in P.get('words', [])] \
+    times = [0.7] + [bt['t0'] + 0.8 for bt in beats] + [bt['t0'] - 0.06 for bt in beats if bt.get('in') == 'shatter'] \
+            + [bt['t0'] + 0.25 for bt in beats if bt.get('in') == 'shatter'] + [w['t0'] + 0.9 for w in P.get('words', [])] \
             + [x['t0'] + 0.9 for x in P.get('icons', []) + P.get('stats', [])] + [dur - 0.3]
     return sorted({round(min(max(t, 0.1), dur - 0.1), 2) for t in times})
 
@@ -343,7 +383,9 @@ def shatter(i, inner, T, W, H, k, cue):
         cx = sum(x for x, _ in poly) / len(poly); cy = sum(y for _, y in poly) / len(poly)
         cp = 'polygon(' + ','.join(f'{x / W * 100:.2f}% {y / H * 100:.2f}%' for x, y in poly) + ')'
         html_s.append(f'      <div id="sh{i}_{n}" class="clip shard" data-start="{T:.3f}" data-duration="{dur_f:.3f}" data-track-index="{50 + n % 6}" '
-                      f'style="transform-origin:{cx:.0f}px {cy:.0f}px"><div class="in" style="clip-path:{cp}">{inner}</div></div>')
+                      f'style="transform-origin:{cx:.0f}px {cy:.0f}px"><div class="in" style="clip-path:{cp}">{inner}</div>'
+                      f'<svg width="{W}" height="{H}" style="position:absolute;left:0;top:0;overflow:visible"><polygon points="{" ".join(f"{x:.0f},{y:.0f}" for x, y in poly)}" '
+                      f'fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.82)" stroke-width="{max(1.5, 2.4 * k):.1f}" stroke-linejoin="round"/></svg></div>')
         dx, dy = cx - ix, cy - iy; d = math.hypot(dx, dy) or 1
         far = D * rr.uniform(0.25, 0.6) * (0.6 + min(d / D, 1))
         js += [f'tl.to("#sh{i}_{n}", {{x:{dx / d * far:.0f}, duration:{dur_f:.2f}, ease:"power2.out"}}, {T:.3f});',
