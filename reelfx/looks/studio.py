@@ -113,15 +113,15 @@ def build(r, replan=False, captions=True, words=None, card=None):
     snd = SFX.write_all(A)
     css = f'''      @font-face {{ font-family:"Unbounded"; src:url("assets/fonts/Unbounded.ttf"); font-weight:200 900; }}
       #stage {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; transform-origin:50% 38%; }}
-      #cam {{ filter:contrast(1.08) saturate(1.08) sepia(0.10) brightness(1.02); }}
+      #push {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; }}
       #vig {{ background:radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 58%, rgba(0,0,0,.42) 100%); z-index:9; }}
       .u {{ font-family:"Unbounded", sans-serif; color:#fff; }}
       .cap {{ position:absolute; left:{round(W * 0.06)}px; right:{round(W * 0.06)}px; top:{round(H * (0.80 if port else 0.83))}px; text-align:center; z-index:20;
               font-weight:500; font-size:{round((44 if port else 40) * k)}px; letter-spacing:0.005em; text-shadow:0 2px 12px rgba(0,0,0,.55); }}
       .cap .w {{ color:rgba(255,255,255,.38); }}
       .behind {{ position:absolute; left:0; width:{W}px; text-align:center; }}
-      .behind .big {{ font-weight:800; line-height:0.92; letter-spacing:-0.02em; color:rgba(255,255,255,.94); white-space:nowrap; }}
-      .behind .kick {{ font-weight:500; font-size:{round(46 * k)}px; color:rgba(255,255,255,.92); margin-bottom:{round(6 * k)}px; }}
+      .behind .big {{ font-weight:800; line-height:0.92; letter-spacing:-0.02em; color:rgba(255,255,255,.96); white-space:nowrap; text-shadow:0 6px 40px rgba(0,0,0,.42), 0 2px 10px rgba(0,0,0,.25); }}
+      .behind .kick {{ font-weight:500; font-size:{round(46 * k)}px; color:rgba(255,255,255,.92); margin-bottom:{round(6 * k)}px; text-shadow:0 2px 14px rgba(0,0,0,.5); }}
       .callout {{ position:absolute; z-index:18; font-weight:600; font-size:{round((64 if port else 58) * k)}px; line-height:1.05; text-shadow:0 4px 24px rgba(0,0,0,.45); }}
       .heading {{ position:absolute; left:{round(W * 0.05)}px; right:{round(W * 0.05)}px; top:{round(H * (0.40 if port else 0.40))}px; text-align:center; z-index:22;
                   font-weight:600; line-height:1.08; text-shadow:0 4px 30px rgba(0,0,0,.55); }}
@@ -134,7 +134,8 @@ def build(r, replan=False, captions=True, words=None, card=None):
                box-shadow:0 18px 50px rgba(0,0,0,.45); font-family:"Montserrat", sans-serif; text-align:center; }}
       .card .hd {{ background:#26262a; color:#fff; font-weight:700; font-size:{round(30 * k)}px; padding:{round(18 * k)}px {round(20 * k)}px; }}
       .card .bd {{ color:#111; font-weight:600; font-size:{round(34 * k)}px; line-height:1.2; padding:{round(26 * k)}px {round(28 * k)}px {round(32 * k)}px; }}'''
-    body = ['      <div id="stage" data-layout-allow-overflow data-layout-allow-overlap>',
+    body = ['      <div id="push" data-layout-allow-overflow data-layout-allow-overlap>',
+            '      <div id="stage" data-layout-allow-overflow data-layout-allow-overlap>',
             f'      <video id="cam" class="clip full" src="assets/cam.mp4" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="1" data-has-audio="true"></video>']
     js, sounds, late = [], [], []
     hide_caps = []
@@ -144,15 +145,19 @@ def build(r, replan=False, captions=True, words=None, card=None):
         if e['type'] == 'behind':
             row = min(trk, key=lambda r: abs(r[0] - a - 0.4))
             head_top, neck = row[2], row[4] if len(row) > 4 else row[2] + H * 0.15
-            fs = round(min(W * 0.92 / max(len(e['text']) * 0.78, 1), H * 0.24))
+            fs = round(min(W * 0.80 / max(len(e['text']) * 0.92, 1), H * 0.24))   # Unbounded 800 is wide; leave room for the push
             top = max(round(head_top + (neck - head_top) * 0.15 - fs * 0.55), round(H * 0.04))
             kick = f'<div class="kick u">{html.escape(e.get("kicker", ""))}</div>' if e.get('kicker') else ''
-            ink = '' if bright(f'{A}/cam.mp4', a + 0.5, top, top + fs, W, H) < 0.62 else ';color:#141416'   # bright wall -> dark letters
+            ink = '' if bright(f'{A}/cam.mp4', a + 0.5, top, top + fs, W, H) < 0.62 else ';color:#141416;text-shadow:none'   # bright wall -> dark letters
             if kick and ink:
-                kick = kick.replace('class="kick u"', 'class="kick u" style="color:#141416"')
+                kick = kick.replace('class="kick u"', 'class="kick u" style="color:#141416;text-shadow:none"')
             body.append(f'      <div id="e{i}" {clip.format("behind u", 3 + i % 2)} style="top:{top - (round(52 * k) if kick else 0)}px{ink}">{kick}<div class="big" style="font-size:{fs}px{ink}">{html.escape(e["text"])}</div></div>')
-            js += [f'tl.fromTo("#e{i} .big", {{clipPath:"inset(0 100% 0 0)", opacity:0.4}}, {{clipPath:"inset(0 0% 0 0)", opacity:1, duration:0.55, ease:"power3.out"}}, {a:.3f});',
-                   f'tl.fromTo("#e{i} .kick", {{opacity:0, y:12}}, {{opacity:1, y:0, duration:0.35, ease:"power2.out"}}, {a + 0.1:.3f});',
+            ox, oy = round(W / 2 + (row[1] - W / 2) * 0.5), round((head_top + neck) / 2)   # push in toward the face, kept near the centre so the word stays in frame
+            js += [f'tl.fromTo("#e{i} .big", {{opacity:0, scale:1.45, y:{round(40 * k)}, filter:"blur(16px)"}}, {{opacity:1, scale:1, y:0, filter:"blur(0px)", duration:0.7, ease:"expo.out"}}, {a:.3f});',
+                   f'tl.fromTo("#e{i} .kick", {{opacity:0, y:14, filter:"blur(6px)"}}, {{opacity:1, y:0, filter:"blur(0px)", duration:0.45, ease:"power3.out"}}, {a + 0.18:.3f});',
+                   f'tl.set("#push", {{transformOrigin:"{ox}px {oy}px"}}, {a:.3f});',
+                   f'tl.fromTo("#push", {{scale:1}}, {{scale:1.09, duration:0.8, ease:"power3.out", immediateRender:false}}, {a:.3f});',
+                   f'tl.to("#push", {{scale:1, duration:0.55, ease:"power2.inOut"}}, {max(z - 0.45, a + 0.8):.3f});',
                    f'tl.fromTo("#e{i}", {{scale:1}}, {{scale:1.04, duration:{z - a:.3f}, ease:"none"}}, {a:.3f});',
                    f'tl.to("#e{i}", {{opacity:0, filter:"blur(10px)", duration:0.3, ease:"power1.in"}}, {z - 0.3:.3f});']
             sounds.append((max(a - 0.05, 0), snd['whoosh'], 0.5, 0.25))
@@ -191,6 +196,7 @@ def build(r, replan=False, captions=True, words=None, card=None):
             sounds.append((a, snd['pop'], 0.15, 0.4))
     body.append(f'      <video id="cut" class="clip full" src="assets/cutout.webm" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="10" muted data-layout-allow-occlusion></video>')
     body.append('      </div>')
+    body.append('      </div>')
     body.append(f'      <div id="vig" class="clip full" data-start="0" data-duration="{dur:.3f}" data-track-index="15"></div>')
     body += late
     if captions:                                  # clean subtitles: words brighten as they are spoken
@@ -203,7 +209,7 @@ def build(r, replan=False, captions=True, words=None, card=None):
             spans = ''.join(f'<span class="w" data-t="{w["t0"]:.3f}">{html.escape(w["w"].strip())} </span>' for w in g)
             body.append(f'      <div id="c{g_i}" class="clip cap u" data-start="{max(t0 - 0.03, 0):.3f}" data-duration="{max(t1 - t0, 0.1):.3f}" data-track-index="{40 + g_i % 2}">{spans}</div>')
         js.append('document.querySelectorAll(".cap .w").forEach((w) => tl.to(w, {color:"#ffffff", duration:0.12}, Math.max(+w.dataset.t - 0.02, 0)));')
-    js.insert(0, 'tl.set("#stage", {scale:1}, 0);')
+    js.insert(0, 'tl.set("#stage", {scale:1}, 0); tl.set("#push", {scale:1}, 0);')
     for t, z in P['zoom']:
         js.append(f'tl.set("#stage", {{scale:{z}}}, {t:.3f});')
     body.append('      ' + project.audio_tags(sounds, dur))

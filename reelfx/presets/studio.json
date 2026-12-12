@@ -1,5 +1,5 @@
 {
-  "description": "Premium tech-creator edit: wide geometric type, clean subtitles that brighten word by word, giant words behind your head, red-bar lower thirds for specs and numbers, question headings, natural colour (no grade), jump-cut punch-ins.",
+  "description": "Premium tech-creator edit: wide geometric type, clean subtitles that brighten word by word, giant words that settle in behind your head as the camera pushes in, red-bar lower thirds for specs and numbers, question headings, natural colour (no grade), jump-cut punch-ins.",
   "look": "studio", "format": "9:16", "sfx": 0.35, "captions": true,
   "notes": "Best for reviews, explainers, tech and 'here's what I use' videos. Hero words become behind-the-head titles or callouts; numbers become lower thirds; short questions become headings. Pass --card \"...\" for a story-sticker question."
 }
