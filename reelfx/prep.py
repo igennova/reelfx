@@ -224,7 +224,18 @@ def cutout(b, assets, W, H):
     if os.path.exists(f'{b}/matte_geo.txt'):          # reframed: matte the full frame, then crop it like the cam
         cam, geo = f'{b}/cam_full.mp4', open(f'{b}/matte_geo.txt').read()
     if not fresh(raw, cam):
-        npx_hf('remove-background', cam, '-o', raw, '--quality', 'balanced', heavy=True)
+        # shared cache: the same clip (same source, trim, cuts and format) is only ever cut out once, whatever the template
+        import hashlib, shutil
+        sig = ''.join(open(f'{b}/{k}').read() for k in ('src_trim.key', 'cam.key', 'matte_geo.txt') if os.path.exists(f'{b}/{k}'))
+        h = hashlib.sha1(f'{sig}|{os.path.basename(cam)}|{os.path.getsize(cam)}'.encode()).hexdigest()[:24]
+        cache = os.path.join(os.path.expanduser('~/.reelfx/cache/cutouts'), h + '.webm')
+        if os.path.exists(cache) and os.path.getsize(cache) > 0:
+            shutil.copy(cache, raw)
+            log('cutout reused from cache')
+        else:
+            npx_hf('remove-background', cam, '-o', raw, '--quality', 'balanced', heavy=True)
+            os.makedirs(os.path.dirname(cache), exist_ok=True)
+            shutil.copy(raw, cache)
     if not fresh(out, raw):
         align(cam, raw, out, W, H, geo)
     return out
