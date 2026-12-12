@@ -1,8 +1,28 @@
 #!/bin/sh
-# reelfx installer: Python venv (numpy), `reelfx` on your PATH, the Claude Code skills, then `reelfx doctor`.
+# reelfx installer. One command, from anywhere:
+#   curl -fsSL https://raw.githubusercontent.com/igennova/reelfx/main/install.sh | sh
+# It clones reelfx to ~/reelfx (or $REELFX_HOME), installs ffmpeg / whisper-cpp / node with Homebrew if they're missing,
+# makes a Python venv, puts `reelfx` on your PATH, links the agent skills, and downloads a Whisper model.
 set -e
-D="$(cd "$(dirname "$0")" && pwd)"
-for t in ffmpeg npx whisper-cli; do command -v $t >/dev/null || echo "missing: $t (see README > Install)"; done
+
+# Run through curl | sh: there's no repo next to this script yet, so clone it and run the real installer from there.
+D="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+if [ ! -f "$D/bin/reelfx" ]; then
+  R="${REELFX_HOME:-$HOME/reelfx}"
+  command -v git >/dev/null || { echo "reelfx: git is missing. Install Xcode command line tools: xcode-select --install"; exit 1; }
+  if [ -d "$R/.git" ]; then echo "updating $R"; git -C "$R" pull --ff-only -q; else echo "downloading reelfx -> $R"; git clone -q --depth 1 https://github.com/igennova/reelfx.git "$R"; fi
+  exec sh "$R/install.sh"
+fi
+
+# System tools. On macOS with Homebrew, install whatever is missing; otherwise say what to install.
+need=""
+command -v ffmpeg >/dev/null || need="$need ffmpeg"
+command -v whisper-cli >/dev/null || need="$need whisper-cpp"
+command -v npx >/dev/null || need="$need node"
+if [ -n "$need" ]; then
+  if command -v brew >/dev/null; then echo "installing:$need"; brew install $need;
+  else echo "reelfx needs:$need. Install them (https://brew.sh on macOS), then run this again."; exit 1; fi
+fi
 
 # Pick a Python that can build a venv with pip (very new releases sometimes ship a broken ensurepip).
 rm -rf "$D/.venv"
@@ -19,5 +39,11 @@ done
 mkdir -p "$HOME/.local/bin" && ln -sf "$D/bin/reelfx" "$HOME/.local/bin/reelfx"
 mkdir -p "$HOME/.claude/skills"
 for s in "$D"/skills/*/; do ln -sfn "$s" "$HOME/.claude/skills/$(basename "$s")"; done
-echo "reelfx installed. Make sure ~/.local/bin is on PATH."
-"$D/bin/reelfx" doctor || echo "Run: reelfx doctor --fix   (downloads a Whisper model if that is what is missing)"
+
+# Checks everything and downloads a Whisper model (~1.6 GB, once) if none is found.
+"$D/bin/reelfx" doctor --fix || true
+
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *)
+  echo; echo "Add reelfx to your PATH (once):"; echo "  echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.zshrc && source ~/.zshrc";;
+esac
+echo; echo "reelfx is installed. Start the editor with:  reelfx app"

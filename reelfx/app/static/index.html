@@ -35,7 +35,7 @@
   .btn.ghost { background:none; border-color:transparent; color:var(--muted); } .btn.ghost:hover { color:var(--text); background:var(--hover); }
   .btn.sm { height:28px; padding:0 10px; font-size:12.5px; border-radius:7px; }
 
-  .app { flex:1; display:grid; grid-template-columns:316px minmax(0,1fr) 300px; min-height:0; }
+  .app { flex:1; display:grid; grid-template-columns:minmax(380px,30vw) minmax(0,1fr) 340px; min-height:0; }
   .pane { min-height:0; display:flex; flex-direction:column; background:var(--surface); }
   .pane.l { border-right:1px solid var(--line); } .pane.r { border-left:1px solid var(--line); }
   .scroll { overflow:auto; flex:1; min-height:0; }
@@ -43,13 +43,14 @@
   .seg button { flex:1; height:28px; border:none; background:none; border-radius:6px; color:var(--muted); font-weight:550; cursor:pointer; font-size:12.5px; }
   .seg button.on { background:var(--raised); color:var(--text); box-shadow:0 1px 0 #ffffff08 inset, 0 1px 2px #0006; }
   .lhead { padding:12px 12px 10px; border-bottom:1px solid var(--line); }
+  .lttl { padding:16px 14px 4px; } .lttl b { font-size:16px; font-weight:650; letter-spacing:-0.02em; } .lttl small { display:block; color:var(--faint); font-size:12px; margin-top:2px; }
   .label { font-size:11.5px; font-weight:600; color:var(--faint); text-transform:uppercase; letter-spacing:.06em; margin:18px 0 9px; }
 
   .filters { display:flex; gap:5px; overflow-x:auto; padding:10px 12px 2px; }
   .filters::-webkit-scrollbar { display:none; }
   .filters button { flex:none; height:26px; padding:0 10px; border-radius:99px; border:1px solid var(--line); background:none; color:var(--muted); font-size:12px; font-weight:550; cursor:pointer; }
   .filters button.on { color:var(--text); border-color:var(--line2); background:var(--raised); }
-  .tgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); gap:12px 10px; padding:12px; }
+  .tgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(124px, 1fr)); gap:16px 12px; padding:14px; }
   .tcard { cursor:pointer; border-radius:var(--r); }
   .tthumb { aspect-ratio:9/13; border-radius:var(--r); overflow:hidden; position:relative; background:#0d0d0d; border:1px solid var(--line); transition:border-color .12s; display:flex; align-items:center; justify-content:center; font-size:26px; }
   .tthumb video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
@@ -58,7 +59,7 @@
   .tcard.sel .tthumb:after { content:"✓"; position:absolute; top:7px; right:7px; width:20px; height:20px; border-radius:50%; background:#fafafa; color:#000; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; }
   .tthumb video { filter:grayscale(1) contrast(1.05); transition:filter .2s; }
   .tcard:hover .tthumb video, .tcard.sel .tthumb video { filter:none; }
-  .tname { font-weight:600; font-size:12.5px; margin-top:7px; }
+  .tname { font-weight:650; font-size:13.5px; margin-top:8px; }
   .sechead { padding:14px 12px 0; }
   .sechead b { font-size:12.5px; font-weight:650; }
   .sechead small { display:block; color:var(--faint); font-size:11.5px; margin-top:2px; }
@@ -223,8 +224,8 @@
   .views { display:none; }
   .settingsBtn { display:none; }
   @media (max-width: 1180px) {
-    .app { grid-template-columns:280px minmax(0,1fr); }
-    .pane.r { position:fixed; right:0; top:52px; bottom:44px; width:320px; z-index:8; box-shadow:-20px 0 60px #000c; transform:translateX(105%); transition:transform .2s; }
+    .app { grid-template-columns:340px minmax(0,1fr); }
+    .pane.r { position:fixed; right:0; top:52px; bottom:44px; width:340px; z-index:8; box-shadow:-20px 0 60px #000c; transform:translateX(105%); transition:transform .2s; }
     body.show-settings .pane.r { transform:none; }
     .settingsBtn { display:inline-flex !important; }
   }
@@ -252,39 +253,21 @@
   <div class="crumb"><span>/</span><b id="projName">New project</b></div>
   <div class="sp"></div>
   <button class="chip-status" onclick="openSettings()"><span class="dot" id="claudeDot"></span><span id="claudeTxt">Claude not connected</span></button>
-  <button class="btn settingsBtn" onclick="document.body.classList.toggle('show-settings')">Settings</button>
+  <button class="btn settingsBtn" onclick="document.body.classList.toggle('show-settings')">Edit &amp; effects</button>
   <button class="btn" id="pvTopBtn" onclick="previewVideo()" disabled>▶ Preview</button>
   <button class="btn primary" id="exportBtn" onclick="exportVideo()" disabled>Export</button>
 </header>
-<div class="seg views" id="views"><button data-v="lib">Library</button><button data-v="stage" class="on">Preview</button><button data-v="settings">Settings</button></div>
+<div class="seg views" id="views"><button data-v="lib">Templates</button><button data-v="stage" class="on">Preview</button><button data-v="settings">Edit &amp; effects</button></div>
 
 <div class="app">
   <aside class="pane l">
-    <div class="lhead"><div class="seg"><button class="on" id="libTpl" onclick="libTab('tpl')">Templates</button><button id="libFx" onclick="libTab('fx')">Effects</button><button id="libSfx" onclick="libTab('sfx')">Sounds</button><button id="libVfx" onclick="libTab('vfx')">VFX</button></div></div>
     <div id="paneTpl" class="scroll">
+      <div class="lttl"><b>Templates</b><small>A template is the whole edit: captions, cuts, sounds and look in one go.</small></div>
       <div class="filters" id="cats"></div>
       <div class="sechead"><b>⚡ Fast edits · 2D</b><small>No background cutout, so they export in a fraction of the time.</small></div>
       <div class="tgrid" id="grid"></div>
       <div class="sechead"><b>Pro edits · cutout &amp; 3D</b><small>Cut you out of the background for words behind your head and 3D scenes. Slower to export.</small></div>
       <div class="tgrid" id="gridPro"></div>
-    </div>
-    <div id="paneFx" class="scroll" style="display:none">
-      <div class="target" id="fxTarget">Applies to the <b>whole video</b>. Drag on the timeline to pick a part.</div>
-      <div class="fxsec">
-        <div class="label">Text style</div><div class="fxg" id="fxText"></div>
-        <div class="label">Glow <small style="text-transform:none;letter-spacing:0;font-weight:500">· cuts you out, slower</small></div><div class="fxg" id="fxGlow"></div>
-        <div class="label">Overlays</div><div class="fxg" id="fxOver"></div>
-        <div class="label">Motion &amp; look</div><div class="fxg" id="fxMotion"></div>
-        <div class="label">Title</div><div class="inl"><input type="text" id="titleIn" placeholder="e.g. DAY 1"><button class="btn" onclick="addTitle()">Add</button></div>
-      </div>
-    </div>
-    <div id="paneSfx" class="scroll" style="display:none">
-      <div class="target">Click a sound to add it at the playhead (or the selected part), or drag it onto the timeline. ▶ to listen.</div>
-      <div class="fxsec"><input type="text" class="libsearch" id="sfxQ" placeholder="Search sounds… (whoosh, pop, click)" oninput="renderSfx()"><div id="sfxList"></div></div>
-    </div>
-    <div id="paneVfx" class="scroll" style="display:none">
-      <div class="target">Click an overlay to put it on the selected part (or 2.5 s at the playhead), or drag it onto the timeline.</div>
-      <div class="fxsec"><input type="text" class="libsearch" id="vfxQ" placeholder="Search VFX… (glitch, light, fire)" oninput="renderVfx()"><div class="fxg" id="vfxList"></div></div>
     </div>
   </aside>
 
@@ -318,7 +301,8 @@
   </main>
 
   <aside class="pane r">
-    <div class="scroll ins">
+    <div class="lhead"><div class="seg"><button class="on" id="libEdit" onclick="libTab('edit')">Edit</button><button id="libFx" onclick="libTab('fx')">Effects</button><button id="libSfx" onclick="libTab('sfx')">Sounds</button><button id="libVfx" onclick="libTab('vfx')">VFX</button></div></div>
+    <div class="scroll ins" id="paneEdit">
       <div class="ttl" id="tplName">No template selected</div>
       <div class="desc" id="tplDesc">Pick one from the library, or let Claude choose.</div>
 
@@ -351,6 +335,24 @@
       <div class="field"><span>On this video</span><div class="muted" id="baseCap" style="margin:0 0 6px">Captions: Bold karaoke</div><div class="seglist" id="seglist"></div></div>
       <div class="field" id="snapBox" style="display:none"><span>Preview frames</span><div class="snaps" id="snaps"></div></div>
     </div>
+    <div id="paneFx" class="scroll" style="display:none">
+      <div class="target" id="fxTarget">Applies to the <b>whole video</b>. Drag on the timeline to pick a part.</div>
+      <div class="fxsec">
+        <div class="label">Text style</div><div class="fxg" id="fxText"></div>
+        <div class="label">Background <small style="text-transform:none;letter-spacing:0;font-weight:500">· cuts you out, slower</small></div><div class="fxg" id="fxGlow"></div>
+        <div class="label">Overlays</div><div class="fxg" id="fxOver"></div>
+        <div class="label">Motion &amp; look</div><div class="fxg" id="fxMotion"></div>
+        <div class="label">Title</div><div class="inl"><input type="text" id="titleIn" placeholder="e.g. DAY 1"><button class="btn" onclick="addTitle()">Add</button></div>
+      </div>
+    </div>
+    <div id="paneSfx" class="scroll" style="display:none">
+      <div class="target">Click a sound to add it at the playhead (or the selected part), or drag it onto the timeline. ▶ to listen.</div>
+      <div class="fxsec"><input type="text" class="libsearch" id="sfxQ" placeholder="Search sounds… (whoosh, pop, click)" oninput="renderSfx()"><div id="sfxList"></div></div>
+    </div>
+    <div id="paneVfx" class="scroll" style="display:none">
+      <div class="target">Click an overlay to put it on the selected part (or 2.5 s at the playhead), or drag it onto the timeline.</div>
+      <div class="fxsec"><input type="text" class="libsearch" id="vfxQ" placeholder="Search VFX… (glitch, light, fire)" oninput="renderVfx()"><div class="fxg" id="vfxList"></div></div>
+    </div>
   </aside>
 </div>
 
@@ -374,13 +376,10 @@ const $ = (id) => document.getElementById(id);
 const S = { project:null, templates:[], tpl:null, format:'9:16', words:[], job:null, analyzed:false, claude:false, cat:'all', sel:null, segs:[], baseCap:'bold', timed:[] };
 const CATS = [['all','All'],['captions','Captions'],['cinematic','Cinematic'],['viral','Viral'],['party','Party'],['story','Story']];
 const TEXT = [['bold','Bold karaoke','yellow word'],['cinema','Cinema','film subtitles'],['creator','Creator','outline + white box'],['studio','Studio','clean wide'],
-  ['signature','Signature','Anton + red'],['story','Story','typed + cursor'],['neon','Neon','party glow'],['pop','Pop pills','party colours'],
-  ['boxed','Boxed','black box'],['highlight','Highlight','moving pill'],['zoom','Sudden zoom','one word slams'],['bounce','Bounce','words drop in'],
-  ['colorbox','Colour box','bg changes'],['slide','Slide in','words fly in'],['typewriter','Typewriter','letter by letter'],['glitch','Glitch','RGB split'],
-  ['gradient','Gradient','colour shimmer'],['outline','Outline','hollow → filled']];
-const GLOW = [['neon','Neon outline','glowing edge'],['aura','Aura','glow behind you'],['echo','Echo trail','ghost copies'],['focus','Focus blur','bg blurs'],
-  ['bgcolor','Background','swap the room']];
-const OVER = [['confetti','Confetti'],['light leak','Light leak'],['fire','Fire'],['glitch','Glitch'],['speed lines','Speed lines'],['explosion','Explosion']];
+  ['signature','Signature','Anton + red'],['story','Story','typed + cursor'],['boxed','Boxed','black box'],['highlight','Highlight','moving pill'],
+  ['pop','Pop pills','colour pills'],['bounce','Bounce','words drop in']];
+const GLOW = [['focus','Focus blur','room blurs, you stay sharp'],['bgcolor','Colour room','swap the room for colour']];
+const OVER = [['light leak','Light leak'],['confetti','Confetti'],['glitch','Glitch'],['speed lines','Speed lines']];
 const MOTION = [['zoom','Punch zoom','push in'],['shake','Shake','impact'],['bw','Black & white','mood']];
 const COL = new Proxy({}, { get: () => '#e5e5e5' });   // monochrome UI: every effect tag is the same light grey
 const ICON = { hype:'✸', keynote:'◐', doodle:'✎', glass:'◈', papercut:'✂', custom:'✦', studio:'◆', grid:'▦', scenes:'▣', story:'▤', creator:'⚡', signature:'■', punchy:'●' };
@@ -394,7 +393,7 @@ async function api(path, body) {
 const fmtT = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 function libTab(t) {
-  for (const [k, pane, btn] of [['tpl','paneTpl','libTpl'],['fx','paneFx','libFx'],['sfx','paneSfx','libSfx'],['vfx','paneVfx','libVfx']]) {
+  for (const [k, pane, btn] of [['edit','paneEdit','libEdit'],['fx','paneFx','libFx'],['sfx','paneSfx','libSfx'],['vfx','paneVfx','libVfx']]) {
     $(pane).style.display = t === k ? '' : 'none'; $(btn).classList.toggle('on', t === k); }
   if (t === 'sfx' && !LIB.sfx) loadLib('sfx'); if (t === 'vfx' && !LIB.vfx) loadLib('vfx');
 }
