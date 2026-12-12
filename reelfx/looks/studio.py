@@ -4,7 +4,8 @@ red-bar lower thirds, question headings, a story-sticker card, natural colour (n
 Every hero moment becomes one designed element, chosen by what is being said:
   question sentence        -> big centred heading that blurs in letter by letter ("Is it color accurate?")
   number / spec            -> lower-third label with a red bar ("32inch Monitor") + optional small subtitle
-  other hero words         -> alternating: a giant word BEHIND the speaker's head with a small kicker line above
+  other hero words         -> mostly a giant word BEHIND the speaker's head (camera pushes in) with a small kicker line above;
+                              long words or ones right after another go beside the head as a callout. Gaps over ~7 s get filled
                               ("used my / MAC"), or a two-line callout beside the head ("Color / Accuracy")
   --card "TEXT" (or a viewer-question hook) -> an "Ask me a question" story sticker pops in
 
@@ -17,6 +18,9 @@ from .common import clean, groups, STOP
 from .. import brain
 
 RED = '#E5262D'
+# library sounds (your Pixabay / Freesound folders), searched by file name; the first query that matches wins
+SOUNDS = {'camera': ['camera shutter', 'shutter', 'camera'], 'whoosh': ['swoosh', 'whoosh'],
+          'click': ['mouse click', 'soft click', 'click'], 'pop': ['pop']}
 
 
 def _title(s):
@@ -45,23 +49,56 @@ def plan(tl, dur, trk, W, words=None, card=None):
         if s[-1]['w'].rstrip().endswith('?') and 2 <= len(s) <= 7:
             add(dict(type='heading', t0=round(s[0]['t0'] - 0.05, 3), t1=round(min(s[-1]['t1'] + 0.9, dur), 3),
                      text=' '.join(w['w'].strip() for w in s)))
-    # numbers / specs -> lower thirds
+    # numbers / specs -> lower thirds, only with a real unit or name ("4 Days", "GTA 6", "PS5"), at most one per ~10 s
+    junk = STOP | brain.WEAK | {'must', 'will', 'would', 'should', 'could', 'can', 'maybe', 'just', 'really', 'always', 'never', 'very',
+                                 'going', 'gonna', 'want', 'know', 'think', 'thing', 'things', 'something', 'everything', 'people',
+                                 'able', 'also', 'even', 'still', 'only', 'much', 'more', 'most', 'here', 'there', 'every', 'actually'}
+    ok = lambda x: x and x.lower() not in junk and len(x) > 2 and x.isalpha()
+    labels = []
     for k, w in enumerate(ws):
-        if re.search(r'\d', w['w']):
-            phrase = [clean(w['w'])] + [clean(x['w']) for x in ws[k + 1:k + 3] if clean(x['w']) and x['t0'] - w['t1'] < 0.8][:1]
-            s = next(s for s in S if w in s)
-            add(dict(type='label', t0=round(w['t0'], 3), t1=round(min(w['t0'] + 2.4, dur), 3), text=_title(' '.join(phrase)),
-                     sub=' '.join(x['w'].strip() for x in s)[:46] if len(s) > 4 else ''))
+        num = clean(w['w'])
+        if not re.search(r'\d', num) or len(labels) >= max(1, round(dur / 10)) or any(abs(w['t0'] - t) < 6 for t in labels):
+            continue
+        nxt = ws[k + 1] if k + 1 < len(ws) and ws[k + 1]['t0'] - w['t1'] < 0.6 else None
+        prv = ws[k - 1] if k and w['t0'] - ws[k - 1]['t1'] < 0.6 and not ws[k - 1]['w'].rstrip()[-1:] in '.,?!' else None
+        if num.isdigit():                                   # a bare number needs a unit after it or a name before it
+            if nxt and ok(clean(nxt['w'])) and not nxt['w'].strip()[:1].isupper() and not w['w'].rstrip()[-1:] in '.,?!':
+                text = f"{num} {clean(nxt['w'])}"
+            elif prv and ok(clean(prv['w'])):
+                text = f"{clean(prv['w'])} {num}"
+            else:
+                continue
+        else:
+            text = num                                      # already a name: PS5, 4K, M2
+        s = next(s for s in S if w in s)
+        n0 = len(els)
+        add(dict(type='label', t0=round(w['t0'], 3), t1=round(min(w['t0'] + 2.4, dur), 3), text=_title(text),
+                 sub=' '.join(x['w'].strip() for x in s)[:46] if len(s) > 4 else ''))
+        if len(els) > n0:
+            labels.append(w['t0'])
     # heroes -> behind-the-head titles and side callouts, alternating
     heroes = [dict(t=round(w['t0'], 3), word=clean(w['w']).upper()) for w in ws if want and clean(w['w']).upper() in want] if want else edl['heroes']
-    alt = 0
+    alt = 0  # noqa
+
+    def behind(k):
+        w = ws[k]
+        prev = []
+        for x in reversed(ws[max(0, k - 2):k]):          # the kicker stays inside the sentence
+            if x['w'].rstrip()[-1:] in '.,?!':
+                break
+            prev.insert(0, x)
+        kick = ' '.join(clean(x['w']).lower() for x in prev if clean(x['w']))
+        add(dict(type='behind', t0=round(w['t0'] - 0.05, 3), t1=round(min(w['t0'] + 1.9, dur), 3), text=clean(w['w']).upper(), kicker=kick))
     for h in heroes:
         k = min(range(len(ws)), key=lambda i: abs(ws[i]['t0'] - h['t']))
         w = ws[k]
+        word = clean(w['w'])
+        if not want and (word.lower() in junk or len(word) < 3):
+            continue
         t0, t1 = round(w['t0'] - 0.05, 3), round(min(w['t0'] + 1.9, dur), 3)
-        if alt % 2 == 0:
-            kick = ' '.join(clean(x['w']).lower() for x in ws[max(0, k - 2):k] if clean(x['w']))
-            add(dict(type='behind', t0=t0, t1=t1, text=clean(w['w']).upper(), kicker=kick))
+        last = max([e['t1'] for e in els if e['type'] == 'behind' and e['t1'] <= t0] or [-9])
+        if want or (len(word) <= 9 and t0 - last > 2.5):   # behind the head by default; beside it when long or right after another
+            behind(k)
         else:
             nxt = clean(ws[k + 1]['w']) if k + 1 < len(ws) and ws[k + 1]['t0'] - w['t1'] < 0.5 else ''
             if nxt.lower() in STOP | brain.WEAK:
@@ -69,6 +106,25 @@ def plan(tl, dur, trk, W, words=None, card=None):
             side = 'L' if head_x(w['t0']) > 0.5 else 'R'
             add(dict(type='callout', t0=t0, t1=t1, text=_title(clean(w['w']) + (' ' + nxt if nxt and len(nxt) > 2 else '')), side=side))
         alt += 1
+    # never a long stretch without a word behind the head: fill gaps over ~7 s with the strongest word in them
+    if not want:
+        used = {e['text'] for e in els if e['type'] == 'behind'}
+        tried = set()
+        for _ in range(int(dur // 4) + 2):
+            marks = sorted([0.0] + [e['t0'] for e in els if e['type'] == 'behind'] + [dur])
+            gaps = [(b - a, a, b) for a, b in zip(marks, marks[1:]) if b - a > 7.5 and (a, b) not in tried]
+            if not gaps:
+                break
+            size, a, b = max(gaps)
+            tried.add((a, b))
+            cand = [i for i, w in enumerate(ws) if a + 1.5 < w['t0'] < b - 1.5 and 3 < len(clean(w['w'])) <= 9 and clean(w['w']).isalpha()
+                    and clean(w['w']).lower() not in junk and clean(w['w']).upper() not in used and free(w['t0'] - 0.25, w['t0'] + 2.1)]
+            if not cand:
+                continue
+            mid = (a + b) / 2
+            k = max(cand, key=lambda i: len(clean(ws[i]['w'])) - abs(ws[i]['t0'] - mid) * 0.4)
+            behind(k)
+            used.add(clean(ws[k]['w']).upper())
     if card is None and edl.get('hook') and S[0][-1]['w'].rstrip().endswith('?'):
         card = ' '.join(w['w'].strip() for w in S[0])
     if card:
@@ -110,7 +166,12 @@ def build(r, replan=False, captions=True, words=None, card=None):
     P = json.load(open(pf))
     k = min(W, H) / 1080
     port = H > W
-    snd = SFX.write_all(A)
+    from .papercut import library_sounds, cue
+    built = {k: v for k, v in SFX.write_all(A).items()}
+    lib = library_sounds(A, built, SOUNDS, 'studio')
+    if 'camera' not in lib:                       # no camera sound in the library yet: the push gets a soft swoosh
+        lib['camera'] = lib['whoosh']
+        log('studio: no camera sound in your library (add one named like "camera shutter.mp3"); using a swoosh on the camera push')
     css = f'''      @font-face {{ font-family:"Unbounded"; src:url("assets/fonts/Unbounded.ttf"); font-weight:200 900; }}
       #stage {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; transform-origin:50% 38%; }}
       #push {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; }}
@@ -160,7 +221,7 @@ def build(r, replan=False, captions=True, words=None, card=None):
                    f'tl.to("#push", {{scale:1, duration:0.55, ease:"power2.inOut"}}, {max(z - 0.45, a + 0.8):.3f});',
                    f'tl.fromTo("#e{i}", {{scale:1}}, {{scale:1.04, duration:{z - a:.3f}, ease:"none"}}, {a:.3f});',
                    f'tl.to("#e{i}", {{opacity:0, filter:"blur(10px)", duration:0.3, ease:"power1.in"}}, {z - 0.3:.3f});']
-            sounds.append((max(a - 0.05, 0), snd['whoosh'], 0.5, 0.25))
+            sounds.append((max(a - 0.03, 0),) + cue(lib, 'camera', i, 0.9, 0.35))     # the camera push
         elif e['type'] == 'callout':
             row = min(trk, key=lambda r: abs(r[0] - a - 0.4))
             y = round(row[2] + (row[4] - row[2] if len(row) > 4 else H * 0.1) * 0.6)
@@ -169,7 +230,7 @@ def build(r, replan=False, captions=True, words=None, card=None):
             late.append(f'      <div id="e{i}" {clip.format("callout u", 30 + i % 2)} style="top:{y}px;{pos}">{lines}</div>')
             js += [f'tl.fromTo("#e{i}", {{opacity:0, y:18, filter:"blur(8px)"}}, {{opacity:1, y:0, filter:"blur(0px)", duration:0.45, ease:"power3.out"}}, {a:.3f});',
                    f'tl.to("#e{i}", {{opacity:0, filter:"blur(8px)", duration:0.3}}, {z - 0.3:.3f});']
-            sounds.append((a, snd['click'], 0.4, 0.35))
+            sounds.append((a,) + cue(lib, 'click', i, 0.4, 0.3))
         elif e['type'] == 'heading':
             n = len(e['text'])
             fs = round(min((84 if port else 76) * k, W * 0.9 / max(min(n, 22) * 0.62, 1)))
@@ -178,14 +239,14 @@ def build(r, replan=False, captions=True, words=None, card=None):
             js += [f'tl.fromTo("#e{i} .c", {{opacity:0, filter:"blur(10px)", y:10}}, {{opacity:1, filter:"blur(0px)", y:0, duration:0.35, stagger:{min(0.035, 0.6 / max(n, 1)):.3f}, ease:"power2.out"}}, {a:.3f});',
                    f'tl.to("#e{i}", {{opacity:0, duration:0.25}}, {z - 0.25:.3f});']
             hide_caps.append((a, z))
-            sounds.append((max(a - 0.05, 0), snd['whoosh'], 0.5, 0.25))
+            sounds.append((max(a - 0.05, 0),) + cue(lib, 'whoosh', i, 0.6, 0.25))
         elif e['type'] == 'label':
             sub = f'<div class="s u">{html.escape(e["sub"])}</div>' if e.get('sub') else ''
             late.append(f'      <div id="e{i}" {clip.format("label", 34 + i % 2)}><i class="bar"></i><div class="t u">{html.escape(e["text"])}</div>{sub}</div>')
             js += [f'tl.fromTo("#e{i} .bar", {{scaleY:0}}, {{scaleY:1, duration:0.3, ease:"power3.out"}}, {a:.3f});',
                    f'tl.fromTo("#e{i} .t, #e{i} .s", {{clipPath:"inset(0 100% 0 0)", x:-12}}, {{clipPath:"inset(0 0% 0 0)", x:0, duration:0.45, ease:"power3.out", stagger:0.08}}, {a + 0.1:.3f});',
                    f'tl.to("#e{i}", {{opacity:0, x:-20, duration:0.3, ease:"power2.in"}}, {z - 0.3:.3f});']
-            sounds.append((a, snd['click'], 0.4, 0.4))
+            sounds.append((a,) + cue(lib, 'click', i, 0.4, 0.3))
         elif e['type'] == 'card':
             row = min(trk, key=lambda r: abs(r[0] - a - 0.4))
             y = round((row[4] if len(row) > 4 else H * 0.4) + H * 0.01)
@@ -193,7 +254,8 @@ def build(r, replan=False, captions=True, words=None, card=None):
             late.append(f'      <div id="e{i}" {clip.format("card", 36)} style="{pos}"><div class="hd">Ask me a question</div><div class="bd">{html.escape(e["text"])}</div></div>')
             js += [f'tl.fromTo("#e{i}", {{opacity:0, scale:0.6, y:30}}, {{opacity:1, scale:1, y:0, duration:0.45, ease:"back.out(1.8)"}}, {a:.3f});',
                    f'tl.to("#e{i}", {{opacity:0, scale:0.9, duration:0.25}}, {z - 0.25:.3f});']
-            sounds.append((a, snd['pop'], 0.15, 0.4))
+            sounds.append((a,) + cue(lib, 'pop', i, 0.4, 0.3))                   # the sticker pops with a click
+            sounds.append((a + 0.02,) + cue(lib, 'click', i, 0.3, 0.3))
     body.append(f'      <video id="cut" class="clip full" src="assets/cutout.webm" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="10" muted data-layout-allow-occlusion></video>')
     body.append('      </div>')
     body.append('      </div>')
