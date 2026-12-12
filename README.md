@@ -8,6 +8,13 @@ Claude and other AI agents can drive it if you have them, but you don't need the
 > 🚧 **Building in public.** reelfx works today, but it isn't polished yet. I'm improving it every day and adding templates as I go.
 > Try it, break it, open an issue, or add your own template: it's built so anyone can.
 
+## Watch the launch video
+
+<p align="center"><a href="docs/reelfx-launch.mp4"><img src="docs/showcase/launch-teaser.webp" width="820" alt="reelfx launch video: a kid hits a token limit, the problem gets kicked away, and the templates spin past on a 3D ring"></a><br>
+<a href="docs/reelfx-launch.mp4"><b>▶ Watch the full launch video (28 s, with sound)</b></a></p>
+
+<sub>Made with reelfx and HyperFrames. Voice: ElevenLabs. Music: "Product Launch" by Viacheslav Starostin (Pixabay).</sub>
+
 ## Showcase
 
 Raw podcast clip in, finished vertical edit out. Every clip below was made by reelfx on a laptop, with one command each.
