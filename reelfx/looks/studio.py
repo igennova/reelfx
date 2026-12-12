@@ -20,6 +20,7 @@ from .common import clean, groups, STOP
 from .. import brain
 
 RED = '#E5262D'
+PULL = 0.8          # grid: how far the camera pulls back on a set (speaker scale, anchored at the bottom)
 # library sounds (your Pixabay / Freesound folders), searched by file name; the first query that matches wins
 SOUNDS = {'camera': ['camera shutter', 'shutter', 'camera'], 'whoosh': ['swoosh', 'whoosh'],
           'click': ['mouse click', 'soft click', 'click'], 'pop': ['pop']}
@@ -139,9 +140,17 @@ def plan(tl, dur, trk, W, words=None, card=None, grid=False):
     big = sorted((e['t0'], e['t1']) for e in els if e['type'] in ('behind', 'heading', 'card'))
     marks = [(-1.0, 0.6)] + big + [(dur, dur + 1)]
     sets = []
-    if grid:                                      # GRID: every other sentence the speaker stands on a grid set; words land on it too
-        for n, sn in enumerate(S[1:], 1):
-            a, b = sn[0]['t0'] - 0.15, min(sn[-1]['t1'] + 0.25, dur - 0.1)
+    if grid:                                      # GRID: room and grid take turns in ~4 s beats cut at natural pauses; words land on it too
+        beats, cur = [], []
+        for k, w in enumerate(ws):
+            cur.append(w)
+            nxt = ws[k + 1] if k + 1 < len(ws) else None
+            span = w['t1'] - cur[0]['t0']
+            pause = nxt is None or nxt['t0'] - w['t1'] > 0.22 or w['w'].rstrip()[-1:] in '.,?!'
+            if nxt is None or (span >= 3.2 and pause) or span >= 5.5:
+                beats.append(cur); cur = []
+        for n, bt in enumerate(beats[1:], 1):
+            a, b = bt[0]['t0'] - 0.15, min(bt[-1]['t1'] + 0.2, dur - 0.1)
             if n % 2 == 1 and b - a >= 1.8:
                 sets.append(dict(type='set', t0=round(max(a, 0.3), 3), t1=round(min(b, a + 6.5), 3), look=('wall', 'floor')[len(sets) % 2]))
     else:
@@ -211,6 +220,9 @@ def build(r, replan=False, captions=True, words=None, card=None, grid=False):
       .cap {{ position:absolute; left:{round(W * 0.06)}px; right:{round(W * 0.06)}px; top:{round(H * (0.80 if port else 0.83))}px; text-align:center; z-index:20;
               font-weight:500; font-size:{round((44 if port else 40) * k)}px; letter-spacing:0.005em; text-shadow:0 2px 12px rgba(0,0,0,.55); }}
       .cap .w {{ color:rgba(255,255,255,.38); }}
+      #fg {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; transform-origin:50% 100%; z-index:3; }}
+      .set {{ z-index:1; }}
+      .behind {{ z-index:2; }}
       .set {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; overflow:hidden; background:#0b0b0e; }}
       .set .grid {{ position:absolute; left:-{round(240 * k)}px; top:-{round(240 * k)}px; width:{W + round(480 * k)}px; height:{H + round(480 * k)}px;
                    background-image:linear-gradient(rgba(255,255,255,.17) 2px, transparent 2px), linear-gradient(90deg, rgba(255,255,255,.17) 2px, transparent 2px);
@@ -231,7 +243,7 @@ def build(r, replan=False, captions=True, words=None, card=None, grid=False):
                   font-weight:600; line-height:1.08; text-shadow:0 4px 30px rgba(0,0,0,.55); }}
       .heading .wd {{ display:inline-block; white-space:nowrap; }}
       .heading .c {{ display:inline-block; white-space:pre; }}
-      .label {{ position:absolute; left:{round(W * 0.06)}px; top:{round(H * (0.70 if port else 0.76))}px; z-index:19; padding-left:{round(22 * k)}px; }}
+      .label {{ position:absolute; left:{round(W * 0.06)}px; right:{round(W * 0.06)}px; top:{round(H * (0.70 if port else 0.76))}px; z-index:19; padding-left:{round(22 * k)}px; }}
       .label .bar {{ position:absolute; left:0; top:4%; width:{max(4, round(8 * k))}px; height:92%; background:{RED}; transform-origin:50% 100%; }}
       .label .t {{ font-weight:600; font-size:{round((58 if port else 52) * k)}px; line-height:1.05; text-shadow:0 3px 18px rgba(0,0,0,.5); }}
       .label .s {{ font-weight:500; font-size:{round((26 if port else 24) * k)}px; opacity:.92; margin-top:{round(6 * k)}px; text-shadow:0 2px 10px rgba(0,0,0,.6); }}
@@ -250,10 +262,12 @@ def build(r, replan=False, captions=True, words=None, card=None, grid=False):
         if e['type'] == 'behind':
             row = min(trk, key=lambda r: abs(r[0] - a - 0.4))
             head_top, neck = row[2], row[4] if len(row) > 4 else row[2] + H * 0.15
+            on_set = any(x['type'] == 'set' and x['t0'] < z and a < x['t1'] for x in P['elements'])
+            if grid and on_set:                         # the camera pulls back on the grid: the head sits lower
+                head_top, neck = H - (H - head_top) * PULL, H - (H - neck) * PULL
             fs = round(min(W * 0.80 / max(len(e['text']) * 0.92, 1), H * 0.24))   # Unbounded 800 is wide; leave room for the push
             top = max(round(head_top + (neck - head_top) * 0.15 - fs * 0.55), round(H * 0.04) + (round(60 * k) if e.get('kicker') else 0))   # the kicker line stays in frame
             kick = f'<div class="kick u">{html.escape(e.get("kicker", ""))}</div>' if e.get('kicker') else ''
-            on_set = any(x['type'] == 'set' and x['t0'] < z and a < x['t1'] for x in P['elements'])
             ink = '' if on_set or bright(f'{A}/cam.mp4', a + 0.5, top, top + fs, W, H) < 0.62 else ';color:#141416;text-shadow:none'   # bright wall -> dark letters
             if kick and ink:
                 kick = kick.replace('class="kick u"', 'class="kick u" style="color:#141416;text-shadow:none"')
@@ -307,6 +321,9 @@ def build(r, replan=False, captions=True, words=None, card=None, grid=False):
                 inner = f'<div class="grid"></div><div class="glow" style="background:{glow}"></div><div class="shade"></div>'
                 js.append(f'tl.fromTo("#e{i} .grid", {{x:0, y:0, scale:1.08}}, {{x:{-round(80 * k * 2)}, y:{-round(80 * k)}, scale:1, duration:{z - a:.3f}, ease:"none"}}, {a:.3f});')
             body.append(f'      <div id="e{i}" {clip.format("set", 2)}>{inner}</div>')
+            if grid:                                    # pull back: the speaker gets smaller on the grid, then comes back
+                js += [f'tl.fromTo("#fg", {{scale:1}}, {{scale:{PULL}, duration:0.5, ease:"power3.inOut", immediateRender:false}}, {a + 0.3:.3f});',
+                       f'tl.to("#fg", {{scale:1, duration:0.45, ease:"power3.inOut"}}, {max(z - 0.95, a + 0.85):.3f});']
             js += [f'tl.fromTo("#e{i}", {{clipPath:"circle(0% at {ox}px {oy}px)"}}, {{clipPath:"circle(150% at {ox}px {oy}px)", duration:0.55, ease:"power3.inOut"}}, {a:.3f});',
                    f'tl.to("#e{i}", {{clipPath:"circle(0% at {ox}px {oy}px)", duration:0.45, ease:"power3.in"}}, {z - 0.45:.3f});']
             sounds.append((max(a - 0.05, 0),) + cue(lib, 'whoosh', i, 0.6, 0.25))
@@ -319,7 +336,7 @@ def build(r, replan=False, captions=True, words=None, card=None, grid=False):
                    f'tl.to("#e{i}", {{opacity:0, scale:0.9, duration:0.25}}, {z - 0.25:.3f});']
             sounds.append((a,) + cue(lib, 'pop', i, 0.4, 0.3))                   # the sticker pops with a click
             sounds.append((a + 0.02,) + cue(lib, 'click', i, 0.3, 0.3))
-    body.append(f'      <video id="cut" class="clip full" src="assets/cutout.webm" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="10" muted data-layout-allow-occlusion></video>')
+    body.append(f'      <div id="fg"><video id="cut" class="clip full" src="assets/cutout.webm" data-start="0" data-media-start="0" data-duration="{dur:.3f}" data-track-index="10" muted data-layout-allow-occlusion></video></div>')
     body.append('      </div>')
     body.append('      </div>')
     body.append(f'      <div id="vig" class="clip full" data-start="0" data-duration="{dur:.3f}" data-track-index="15"></div>')
@@ -334,7 +351,7 @@ def build(r, replan=False, captions=True, words=None, card=None, grid=False):
             spans = ''.join(f'<span class="w" data-t="{w["t0"]:.3f}">{html.escape(w["w"].strip())} </span>' for w in g)
             body.append(f'      <div id="c{g_i}" class="clip cap u" data-start="{max(t0 - 0.03, 0):.3f}" data-duration="{max(t1 - t0, 0.1):.3f}" data-track-index="{40 + g_i % 2}">{spans}</div>')
         js.append('document.querySelectorAll(".cap .w").forEach((w) => tl.to(w, {color:"#ffffff", duration:0.12}, Math.max(+w.dataset.t - 0.02, 0)));')
-    js.insert(0, 'tl.set("#stage", {scale:1}, 0); tl.set("#push", {scale:1}, 0);')
+    js.insert(0, 'tl.set("#stage", {scale:1}, 0); tl.set("#push", {scale:1}, 0); tl.set("#fg", {scale:1}, 0);')
     for t, z in P['zoom']:
         js.append(f'tl.set("#stage", {{scale:{z}}}, {t:.3f});')
     body.append('      ' + project.audio_tags(sounds, dur))
