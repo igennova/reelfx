@@ -1,5 +1,5 @@
 """Effect preview clips for the app's Effects tab: every caption style, glow/3D effect, overlay and motion effect,
-rendered on a sample of YOUR footage and cut into short looping clips (~/.reelfx/previews/fx/<kind>_<id>.mp4).
+rendered on one sample clip and cut into short looping clips (~/.reelfx/previews/fx/<kind>_<id>.mp4).
 
   reelfx previews clip.mp4      (a 40 s+ talking-head clip works best)
 
@@ -9,8 +9,10 @@ from ..looks.textfx import STYLES
 
 OUT = os.path.expanduser('~/.reelfx/previews/fx')
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-GLOW = ['neon', 'aura', 'echo', 'focus', 'bgcolor', 'xray', 'helix', 'coil']
-OVER = ['confetti', 'light leak', 'fire', 'glitch', 'speed lines', 'explosion']
+# keep these in step with the Effects tab in static/index.html
+TEXT = ['bold', 'cinema', 'creator', 'studio', 'signature', 'story', 'boxed', 'highlight', 'pop', 'bounce']
+GLOW = ['focus', 'bgcolor']
+OVER = ['light leak', 'confetti', 'glitch', 'speed lines']
 MOTION = ['zoom', 'shake', 'bw']
 
 
@@ -23,9 +25,8 @@ def build(video):
     work = os.path.expanduser('~/.reelfx/previews/_work')
     os.makedirs(work, exist_ok=True)
     total = _dur(video)
-    batches = [('text', [('text', s) for s in STYLES], 2.2, 'none'),
-               ('glow', [(g, None) for g in GLOW[:-1]], 2.5, 'bold'),            # coil gets its own batch (one 3D type per video)
-               ('coil', [('coil', None)], 3.0, 'bold'),
+    batches = [('text', [('text', s) for s in TEXT if s in STYLES], 2.2, 'none'),
+               ('glow', [(g, None) for g in GLOW], 2.5, 'bold'),
                ('over', [('overlay', q) for q in OVER] + [(m, None) for m in MOTION], 2.2, 'bold')]
     for name, items, step, base in batches:
         n = len(items)
