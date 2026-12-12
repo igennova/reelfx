@@ -29,7 +29,7 @@ def _title(s):
     return ' '.join(w if w.isupper() and len(w) > 1 else w[:1].upper() + w[1:] for w in s.split())
 
 
-def plan(tl, dur, trk, W, words=None, card=None):
+def plan(tl, dur, trk, W, words=None, card=None, grid=False):
     ws = tl['words']
     if not ws:
         return dict(elements=[], zoom=[])
@@ -139,10 +139,16 @@ def plan(tl, dur, trk, W, words=None, card=None):
     big = sorted((e['t0'], e['t1']) for e in els if e['type'] in ('behind', 'heading', 'card'))
     marks = [(-1.0, 0.6)] + big + [(dur, dur + 1)]
     sets = []
-    for (_, a), (b, _) in zip(marks, marks[1:]):
-        if b - a >= 3.8 and len(sets) < max(1, round(dur / 9)):
-            t0 = round(a + 0.5, 3)
-            sets.append(dict(type='set', t0=t0, t1=round(t0 + min(3.4, b - a - 0.9), 3), look=('wall', 'floor')[len(sets) % 2]))
+    if grid:                                      # GRID: every other sentence the speaker stands on a grid set; words land on it too
+        for n, sn in enumerate(S[1:], 1):
+            a, b = sn[0]['t0'] - 0.15, min(sn[-1]['t1'] + 0.25, dur - 0.1)
+            if n % 2 == 1 and b - a >= 1.8:
+                sets.append(dict(type='set', t0=round(max(a, 0.3), 3), t1=round(min(b, a + 6.5), 3), look=('wall', 'floor')[len(sets) % 2]))
+    else:
+        for (_, a), (b, _) in zip(marks, marks[1:]):
+            if b - a >= 3.8 and len(sets) < max(1, round(dur / 9)):
+                t0 = round(a + 0.5, 3)
+                sets.append(dict(type='set', t0=t0, t1=round(t0 + min(3.4, b - a - 0.9), 3), look=('wall', 'floor')[len(sets) % 2]))
     els = sorted(els + sets, key=lambda e: e['t0'])
     # jump-cut punch-ins: alternate framing on sentence starts (wide / close), like a two-camera shoot
     zoom, z = [], 1.0
@@ -177,7 +183,7 @@ def person(cut, t, W, H):
     return float((np.frombuffer(raw, np.uint8).reshape(h, w, 4)[:, :, 3] > 128).mean())
 
 
-def build(r, replan=False, captions=True, words=None, card=None):
+def build(r, replan=False, captions=True, words=None, card=None, grid=False):
     from .fx3d import track
     W, H, dur, work, A, b = r['W'], r['H'], r['dur'], r['work'], r['assets'], r['build']
     tl = json.load(open(f'{b}/timeline.json'))
@@ -185,9 +191,9 @@ def build(r, replan=False, captions=True, words=None, card=None):
     if not os.path.exists(trk_f) or os.path.getmtime(trk_f) < os.path.getmtime(f'{A}/cutout.webm') or len(json.load(open(trk_f))[0]) < 5:
         json.dump(track(f'{A}/cutout.webm', W, H, dur), open(trk_f, 'w'))
     trk = json.load(open(trk_f))
-    pf = f'{b}/plan_studio.json'
+    pf = f'{b}/plan_{"grid" if grid else "studio"}.json'
     if replan or words or card or not os.path.exists(pf):
-        json.dump(plan(tl, dur, trk, W, words, card), open(pf, 'w'), indent=1, ensure_ascii=False)
+        json.dump(plan(tl, dur, trk, W, words, card, grid), open(pf, 'w'), indent=1, ensure_ascii=False)
     P = json.load(open(pf))
     k = min(W, H) / 1080
     port = H > W
@@ -223,6 +229,7 @@ def build(r, replan=False, captions=True, words=None, card=None):
       .callout {{ position:absolute; z-index:18; font-weight:600; font-size:{round((64 if port else 58) * k)}px; line-height:1.05; text-shadow:0 4px 24px rgba(0,0,0,.45); }}
       .heading {{ position:absolute; left:{round(W * 0.05)}px; right:{round(W * 0.05)}px; top:{round(H * (0.40 if port else 0.40))}px; text-align:center; z-index:22;
                   font-weight:600; line-height:1.08; text-shadow:0 4px 30px rgba(0,0,0,.55); }}
+      .heading .wd {{ display:inline-block; white-space:nowrap; }}
       .heading .c {{ display:inline-block; white-space:pre; }}
       .label {{ position:absolute; left:{round(W * 0.06)}px; top:{round(H * (0.70 if port else 0.76))}px; z-index:19; padding-left:{round(22 * k)}px; }}
       .label .bar {{ position:absolute; left:0; top:4%; width:{max(4, round(8 * k))}px; height:92%; background:{RED}; transform-origin:50% 100%; }}
@@ -246,7 +253,8 @@ def build(r, replan=False, captions=True, words=None, card=None):
             fs = round(min(W * 0.80 / max(len(e['text']) * 0.92, 1), H * 0.24))   # Unbounded 800 is wide; leave room for the push
             top = max(round(head_top + (neck - head_top) * 0.15 - fs * 0.55), round(H * 0.04) + (round(60 * k) if e.get('kicker') else 0))   # the kicker line stays in frame
             kick = f'<div class="kick u">{html.escape(e.get("kicker", ""))}</div>' if e.get('kicker') else ''
-            ink = '' if bright(f'{A}/cam.mp4', a + 0.5, top, top + fs, W, H) < 0.62 else ';color:#141416;text-shadow:none'   # bright wall -> dark letters
+            on_set = any(x['type'] == 'set' and x['t0'] < z and a < x['t1'] for x in P['elements'])
+            ink = '' if on_set or bright(f'{A}/cam.mp4', a + 0.5, top, top + fs, W, H) < 0.62 else ';color:#141416;text-shadow:none'   # bright wall -> dark letters
             if kick and ink:
                 kick = kick.replace('class="kick u"', 'class="kick u" style="color:#141416;text-shadow:none"')
             body.append(f'      <div id="e{i}" {clip.format("behind u", 3 + i % 2)} style="top:{top - (round(52 * k) if kick else 0)}px{ink}"><div class="in">{kick}<div class="big" style="font-size:{fs}px{ink}">{html.escape(e["text"])}</div></div></div>')
@@ -271,7 +279,8 @@ def build(r, replan=False, captions=True, words=None, card=None):
         elif e['type'] == 'heading':
             n = len(e['text'])
             fs = round(min((84 if port else 76) * k, W * 0.9 / max(min(n, 22) * 0.62, 1)))
-            chars = ''.join(f'<span class="c">{html.escape(c)}</span>' for c in e['text'])
+            chars = ' '.join('<span class="wd">' + ''.join(f'<span class="c">{html.escape(c)}</span>' for c in w) + '</span>'
+                             for w in e['text'].split())          # letters animate, but lines only break between words
             late.append(f'      <div id="e{i}" {clip.format("heading u", 32 + i % 2)} style="font-size:{fs}px">{chars}</div>')
             js += [f'tl.fromTo("#e{i} .c", {{opacity:0, filter:"blur(10px)", y:10}}, {{opacity:1, filter:"blur(0px)", y:0, duration:0.35, stagger:{min(0.035, 0.6 / max(n, 1)):.3f}, ease:"power2.out"}}, {a:.3f});',
                    f'tl.to("#e{i}", {{opacity:0, duration:0.25}}, {z - 0.25:.3f});']
@@ -329,7 +338,7 @@ def build(r, replan=False, captions=True, words=None, card=None):
     for t, z in P['zoom']:
         js.append(f'tl.set("#stage", {{scale:{z}}}, {t:.3f});')
     body.append('      ' + project.audio_tags(sounds, dur))
-    project.write(work, project.page(W, H, dur, css, '\n'.join(body), js), 'reelfx-studio')
-    log(f'studio: {len(P["elements"])} elements ({", ".join(sorted({e["type"] for e in P["elements"]}))}), {len(P["zoom"])} punch-ins')
+    project.write(work, project.page(W, H, dur, css, '\n'.join(body), js), 'reelfx-grid' if grid else 'reelfx-studio')
+    log(f'{"grid" if grid else "studio"}: {len(P["elements"])} elements ({", ".join(sorted({e["type"] for e in P["elements"]}))}), {len(P["zoom"])} punch-ins')
     times = [0.4] + [e['t0'] + (1.2 if e['type'] == 'set' else 0.7) for e in P['elements'][:10]] + [dur - 0.3]
     return sorted({round(min(max(t, 0.1), dur - 0.1), 2) for t in times})

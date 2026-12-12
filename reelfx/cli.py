@@ -119,6 +119,11 @@ def main(argv=None):
     stu.add_argument('--card', help='text for an "Ask me a question" story sticker')
     stu.add_argument('--no-captions', action='store_true')
 
+    gr = sub.add_parser('grid', help='grid sets: every other sentence the room swaps to an animated grid (dark grid wall / perspective grid floor) behind the speaker, big words behind the head, clean subtitles, lower thirds'); common(gr)
+    gr.add_argument('--words', help='hero words (behind-the-head titles / callouts), comma-separated (default: picked by the editor brain)')
+    gr.add_argument('--card', help='text for an "Ask me a question" story sticker')
+    gr.add_argument('--no-captions', action='store_true')
+
     sc = sub.add_parser('scenes', help='cinematic set changes behind the speaker with a sweeping ribbon, paper-silhouette scene, face HUD, arc text'); common(sc)
     sc.add_argument('--words', help='hero words: the set changes on each (default: picked by the editor brain)')
     sc.add_argument('--bg', help='your own set images, comma-separated (default: generated locally with FLUX)')
@@ -384,10 +389,10 @@ def main(argv=None):
         else:
             print(work)
         return
-    if look == 'studio':
+    if look in ('studio', 'grid'):
         r = prep.prepare(a.input, work, a.format, cut=not a.no_cut, start=a.start, end=a.end, smart=a.smart)
         from .looks import studio
-        times = studio.build(r, replan=a.replan, captions=not a.no_captions, card=a.card,
+        times = studio.build(r, replan=a.replan, captions=not a.no_captions, card=a.card, grid=look == 'grid',
                              words=[w.strip() for w in a.words.split(',')] if a.words else None)
         smart_cues(r, a, work)
         project.check(work)

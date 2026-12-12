@@ -23,10 +23,10 @@ Raw podcast clip in, finished vertical edit out. Every clip below was made by re
 <tr>
 <td align="center"><img src="docs/showcase/glass.webp" width="240" alt="Glass template"><br><b>Glass</b><br><sub>frosted glass, shatter transition</sub></td>
 <td align="center"><img src="docs/showcase/papercut.webp" width="240" alt="Paper Cut template"><br><b>Paper Cut</b><br><sub>paper collage, scissor cuts</sub></td>
-<td align="center"><b>16:9 too</b><br><sub>Every template also exports<br>4:5 and 16:9 ↓</sub></td>
+<td align="center"><img src="docs/showcase/grid.webp" width="240" alt="Grid template"><br><b>Grid</b><br><sub>the room swaps to animated grid sets</sub></td>
 </tr>
 <tr>
-<td align="center" colspan="3"><img src="docs/showcase/studio-mkbhd-sets.webp" width="720" alt="Studio template in 16:9"><br><b>Studio</b> (16:9)<br><sub>giant words behind the head with a camera push, the room swapping to grid sets, clean subtitles, lower thirds</sub></td>
+<td align="center" colspan="3"><img src="docs/showcase/studio-mkbhd-sets.webp" width="720" alt="Studio template in 16:9"><br><b>Studio</b> (16:9: every template also exports 16:9 and 4:5)<br><sub>giant words behind the head with a camera push, the room swapping to grid sets, clean subtitles, lower thirds</sub></td>
 </tr>
 </table>
 
@@ -43,7 +43,7 @@ reelfx app               # opens the editor in your browser
 Or straight from the terminal:
 
 ```bash
-reelfx hype my-clip.mp4          # or keynote, doodle, glass, papercut, studio, creator…
+reelfx hype my-clip.mp4          # or keynote, doodle, glass, papercut, studio, grid, creator…
 ```
 
 Full requirements are in [Install](#install-macos-apple-silicon).
@@ -63,7 +63,7 @@ This opens a CapCut-style editor in your browser at `http://127.0.0.1:8765`.
 
 **Templates come in two kinds:**
 - **⚡ Fast edits (2D):** Captions & Effects, Creator, Signature, Story. They never cut you out of the background, so they export in a fraction of the time.
-- **Pro edits (cutout & 3D):** Hype, Keynote, Doodle, Glass, Paper Cut, Studio, Scenes, Punchy. They cut you out for words behind your head and 3D scenes, so they take longer.
+- **Pro edits (cutout & 3D):** Hype, Keynote, Doodle, Glass, Paper Cut, Studio, Grid, Scenes, Punchy. They cut you out for words behind your head and 3D scenes, so they take longer.
 
 **Categories:** All · Captions · Cinematic · Viral · Party · Story.
 
@@ -93,6 +93,7 @@ To connect it, run `ant auth login` once, or set `ANTHROPIC_API_KEY`, or paste a
 |---|---|---|
 | **Keynote** | Cinematic product-film editing: graded shots with letterbox, grain and anamorphic flares, an opening push-in, big serif words behind the head, the speaker cut out over live motion graphics (grid floor, hologram rings, waves, light, particles), an orange scene where the words turn on a 3D spiral beside the clip, a name lower third, counting numbers, light-leak transitions | `reelfx keynote clip.mp4 --name "Name" --title "Role" [--palette ember\|ion\|mono]` |
 | **Hype** | High-energy creator editing: on the strongest lines the spoken words slam onto the speaker's chest in tall red type while the hero word lands in chrome letters behind the head, a neon light ribbon swoops in behind the speaker, the room turns into a neon light tunnel on the biggest line, colour-split glitch cuts, punch-ins with a shake, bold captions with the spoken word lit. Palettes red, violet, acid | `reelfx hype IN.mp4` |
+| **Grid** | The Studio type system on a moving set: every other line the room swaps to an animated grid behind the speaker (a dark grid wall with a red glow behind the head, or a perspective grid floor with a red horizon), opened and closed with a circle wipe from the face; big words land behind the head on the grid, clean subtitles, lower thirds, question headings. B-roll is left alone | `reelfx grid clip.mp4 [--words "CGI,PROBLEM"]` |
 | **Doodle** | The clip stays full screen with a moving camera (push-ins, punch-in zooms on the face on hero words, whip pans with motion blur, zoom jump-cuts, small shakes) while white marker doodles are drawn around the speaker: a hand-drawn outline traced around the body, crowns, sparkles, lightning, skulls, question marks, arrows, big handwritten words behind or beside the head, handwritten captions with a highlighter swash | `reelfx doodle clip.mp4 [--words "UNSCRIPTED,KILLS"]` |
 | **Glass** | Premium frosted glass: the clip in a floating glass pane over its own blurred room with drifting colour light, the speaker cut out in front of a frosted slab, clear glass letters behind the head, frosted caption pills, numbers as glass stat cards that count up, glass icon tiles for what is said (💰 🤖 💡 🧟), a shatter transition (cracks, then flying shards) on topic changes, and a rail hook (a train of moments rushes up a rail, brakes, the clip zooms forward) | `reelfx glass clip.mp4 [--palette aurora\|clear\|gold] [--words "CREATIVE,AI"]` |
 | **Paper Cut** | Handmade paper collage: the clip printed on a torn paper card, the speaker as a white-border sticker on kraft paper, scissors that cut the frame along a dotted line on topic changes (the halves fall away), hero words in cut-out ransom letters (behind the head in sticker scenes), captions on torn paper strips with a highlighter, marker underlines, tape labels, 12 fps stop-motion jitter, scissor and paper sounds. B-roll is detected and shown full frame | `reelfx papercut clip.mp4 [--palette kraft\|newsprint\|pastel] [--words "TWO,CREATIVE,AI"]` |

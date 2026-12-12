@@ -27,6 +27,7 @@ TEMPLATES = [
     dict(id='glass', name='Glass', cmd=['glass'], desc='Premium frosted glass: your clip in a floating glass pane over its blurred room, you in front of a glass slab, glass words behind your head, glass caption pills, numbers that count up, glass icon tiles, shatter transitions. Tech, AI, money, podcasts.', opts=['words', 'palette'], palettes=['aurora', 'clear', 'gold'], fmt='9:16', tag='Skill', cats=['cinematic', 'viral']),
     dict(id='papercut', name='Paper Cut', cmd=['papercut'], desc='Handmade paper collage: your clip on a torn paper card, you as a white-border sticker, scissors cut the frame on topic changes, hero words in cut-out letters behind your head, captions on paper strips. Skill: skills/reelfx-papercut.', opts=['words', 'palette'], palettes=['kraft', 'newsprint', 'pastel'], fmt='9:16', tag='Skill', cats=['story', 'viral']),
     dict(id='studio', name='Studio', cmd=['studio'], desc='Premium tech-creator edit: clean subtitles, giant words behind your head, red-bar lower thirds, question headings, natural colour. Reviews, tech, "what I use".', opts=['words', 'card'], fmt='9:16', tag='Premium', cats=['cinematic']),
+    dict(id='grid', name='Grid', cmd=['grid'], desc='Every other line the room swaps to an animated grid set behind you (a dark grid wall with a red glow, or a perspective grid floor), big words behind your head, clean subtitles, lower thirds. Tech, explainers, podcasts.', opts=['words', 'card'], fmt='9:16', tag='Skill', cats=['cinematic', 'viral']),
     dict(id='scenes', name='Scenes', cmd=['scenes'], desc='You are moved into cinematic rooms that change on key words behind a 3D satin ribbon, paper silhouette scene, face-tracking HUD. Showpiece, boring or messy rooms.', opts=['words'], fmt='9:16', tag='Showpiece', cats=['cinematic', '3d']),
     dict(id='story', name='Story', cmd=['story'], desc='Storytime: your clip in a floating card on a colour that shifts per chapter, receipts/screenshots slap on, typed captions. Stories with proof.', opts=['palette'], palettes=['royal', 'sunset', 'mint', 'mono'], fmt='9:16', tag='Storytime', cats=['story']),
     dict(id='creator', name='Creator', cmd=['creator'], desc='Energetic: hook title, outlined captions, white-box hero words beside you, yellow keywords, emoji. Fast opinions, explainers, Hinglish talk.', opts=['words', 'hook'], fmt='9:16', tag='Viral', cats=['viral']),
@@ -36,7 +37,7 @@ TEMPLATES = [
 BY_ID = {t['id']: t for t in TEMPLATES}
 JOBS = {}
 STAGES = [('whisper', 'Listening to your voice', 15), ('smart cut', 'Cutting silences and fillers', 22), ('remove-background', 'Cutting you out of the background', 35),
-          ('speaker keyframes', 'Finding you in the frame', 30), ('generate', 'Generating the set', 40), ('scenes:', 'Building the edit', 55), ('studio:', 'Building the edit', 55),
+          ('speaker keyframes', 'Finding you in the frame', 30), ('generate', 'Generating the set', 40), ('scenes:', 'Building the edit', 55), ('studio:', 'Building the edit', 55), ('grid:', 'Building the edit', 55),
           ('story:', 'Building the edit', 55), ('creator:', 'Building the edit', 55), ('signature:', 'Building the edit', 55), ('cues:', 'Adding sound effects', 60),
           ('grade ', 'Colour grading', 62), ('snapshot', 'Making previews', 70), (' render ', 'Rendering the video', 80), ('rendered', 'Done', 100)]
 
