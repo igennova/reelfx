@@ -29,7 +29,7 @@ def make_edl(r):
     return edl
 
 
-DEFAULT_GRADE = {'studio': 'cinematic', 'creator': 'clean', 'keynote': 'cinematic', 'hype': 'cinematic'}
+DEFAULT_GRADE = {'creator': 'clean', 'keynote': 'cinematic', 'hype': 'cinematic'}
 
 
 def smart_cues(r, a, work):

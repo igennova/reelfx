@@ -120,7 +120,7 @@ In Claude Code you just say it:
 | Look | What it does | Command |
 |---|---|---|
 | **Signature** | Widescreen picture in a band, tall Anton captions rising in, red words, full-screen red title cards that wipe in on hero words and a white-then-black closing card | `reelfx signature clip.mp4 --words "FAILURE,CLOSER,GOAL"` |
-| **Studio** | Premium tech-creator edit: wide geometric type, clean subtitles brightening word by word, giant words behind your head, red-bar lower thirds, question headings, story-sticker card, warm grade, punch-ins | `reelfx studio clip.mp4 --words "MAC,MONITOR" --card "Which monitor for Mac?"` |
+| **Studio** | Premium tech-creator edit: wide geometric type, clean subtitles brightening word by word, giant words behind your head, red-bar lower thirds, question headings, story-sticker card, natural colour, punch-ins | `reelfx studio clip.mp4 --words "MAC,MONITOR" --card "Which monitor for Mac?"` |
 | **Scenes** | You're lifted into cinematic sets (local FLUX or your images) that change on hero words behind a glossy ribbon; paper-silhouette scene with serif headline; face-tracking HUD; arc text | `reelfx scenes clip.mp4 --words "SMART,AI"` |
 | **Story** | Storytime format: your clip in a floating card on a colour that shifts per chapter, receipts that slap on, typed lowercase captions with a cursor | `reelfx story clip.mp4 --proof dm.png@6` |
 | **Creator** | Hook title typed on, heavy outlined Montserrat captions, hero words in white boxes beside you with a flash and punch-in, yellow keywords, emoji pops | `reelfx creator clip.mp4 --words "SMART,CREATIVE"` |
@@ -199,7 +199,7 @@ How it works:
 - It measures the clip (brightness, blown highlights, colour cast), corrects it, then applies the look: teal shadows with warm highlights, skin protected, highlight roll-off.
 - When a person cutout exists, it grades the room slightly darker than the subject (a power window), so the speaker pops.
 - It finishes with vignette and grain.
-- `studio` defaults to `cinematic` and `creator` to `clean`.
+- `creator` defaults to `clean`; `keynote` and `hype` to `cinematic`; Studio and the rest stay ungraded unless you pass `--grade`.
 
 ## Styles
 

@@ -1,5 +1,5 @@
 """STUDIO look: premium tech-creator editing (wide geometric type, clean subtitles, words behind the head,
-red-bar lower thirds, question headings, a story-sticker card, warm cinematic grade, jump-cut punch-ins).
+red-bar lower thirds, question headings, a story-sticker card, natural colour (no grade), jump-cut punch-ins).
 
 Every hero moment becomes one designed element, chosen by what is being said:
   question sentence        -> big centred heading that blurs in letter by letter ("Is it color accurate?")
