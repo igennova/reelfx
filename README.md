@@ -26,7 +26,7 @@ Raw podcast clip in, finished vertical edit out. Every clip below was made by re
 <td align="center"><b>16:9 too</b><br><sub>Every template also exports<br>4:5 and 16:9 ↓</sub></td>
 </tr>
 <tr>
-<td align="center" colspan="3"><img src="docs/showcase/studio-mkbhd-169.webp" width="720" alt="Studio template in 16:9"><br><b>Studio</b> (16:9)<br><sub>giant words settle in behind the head as the camera pushes in, clean subtitles, lower thirds</sub></td>
+<td align="center" colspan="3"><img src="docs/showcase/studio-mkbhd-sets.webp" width="720" alt="Studio template in 16:9"><br><b>Studio</b> (16:9)<br><sub>giant words behind the head with a camera push, the room swapping to grid sets, clean subtitles, lower thirds</sub></td>
 </tr>
 </table>
 
@@ -102,7 +102,7 @@ To connect it, run `ant auth login` once, or set `ANTHROPIC_API_KEY`, or paste a
 | Look | What it does | Command |
 |---|---|---|
 | **Signature** | Widescreen picture in a band, tall Anton captions rising in, red words, full-screen red title cards that wipe in on hero words and a white-then-black closing card | `reelfx signature clip.mp4 --words "FAILURE,CLOSER,GOAL"` |
-| **Studio** | Premium tech-creator edit: wide geometric type, clean subtitles brightening word by word, giant words behind your head, red-bar lower thirds, question headings, story-sticker card, natural colour, punch-ins | `reelfx studio clip.mp4 --words "MAC,MONITOR" --card "Which monitor for Mac?"` |
+| **Studio** | Premium tech-creator edit: wide geometric type, clean subtitles brightening word by word, giant words behind your head with a camera push, the room swapping to animated grid sets in quiet moments, red-bar lower thirds, question headings, story-sticker card, natural colour, punch-ins | `reelfx studio clip.mp4 --words "MAC,MONITOR" --card "Which monitor for Mac?"` |
 | **Scenes** | You're lifted into cinematic sets (local FLUX or your images) that change on hero words behind a glossy ribbon; paper-silhouette scene with serif headline; face-tracking HUD; arc text | `reelfx scenes clip.mp4 --words "SMART,AI"` |
 | **Story** | Storytime format: your clip in a floating card on a colour that shifts per chapter, receipts that slap on, typed lowercase captions with a cursor | `reelfx story clip.mp4 --proof dm.png@6` |
 | **Creator** | Hook title typed on, heavy outlined Montserrat captions, hero words in white boxes beside you with a flash and punch-in, yellow keywords, emoji pops | `reelfx creator clip.mp4 --words "SMART,CREATIVE"` |

@@ -8,6 +8,8 @@ Every hero moment becomes one designed element, chosen by what is being said:
                               long words or ones right after another go beside the head as a callout. Gaps over ~7 s get filled
                               ("used my / MAC"), or a two-line callout beside the head ("Color / Accuracy")
   --card "TEXT" (or a viewer-question hook) -> an "Ask me a question" story sticker pops in
+  quiet stretches (3.8 s+ with no big word) -> the room swaps to a grid set (dark grid wall / perspective grid floor) behind
+                              the speaker, opened and closed with a circle wipe from the face; skipped on B-roll (no person in the cutout)
 
 Plan (editable): <work>/build/plan_studio.json - "elements" (type, t0, t1, text, kicker, sub, side), "zoom" (punch-ins).
 Delete it or pass --replan to regenerate."""
@@ -133,6 +135,15 @@ def plan(tl, dur, trk, W, words=None, card=None):
         a = next((x for x in S[1:3] if free(x[0]['t0'], x[0]['t0'] + 2.6)), S[0])[0]['t0'] if len(S) > 1 else 0.3
         els.append(dict(type='card', t0=round(a, 3), t1=round(min(a + 2.8, dur), 3), text=card))
     els.sort(key=lambda e: e['t0'])
+    # empty stretches (no big word, heading or sticker) -> the room swaps to an animated grid set for a few seconds
+    big = sorted((e['t0'], e['t1']) for e in els if e['type'] in ('behind', 'heading', 'card'))
+    marks = [(-1.0, 0.6)] + big + [(dur, dur + 1)]
+    sets = []
+    for (_, a), (b, _) in zip(marks, marks[1:]):
+        if b - a >= 3.8 and len(sets) < max(1, round(dur / 9)):
+            t0 = round(a + 0.5, 3)
+            sets.append(dict(type='set', t0=t0, t1=round(t0 + min(3.4, b - a - 0.9), 3), look=('wall', 'floor')[len(sets) % 2]))
+    els = sorted(els + sets, key=lambda e: e['t0'])
     # jump-cut punch-ins: alternate framing on sentence starts (wide / close), like a two-camera shoot
     zoom, z = [], 1.0
     for s in S[1:]:
@@ -152,6 +163,18 @@ def bright(cam, t, y0, y1, W, H):
         return 0.3
     a = np.frombuffer(raw, np.uint8).reshape(h, w)[max(0, int(y0 / H * h)):max(1, int(y1 / H * h))]
     return float(a.mean()) / 255 if a.size else 0.3
+
+
+def person(cut, t, W, H):
+    """Share of the frame the person cutout covers at time t (0 on B-roll, screen recordings, empty frames)."""
+    import subprocess
+    import numpy as np
+    w, h = 64, max(8, int(64 * H / W))
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-c:v', 'libvpx-vp9', '-ss', f'{t:.3f}', '-i', cut, '-frames:v', '1',
+                          '-vf', f'scale={w}:{h},format=rgba', '-f', 'rawvideo', '-'], capture_output=True).stdout
+    if len(raw) < w * h * 4:
+        return 0.0
+    return float((np.frombuffer(raw, np.uint8).reshape(h, w, 4)[:, :, 3] > 128).mean())
 
 
 def build(r, replan=False, captions=True, words=None, card=None):
@@ -182,6 +205,17 @@ def build(r, replan=False, captions=True, words=None, card=None):
       .cap {{ position:absolute; left:{round(W * 0.06)}px; right:{round(W * 0.06)}px; top:{round(H * (0.80 if port else 0.83))}px; text-align:center; z-index:20;
               font-weight:500; font-size:{round((44 if port else 40) * k)}px; letter-spacing:0.005em; text-shadow:0 2px 12px rgba(0,0,0,.55); }}
       .cap .w {{ color:rgba(255,255,255,.38); }}
+      .set {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; overflow:hidden; background:#0b0b0e; }}
+      .set .grid {{ position:absolute; left:-{round(240 * k)}px; top:-{round(240 * k)}px; width:{W + round(480 * k)}px; height:{H + round(480 * k)}px;
+                   background-image:linear-gradient(rgba(255,255,255,.17) 2px, transparent 2px), linear-gradient(90deg, rgba(255,255,255,.17) 2px, transparent 2px);
+                   background-size:{round(80 * k)}px {round(80 * k)}px; }}
+      .set .floor {{ position:absolute; left:-50%; width:200%; top:52%; height:110%; transform-origin:50% 0; transform:perspective({round(700 * k)}px) rotateX(72deg);
+                    background-image:linear-gradient(rgba(229,38,45,.55) 2px, transparent 2px), linear-gradient(90deg, rgba(255,255,255,.22) 2px, transparent 2px);
+                    background-size:{round(120 * k)}px {round(120 * k)}px; }}
+      .set .sky {{ position:absolute; inset:0; background:linear-gradient(180deg, #050507 0%, #0d0d12 50%, #1a0b0d 52%, #050507 100%); }}
+      .set .horizon {{ position:absolute; left:0; right:0; top:51.4%; height:{max(2, round(3 * k))}px; background:{RED}; box-shadow:0 0 {round(40 * k)}px {round(10 * k)}px rgba(229,38,45,.55); }}
+      .set .glow {{ position:absolute; inset:0; }}
+      .set .shade {{ position:absolute; inset:0; background:radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 45%, rgba(0,0,0,.7) 100%); }}
       .behind {{ position:absolute; left:0; width:{W}px; text-align:center; }}
       .behind .big {{ font-weight:800; line-height:0.92; letter-spacing:-0.02em; color:rgba(255,255,255,.96); white-space:nowrap; text-shadow:0 6px 40px rgba(0,0,0,.42), 0 2px 10px rgba(0,0,0,.25); }}
       .behind .in {{ display:inline-block; text-align:left; }}   /* the kicker sits on the word's left edge, clear of the head */
@@ -250,6 +284,23 @@ def build(r, replan=False, captions=True, words=None, card=None):
                    f'tl.fromTo("#e{i} .t, #e{i} .s", {{clipPath:"inset(0 100% 0 0)", x:-12}}, {{clipPath:"inset(0 0% 0 0)", x:0, duration:0.45, ease:"power3.out", stagger:0.08}}, {a + 0.1:.3f});',
                    f'tl.to("#e{i}", {{opacity:0, x:-20, duration:0.3, ease:"power2.in"}}, {z - 0.3:.3f});']
             sounds.append((a,) + cue(lib, 'click', i, 0.4, 0.3))
+        elif e['type'] == 'set':                       # the room swaps to a grid set behind the speaker (cutout stays on top)
+            cover = min(person(f'{A}/cutout.webm', t, W, H) for t in (a + 0.4, (a + z) / 2, z - 0.4))
+            if cover < 0.06:
+                log(f'studio: no person on screen at {a:.1f}s (B-roll?), skipping the background set'); continue
+            row = min(trk, key=lambda r: abs(r[0] - a - 0.4))
+            ox, oy = round(row[1]), round((row[2] + (row[4] if len(row) > 4 else row[2] + H * 0.15)) / 2)
+            glow = f'radial-gradient(circle at {ox}px {oy}px, rgba(229,38,45,.42) 0%, rgba(229,38,45,.12) 22%, rgba(0,0,0,0) 48%)'
+            if e.get('look') == 'floor':
+                inner = f'<div class="sky"></div><div class="floor"></div><div class="horizon"></div><div class="glow" style="background:{glow}"></div><div class="shade"></div>'
+                js.append(f'tl.fromTo("#e{i} .floor", {{backgroundPosition:"0px 0px"}}, {{backgroundPosition:"0px {round(120 * k * 6)}px", duration:{z - a:.3f}, ease:"none"}}, {a:.3f});')
+            else:
+                inner = f'<div class="grid"></div><div class="glow" style="background:{glow}"></div><div class="shade"></div>'
+                js.append(f'tl.fromTo("#e{i} .grid", {{x:0, y:0, scale:1.08}}, {{x:{-round(80 * k * 2)}, y:{-round(80 * k)}, scale:1, duration:{z - a:.3f}, ease:"none"}}, {a:.3f});')
+            body.append(f'      <div id="e{i}" {clip.format("set", 2)}>{inner}</div>')
+            js += [f'tl.fromTo("#e{i}", {{clipPath:"circle(0% at {ox}px {oy}px)"}}, {{clipPath:"circle(150% at {ox}px {oy}px)", duration:0.55, ease:"power3.inOut"}}, {a:.3f});',
+                   f'tl.to("#e{i}", {{clipPath:"circle(0% at {ox}px {oy}px)", duration:0.45, ease:"power3.in"}}, {z - 0.45:.3f});']
+            sounds.append((max(a - 0.05, 0),) + cue(lib, 'whoosh', i, 0.6, 0.25))
         elif e['type'] == 'card':
             row = min(trk, key=lambda r: abs(r[0] - a - 0.4))
             y = round((row[4] if len(row) > 4 else H * 0.4) + H * 0.01)
@@ -280,5 +331,5 @@ def build(r, replan=False, captions=True, words=None, card=None):
     body.append('      ' + project.audio_tags(sounds, dur))
     project.write(work, project.page(W, H, dur, css, '\n'.join(body), js), 'reelfx-studio')
     log(f'studio: {len(P["elements"])} elements ({", ".join(sorted({e["type"] for e in P["elements"]}))}), {len(P["zoom"])} punch-ins')
-    times = [0.4] + [e['t0'] + 0.7 for e in P['elements'][:8]] + [dur - 0.3]
+    times = [0.4] + [e['t0'] + (1.2 if e['type'] == 'set' else 0.7) for e in P['elements'][:10]] + [dur - 0.3]
     return sorted({round(min(max(t, 0.1), dur - 0.1), 2) for t in times})
