@@ -184,7 +184,8 @@ def build(r, replan=False, captions=True, words=None, card=None):
       .cap .w {{ color:rgba(255,255,255,.38); }}
       .behind {{ position:absolute; left:0; width:{W}px; text-align:center; }}
       .behind .big {{ font-weight:800; line-height:0.92; letter-spacing:-0.02em; color:rgba(255,255,255,.96); white-space:nowrap; text-shadow:0 6px 40px rgba(0,0,0,.42), 0 2px 10px rgba(0,0,0,.25); }}
-      .behind .kick {{ font-weight:500; font-size:{round(46 * k)}px; color:rgba(255,255,255,.92); margin-bottom:{round(6 * k)}px; text-shadow:0 2px 14px rgba(0,0,0,.5); }}
+      .behind .in {{ display:inline-block; text-align:left; }}   /* the kicker sits on the word's left edge, clear of the head */
+      .behind .kick {{ padding-left:0.2em; font-weight:500; font-size:{round(46 * k)}px; color:rgba(255,255,255,.92); margin-bottom:{round(6 * k)}px; text-shadow:0 2px 14px rgba(0,0,0,.5); }}
       .callout {{ position:absolute; z-index:18; font-weight:600; font-size:{round((64 if port else 58) * k)}px; line-height:1.05; text-shadow:0 4px 24px rgba(0,0,0,.45); }}
       .heading {{ position:absolute; left:{round(W * 0.05)}px; right:{round(W * 0.05)}px; top:{round(H * (0.40 if port else 0.40))}px; text-align:center; z-index:22;
                   font-weight:600; line-height:1.08; text-shadow:0 4px 30px rgba(0,0,0,.55); }}
@@ -209,12 +210,12 @@ def build(r, replan=False, captions=True, words=None, card=None):
             row = min(trk, key=lambda r: abs(r[0] - a - 0.4))
             head_top, neck = row[2], row[4] if len(row) > 4 else row[2] + H * 0.15
             fs = round(min(W * 0.80 / max(len(e['text']) * 0.92, 1), H * 0.24))   # Unbounded 800 is wide; leave room for the push
-            top = max(round(head_top + (neck - head_top) * 0.15 - fs * 0.55), round(H * 0.04))
+            top = max(round(head_top + (neck - head_top) * 0.15 - fs * 0.55), round(H * 0.04) + (round(60 * k) if e.get('kicker') else 0))   # the kicker line stays in frame
             kick = f'<div class="kick u">{html.escape(e.get("kicker", ""))}</div>' if e.get('kicker') else ''
             ink = '' if bright(f'{A}/cam.mp4', a + 0.5, top, top + fs, W, H) < 0.62 else ';color:#141416;text-shadow:none'   # bright wall -> dark letters
             if kick and ink:
                 kick = kick.replace('class="kick u"', 'class="kick u" style="color:#141416;text-shadow:none"')
-            body.append(f'      <div id="e{i}" {clip.format("behind u", 3 + i % 2)} style="top:{top - (round(52 * k) if kick else 0)}px{ink}">{kick}<div class="big" style="font-size:{fs}px{ink}">{html.escape(e["text"])}</div></div>')
+            body.append(f'      <div id="e{i}" {clip.format("behind u", 3 + i % 2)} style="top:{top - (round(52 * k) if kick else 0)}px{ink}"><div class="in">{kick}<div class="big" style="font-size:{fs}px{ink}">{html.escape(e["text"])}</div></div></div>')
             ox, oy = round(W / 2 + (row[1] - W / 2) * 0.5), round((head_top + neck) / 2)   # push in toward the face, kept near the centre so the word stays in frame
             js += [f'tl.fromTo("#e{i} .big", {{opacity:0, scale:1.45, y:{round(40 * k)}, filter:"blur(16px)"}}, {{opacity:1, scale:1, y:0, filter:"blur(0px)", duration:0.7, ease:"expo.out"}}, {a:.3f});',
                    f'tl.fromTo("#e{i} .kick", {{opacity:0, y:14, filter:"blur(6px)"}}, {{opacity:1, y:0, filter:"blur(0px)", duration:0.45, ease:"power3.out"}}, {a + 0.18:.3f});',

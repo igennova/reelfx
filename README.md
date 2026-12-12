@@ -23,11 +23,14 @@ Raw podcast clip in, finished vertical edit out. Every clip below was made by re
 <tr>
 <td align="center"><img src="docs/showcase/glass.webp" width="240" alt="Glass template"><br><b>Glass</b><br><sub>frosted glass, shatter transition</sub></td>
 <td align="center"><img src="docs/showcase/papercut.webp" width="240" alt="Paper Cut template"><br><b>Paper Cut</b><br><sub>paper collage, scissor cuts</sub></td>
-<td align="center"><img src="docs/showcase/studio.webp" width="240" alt="Studio template"><br><b>Studio</b><br><sub>words behind your head, camera push</sub></td>
+<td align="center"><b>16:9 too</b><br><sub>Every template also exports<br>4:5 and 16:9 ↓</sub></td>
+</tr>
+<tr>
+<td align="center" colspan="3"><img src="docs/showcase/studio.webp" width="720" alt="Studio template in 16:9"><br><b>Studio</b> (16:9)<br><sub>giant words settle in behind the head as the camera pushes in, clean subtitles, lower thirds</sub></td>
 </tr>
 </table>
 
-<sub>Showcase clips use short excerpts of public podcast interviews (The Joe Rogan Experience, Mark Zuckerberg) to demonstrate the editing styles, plus the author's own footage. All rights to the original footage belong to their owners.</sub>
+<sub>Showcase clips use short excerpts of public videos (The Joe Rogan Experience, Mark Zuckerberg, Marques Brownlee) to demonstrate the editing styles. All rights to the original footage belong to their owners.</sub>
 
 ## Quick start
 
