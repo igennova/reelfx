@@ -26,7 +26,7 @@ Raw podcast clip in, finished vertical edit out. Every clip below was made by re
 <td align="center"><b>16:9 too</b><br><sub>Every template also exports<br>4:5 and 16:9 ↓</sub></td>
 </tr>
 <tr>
-<td align="center" colspan="3"><img src="docs/showcase/studio.webp" width="720" alt="Studio template in 16:9"><br><b>Studio</b> (16:9)<br><sub>giant words settle in behind the head as the camera pushes in, clean subtitles, lower thirds</sub></td>
+<td align="center" colspan="3"><img src="docs/showcase/studio-mkbhd-169.webp" width="720" alt="Studio template in 16:9"><br><b>Studio</b> (16:9)<br><sub>giant words settle in behind the head as the camera pushes in, clean subtitles, lower thirds</sub></td>
 </tr>
 </table>
 
