@@ -10,8 +10,7 @@ Claude and other AI agents can drive it if you have them, but you don't need the
 
 ## Watch the launch video
 
-<p align="center"><a href="https://github.com/igennova/reelfx/raw/main/docs/reelfx-launch.mp4"><img src="docs/showcase/launch-teaser.webp" width="820" alt="reelfx launch video: a kid hits a token limit, the problem gets kicked away, and the templates spin past on a 3D ring"></a><br>
-<a href="https://github.com/igennova/reelfx/raw/main/docs/reelfx-launch.mp4"><b>▶ Watch the full launch video (28 s, with sound)</b></a></p>
+https://github.com/user-attachments/assets/9f226822-6abb-4426-ab24-d3e97cd168fc
 
 <sub>Made with reelfx and HyperFrames. Voice: ElevenLabs. Music: "Product Launch" by Viacheslav Starostin (Pixabay).</sub>
 
