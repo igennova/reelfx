@@ -272,7 +272,7 @@ def build(r, replan=False, captions=True, words=None, palette=None):
     for i, wd in enumerate(P.get('words', [])):
         a, z = wd['t0'], wd['t1']
         n = max(len(wd['text']), 1)
-        hx, ht, _, _, hn = head(a + 0.3)
+        _, hx, ht, _, hn = head(a + 0.3)
         if wd.get('place') == 'behind':
             fs = min(H * (0.15 if port else 0.24), W * 0.92 / (n * 0.74))
             top = max(ht - fs * 0.55, H * 0.02)
@@ -336,7 +336,7 @@ def build(r, replan=False, captions=True, words=None, palette=None):
         f = min(int(t * 8), len(hbox) - 1) if hbox else -1
         if f >= 0 and hbox[f]:
             return hbox[f]
-        hx, ht, hw, _, hn = head(t)
+        _, hx, ht, _, hn = head(t)
         return [hx, ht, hx - W * 0.14, hx + W * 0.14, ht + W * 0.36]
     for i, dd in enumerate(P.get('doodles', [])):
         if dd['name'] not in DOODLES:
