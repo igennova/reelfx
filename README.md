@@ -58,15 +58,21 @@ This opens a CapCut-style editor in your browser at `http://127.0.0.1:8765`.
 4. Choose the format, colour grade, captions and smart SFX/VFX.
 5. Export, and download the MP4.
 
-**Categories:** All · Captions · Cinematic · Viral · Party · Story · 3D.
+**Templates come in two kinds:**
+- **⚡ Fast edits (2D):** Captions & Effects, Creator, Signature, Story. They never cut you out of the background, so they export in a fraction of the time.
+- **Pro edits (cutout & 3D):** Hype, Keynote, Doodle, Glass, Paper Cut, Studio, Scenes, Punchy. They cut you out for words behind your head and 3D scenes, so they take longer.
+
+**Categories:** All · Captions · Cinematic · Viral · Party · Story.
 
 **Effects on any part:** open the **Effects** tab, then drag on the timeline under your video to select a part (or leave it empty for the whole video), and tap an effect. It appears as a coloured bar you can delete.
 - **Text styles (18):** bold karaoke, cinema, creator, studio, signature, story, neon, pop pills, boxed, highlight, sudden zoom, bounce, colour box, slide in, typewriter, glitch, gradient, outline
-- **Glow & 3D:** neon outline, aura, echo trail, focus blur, background colour, X-ray look, DNA helix 3D, word coil 3D
+- **Glow** (cuts you out, slower): neon outline, aura, echo trail, focus blur, background colour
 - **Overlays:** confetti, light leak, fire, glitch, speed lines, explosion
 - **Motion:** punch zoom, shake
 - **Look:** black-and-white
 - **Title:** your own text
+
+**Sounds and VFX tabs:** browse your own sound and overlay library (every folder you added with `reelfx library add`), listen or watch, then click to add one at the playhead or drag it onto the timeline.
 
 These run on the **Captions & Effects** template: your full video, no cuts unless you switch them on. From the terminal: `reelfx custom clip.mp4 --captions-style neon` or `--edits edits.json`.
 

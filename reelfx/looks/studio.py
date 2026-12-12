@@ -61,7 +61,9 @@ def plan(tl, dur, trk, W, words=None, card=None):
             continue
         nxt = ws[k + 1] if k + 1 < len(ws) and ws[k + 1]['t0'] - w['t1'] < 0.6 else None
         prv = ws[k - 1] if k and w['t0'] - ws[k - 1]['t1'] < 0.6 and not ws[k - 1]['w'].rstrip()[-1:] in '.,?!' else None
-        if num.isdigit():                                   # a bare number needs a unit after it or a name before it
+        if nxt and clean(nxt['w']).lower() in ('plus', 'more') and k + 2 < len(ws):   # "15 plus years" -> "15+ Years"
+            num, nxt = num + '+', ws[k + 2]
+        if num.rstrip('+').isdigit():                       # a bare number needs a unit after it or a name before it
             if nxt and ok(clean(nxt['w'])) and not nxt['w'].strip()[:1].isupper() and not w['w'].rstrip()[-1:] in '.,?!':
                 text = f"{num} {clean(nxt['w'])}"
             elif prv and ok(clean(prv['w'])):

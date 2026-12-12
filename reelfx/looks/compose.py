@@ -76,7 +76,9 @@ def build(r, edits, captions=True):
             c, h, j = textfx.render(style, gs, W, H, keys, prefix=f'tx{n}', dur_end=dur, track=60 + n * 2, stops=stops)
             css.append(c); body += ['      ' + x for x in h]; js += j
     # other segments
-    vfx, used = [], {}
+    vfx, used, lib_sfx = [], {}, []
+    _lib = {}
+    LIB = lambda: _lib.setdefault('m', library.by_key())
     for i, s in enumerate(segs):
         a, z = s['t0'], s['t1']
         if s['type'] == 'zoom':
@@ -120,6 +122,14 @@ def build(r, edits, captions=True):
             js += [f'tl.fromTo("#tt{i}", {{opacity:0, scale:1.4, filter:"blur(10px)"}}, {{opacity:1, scale:1, filter:"blur(0px)", duration:0.3, ease:"power3.out"}}, {a:.3f});',
                    f'tl.to("#tt{i}", {{opacity:0, duration:0.2}}, {max(z - 0.2, a):.3f});']
             sounds.append((a, snd['click'], 0.3, 0.4))
+        elif s['type'] == 'sfx':                          # a sound picked from your library in the app
+            it = LIB().get(s.get('lib'))
+            if it and it['kind'] == 'sfx':
+                lib_sfx.append(dict(t=a, path=it['path'], len=min(z - a, 6), vol=float(s.get('vol', 0.4))))
+        elif s['type'] == 'overlay' and s.get('lib'):        # a VFX clip picked from your library in the app
+            it = LIB().get(s['lib'])
+            if it and it['kind'] == 'vfx':
+                vfx.append(dict(t=a, dur=z - a, path=it['path'], blend=it.get('blend') or 'screen', query=it['id']))
         elif s['type'] == 'overlay':
             q = s.get('query', 'light leak')
             res = [x for x in library.search(q, 'vfx', n=6) if x.get('blend') in ('screen', 'alpha')]
@@ -164,9 +174,9 @@ def build(r, edits, captions=True):
         body.append(f'      <script>window.FX = {json.dumps(cfg)};</script>\n      <script type="module" src="assets/fx/{three}.js"></script>')
     body.append('      ' + project.audio_tags(sounds, dur))
     project.write(work, project.page(W, H, dur, '\n'.join(css), '\n'.join(body), js), 'reelfx-custom')
-    if vfx:                                             # overlays (and their matching sounds) through the cue layer
+    if vfx or lib_sfx:                                  # overlays (and their matching sounds) and library sounds through the cue layer
         from .. import cues
-        edl = dict(vfx=vfx, sfx=[dict(t=v['t'], path=v['sfx']['path'], builtin=v['sfx'].get('builtin')) for v in vfx if v.get('sfx')])
+        edl = dict(vfx=vfx, sfx=[dict(t=v['t'], path=v['sfx']['path'], builtin=v['sfx'].get('builtin')) for v in vfx if v.get('sfx')] + lib_sfx)
         cues.inject(work, W, H, dur, edl)
     log(f'custom: captions {edits.get("captions", "none")}, {len(segs)} effects ({", ".join(sorted({s["type"] for s in segs})) or "-"})')
     times = [0.5] + [s['t0'] + min(0.4, (s['t1'] - s['t0']) / 2) for s in segs[:6]] + [dur * 0.5, dur - 0.3]

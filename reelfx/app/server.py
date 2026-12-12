@@ -16,7 +16,9 @@ PROJ = os.path.join(HOME, 'projects')
 PREV = os.path.join(HOME, 'previews')
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
 
-# id, name, command, what it is for (Claude reads this too), options the panel shows, default format
+# id, name, command, what it is for (Claude reads this too), options the panel shows, default format.
+# FAST: 2D looks that never cut you out of the background, so they render in a fraction of the time.
+FAST = {'custom', 'creator', 'signature', 'story'}
 TEMPLATES = [
     dict(id='custom', name='Captions & Effects', cmd=['custom'], desc='Your full video with a caption style, plus any effects you drag onto parts of it: text styles, confetti, zoom, B&W, titles. No cuts unless you ask.', opts=[], fmt='9:16', tag='Custom', cats=['captions', 'party']),
     dict(id='keynote', name='Keynote', cmd=['keynote'], desc='Cinematic product-film edit: graded shots with letterbox and flares, big serif words behind the head, the speaker over live motion graphics, an orange 3D word spiral, name lower third, counting numbers. Founders, tech, interviews.', opts=['words', 'palette'], palettes=['ember', 'ion', 'mono'], fmt='9:16', tag='Skill', cats=['cinematic']),
@@ -29,13 +31,6 @@ TEMPLATES = [
     dict(id='story', name='Story', cmd=['story'], desc='Storytime: your clip in a floating card on a colour that shifts per chapter, receipts/screenshots slap on, typed captions. Stories with proof.', opts=['palette'], palettes=['royal', 'sunset', 'mint', 'mono'], fmt='9:16', tag='Storytime', cats=['story']),
     dict(id='creator', name='Creator', cmd=['creator'], desc='Energetic: hook title, outlined captions, white-box hero words beside you, yellow keywords, emoji. Fast opinions, explainers, Hinglish talk.', opts=['words', 'hook'], fmt='9:16', tag='Viral', cats=['viral']),
     dict(id='signature', name='Signature', cmd=['signature'], desc='Motivational: picture band, tall Anton captions, red words, full-screen red title cards on key words. Slow, reflective lines.', opts=['words'], fmt='9:16', tag='Motivational', cats=['cinematic', 'story']),
-    dict(id='cinematic', name='Split World', cmd=['fx', 'split'], desc='Two worlds behind you (warm vs neon) split by a glowing seam, cinematic titles, letterbox. "X vs Y" contrasts.', opts=['words'], fmt='4:5', tag='3D', cats=['cinematic', '3d']),
-    dict(id='chrome', name='Chrome Timeline', cmd=['fx', 'timeline'], desc='A twisted chrome pipe behind you, every word a milestone, hero words slam in as chrome. Stories, timelines, big claims.', opts=['words'], fmt='16:9', tag='3D', cats=['3d', 'viral']),
-    dict(id='hyperjump', name='Warp Tunnel', cmd=['fx', 'warp'], desc='The room flashes away and you jump through a light tunnel on each key word. Sci-fi energy, hooks.', opts=['words'], fmt='9:16', tag='3D', cats=['3d', 'party', 'viral']),
-    dict(id='helix', name='DNA Helix', cmd=['fx', 'helix'], desc='Ribbons of light twist around you over a nebula, surge on key words. Science, tech, identity.', opts=['words'], fmt='9:16', tag='3D', cats=['3d']),
-    dict(id='glow', name='Word Coil', cmd=['fx', 'coil'], desc='A glowing spiral made of your own words winds around you. Short dense quotes.', opts=[], fmt='9:16', tag='3D', cats=['3d', 'party']),
-    dict(id='xray', name='Skeleton X-ray', cmd=['fx', 'xray'], desc='A scanner sweep turns you into an X-ray with a skeleton that follows your pose. Health, "inside" topics, fun.', opts=['words'], fmt='9:16', tag='3D', cats=['3d', 'party']),
-    dict(id='invisible', name='Invisible', cmd=['fx', 'invisible'], desc='You dissolve into a refracting ghost over the empty room and come back. Needs a camera on a stand.', opts=['words'], fmt='9:16', tag='3D', cats=['3d']),
     dict(id='punchy', name='Punchy', cmd=['clean'], desc='Giant word behind your head, bold karaoke captions, punch-ins. Any talking head.', opts=[], fmt='9:16', tag='Classic', cats=['viral', 'captions']),
 ]
 BY_ID = {t['id']: t for t in TEMPLATES}
@@ -177,6 +172,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send_file(os.path.join(STATIC, os.path.basename(p)))
             if p == '/api/templates':
                 return self.send_json([dict(id=t['id'], name=t['name'], desc=t['desc'], opts=t['opts'], fmt=t['fmt'], tag=t['tag'], cats=t.get('cats', []), palettes=t.get('palettes'),
+                                            speed='fast' if t['id'] in FAST else 'pro',
                                             preview=f'/preview/{t["id"]}.mp4' if os.path.exists(os.path.join(PREV, t['id'] + '.mp4')) else None) for t in TEMPLATES])
             if p.startswith('/fonts/'):
                 return self.send_file(os.path.join(PKG, 'assets', 'fonts', os.path.basename(unquote(p))))
@@ -184,6 +180,17 @@ class H(BaseHTTPRequestHandler):
                 return self.send_file(os.path.join(PREV, 'fx', os.path.basename(unquote(p))))
             if p.startswith('/preview/'):
                 return self.send_file(os.path.join(PREV, os.path.basename(unquote(p))))
+            if p == '/api/library':                             # your SFX / VFX folders, for the Sounds and VFX tabs
+                from .. import library
+                kind = parse_qs(u.query).get('kind', ['sfx'])[0]
+                items = [x for x in library.index() if x['kind'] == kind and x.get('path')]
+                name = lambda x: re.sub(r'[-_]+', ' ', os.path.splitext(os.path.basename(x['path']))[0].replace('.norm', '')).strip()
+                return self.send_json([dict(key=library.key(x), name=name(x), folder=os.path.basename(os.path.dirname(x['path'])),
+                                            blend=x.get('blend'), license=x.get('license'), url=f'/lib/{library.key(x)}') for x in items])
+            if p.startswith('/lib/'):                           # only files that are in the library index
+                from .. import library
+                it = library.by_key().get(os.path.basename(p))
+                return self.send_file(it['path']) if it else self.send_json({'error': 'not in the library'}, 404)
             if p == '/api/fxpreviews':
                 d = os.path.join(PREV, 'fx')
                 return self.send_json(sorted(f[:-4] for f in os.listdir(d) if f.endswith('.mp4')) if os.path.isdir(d) else [])

@@ -106,6 +106,16 @@ def index():
     return items
 
 
+def key(item):
+    """A short stable id for an asset (the app lists and plays assets by key, never by raw path)."""
+    import hashlib
+    return hashlib.sha1((item.get('path') or item['id']).encode()).hexdigest()[:12]
+
+
+def by_key(items=None):
+    return {key(x): x for x in (items if items is not None else index()) if x.get('path')}
+
+
 def _guess_license(d):
     txt = ' '.join(open(f, errors='ignore').read(600) for f in glob.glob(os.path.join(d, 'README.md')))
     return 'Pixabay Content License' if 'Pixabay' in txt else 'see ' + d

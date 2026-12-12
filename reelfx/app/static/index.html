@@ -59,6 +59,19 @@
   .tthumb video { filter:grayscale(1) contrast(1.05); transition:filter .2s; }
   .tcard:hover .tthumb video, .tcard.sel .tthumb video { filter:none; }
   .tname { font-weight:600; font-size:12.5px; margin-top:7px; }
+  .sechead { padding:14px 12px 0; }
+  .sechead b { font-size:12.5px; font-weight:650; }
+  .sechead small { display:block; color:var(--faint); font-size:11.5px; margin-top:2px; }
+  .speed { position:absolute; left:6px; top:6px; z-index:2; font-size:10px; font-weight:700; letter-spacing:.02em; padding:2px 6px; border-radius:99px; background:rgba(0,0,0,.72); color:#fafafa; border:1px solid rgba(255,255,255,.18); }
+  .speed.fast { background:#fafafa; color:#000; border-color:#fafafa; }
+  .libsearch { width:100%; margin:0 0 10px; }
+  .snd { display:flex; align-items:center; gap:8px; padding:7px 8px; border:1px solid var(--line); border-radius:9px; margin-bottom:6px; cursor:grab; background:none; width:100%; text-align:left; color:var(--text); }
+  .snd:hover { border-color:var(--line2); }
+  .snd .pl { flex:none; width:26px; height:26px; border-radius:50%; border:1px solid var(--line2); background:none; color:var(--text); cursor:pointer; font-size:11px; }
+  .snd span { flex:1; min-width:0; }
+  .snd b { display:block; font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .snd small { display:block; font-size:11px; color:var(--faint); }
+  .snd .add { flex:none; font-size:11.5px; color:var(--muted); }
   .ttag { font-size:11px; color:var(--faint); }
 
   .fxsec { padding:4px 12px 16px; }
@@ -247,20 +260,31 @@
 
 <div class="app">
   <aside class="pane l">
-    <div class="lhead"><div class="seg"><button class="on" id="libTpl" onclick="libTab('tpl')">Templates</button><button id="libFx" onclick="libTab('fx')">Effects</button></div></div>
+    <div class="lhead"><div class="seg"><button class="on" id="libTpl" onclick="libTab('tpl')">Templates</button><button id="libFx" onclick="libTab('fx')">Effects</button><button id="libSfx" onclick="libTab('sfx')">Sounds</button><button id="libVfx" onclick="libTab('vfx')">VFX</button></div></div>
     <div id="paneTpl" class="scroll">
       <div class="filters" id="cats"></div>
+      <div class="sechead"><b>⚡ Fast edits · 2D</b><small>No background cutout, so they export in a fraction of the time.</small></div>
       <div class="tgrid" id="grid"></div>
+      <div class="sechead"><b>Pro edits · cutout &amp; 3D</b><small>Cut you out of the background for words behind your head and 3D scenes. Slower to export.</small></div>
+      <div class="tgrid" id="gridPro"></div>
     </div>
     <div id="paneFx" class="scroll" style="display:none">
       <div class="target" id="fxTarget">Applies to the <b>whole video</b>. Drag on the timeline to pick a part.</div>
       <div class="fxsec">
         <div class="label">Text style</div><div class="fxg" id="fxText"></div>
-        <div class="label">Glow &amp; 3D</div><div class="fxg" id="fxGlow"></div>
+        <div class="label">Glow <small style="text-transform:none;letter-spacing:0;font-weight:500">· cuts you out, slower</small></div><div class="fxg" id="fxGlow"></div>
         <div class="label">Overlays</div><div class="fxg" id="fxOver"></div>
         <div class="label">Motion &amp; look</div><div class="fxg" id="fxMotion"></div>
         <div class="label">Title</div><div class="inl"><input type="text" id="titleIn" placeholder="e.g. DAY 1"><button class="btn" onclick="addTitle()">Add</button></div>
       </div>
+    </div>
+    <div id="paneSfx" class="scroll" style="display:none">
+      <div class="target">Click a sound to add it at the playhead (or the selected part), or drag it onto the timeline. ▶ to listen.</div>
+      <div class="fxsec"><input type="text" class="libsearch" id="sfxQ" placeholder="Search sounds… (whoosh, pop, click)" oninput="renderSfx()"><div id="sfxList"></div></div>
+    </div>
+    <div id="paneVfx" class="scroll" style="display:none">
+      <div class="target">Click an overlay to put it on the selected part (or 2.5 s at the playhead), or drag it onto the timeline.</div>
+      <div class="fxsec"><input type="text" class="libsearch" id="vfxQ" placeholder="Search VFX… (glitch, light, fire)" oninput="renderVfx()"><div class="fxg" id="vfxList"></div></div>
     </div>
   </aside>
 
@@ -348,18 +372,18 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const S = { project:null, templates:[], tpl:null, format:'9:16', words:[], job:null, analyzed:false, claude:false, cat:'all', sel:null, segs:[], baseCap:'bold', timed:[] };
-const CATS = [['all','All'],['captions','Captions'],['cinematic','Cinematic'],['viral','Viral'],['party','Party'],['story','Story'],['3d','3D']];
+const CATS = [['all','All'],['captions','Captions'],['cinematic','Cinematic'],['viral','Viral'],['party','Party'],['story','Story']];
 const TEXT = [['bold','Bold karaoke','yellow word'],['cinema','Cinema','film subtitles'],['creator','Creator','outline + white box'],['studio','Studio','clean wide'],
   ['signature','Signature','Anton + red'],['story','Story','typed + cursor'],['neon','Neon','party glow'],['pop','Pop pills','party colours'],
   ['boxed','Boxed','black box'],['highlight','Highlight','moving pill'],['zoom','Sudden zoom','one word slams'],['bounce','Bounce','words drop in'],
   ['colorbox','Colour box','bg changes'],['slide','Slide in','words fly in'],['typewriter','Typewriter','letter by letter'],['glitch','Glitch','RGB split'],
   ['gradient','Gradient','colour shimmer'],['outline','Outline','hollow → filled']];
 const GLOW = [['neon','Neon outline','glowing edge'],['aura','Aura','glow behind you'],['echo','Echo trail','ghost copies'],['focus','Focus blur','bg blurs'],
-  ['bgcolor','Background','swap the room'],['xray','X-ray','glowing negative'],['helix','DNA helix','3D ribbons'],['coil','Word coil','3D word spiral']];
+  ['bgcolor','Background','swap the room']];
 const OVER = [['confetti','Confetti'],['light leak','Light leak'],['fire','Fire'],['glitch','Glitch'],['speed lines','Speed lines'],['explosion','Explosion']];
 const MOTION = [['zoom','Punch zoom','push in'],['shake','Shake','impact'],['bw','Black & white','mood']];
 const COL = new Proxy({}, { get: () => '#e5e5e5' });   // monochrome UI: every effect tag is the same light grey
-const ICON = { hype:'✸', keynote:'◐', doodle:'✎', glass:'◈', papercut:'✂', custom:'✦', studio:'◆', scenes:'▣', story:'▤', creator:'⚡', signature:'■', cinematic:'◐', chrome:'◎', hyperjump:'✶', helix:'≋', glow:'◌', xray:'☍', invisible:'◇', punchy:'●' };
+const ICON = { hype:'✸', keynote:'◐', doodle:'✎', glass:'◈', papercut:'✂', custom:'✦', studio:'◆', scenes:'▣', story:'▤', creator:'⚡', signature:'■', punchy:'●' };
 
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
@@ -369,15 +393,43 @@ async function api(path, body) {
 }
 const fmtT = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
-function libTab(t) { $('paneFx').style.display = t === 'fx' ? '' : 'none'; $('paneTpl').style.display = t === 'tpl' ? '' : 'none';
-  $('libFx').classList.toggle('on', t === 'fx'); $('libTpl').classList.toggle('on', t === 'tpl'); }
+function libTab(t) {
+  for (const [k, pane, btn] of [['tpl','paneTpl','libTpl'],['fx','paneFx','libFx'],['sfx','paneSfx','libSfx'],['vfx','paneVfx','libVfx']]) {
+    $(pane).style.display = t === k ? '' : 'none'; $(btn).classList.toggle('on', t === k); }
+  if (t === 'sfx' && !LIB.sfx) loadLib('sfx'); if (t === 'vfx' && !LIB.vfx) loadLib('vfx');
+}
+// your SFX / VFX library folders (reelfx library add <folder>), served by key
+const LIB = {};
+async function loadLib(kind) { try { LIB[kind] = await api('/api/library?kind=' + kind); } catch (e) { LIB[kind] = []; } kind === 'sfx' ? renderSfx() : renderVfx(); }
+const libMatch = (x, q) => !q || (x.name + ' ' + x.folder).toLowerCase().includes(q.toLowerCase().trim());
+const esc = (v) => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let AUD = null;
+function playLib(url, ev) { ev.stopPropagation(); if (AUD) { AUD.pause(); if (AUD.dataset.u === url) { AUD = null; return; } } AUD = new Audio(url); AUD.dataset.u = url; AUD.play().catch(() => {}); }
+function atHead(len) { const t = $('srcVid').currentTime || 0, d = dur(); const a = Math.max(0, Math.min(t, d - len)); return [a, Math.min(d, a + len)]; }
+function addLib(key) { const sp = FXS[key]; if (!sp || !S.project) return; addSeg({...sp}, S.sel || atHead(sp.type === 'sfx' ? 2 : 2.5)); }
+function renderSfx() {
+  const items = (LIB.sfx || []).filter(x => libMatch(x, $('sfxQ').value));
+  items.forEach(x => FXS['lib_' + x.key] = {type:'sfx', lib:x.key, label:'♪ ' + esc(x.name)});
+  $('sfxList').innerHTML = LIB.sfx ? (items.map(x => `<div class="snd fxc" data-fx="lib_${x.key}" onclick="addLib('lib_${x.key}')">
+      <button class="pl" onclick="playLib('${x.url}', event)">▶</button><span><b>${esc(x.name)}</b><small>${esc(x.folder)}</small></span><span class="add">+ Add</span></div>`).join('')
+    || '<div class="muted">No sounds match. Add your own folder: <code>reelfx library add ~/my-sfx</code></div>') : '<div class="muted">Loading…</div>';
+}
+function renderVfx() {
+  const items = (LIB.vfx || []).filter(x => libMatch(x, $('vfxQ').value));
+  items.forEach(x => FXS['lib_' + x.key] = {type:'overlay', lib:x.key, label:'✦ ' + esc(x.name)});
+  $('vfxList').innerHTML = LIB.vfx ? (items.map(x => `<button class="fxc" data-fx="lib_${x.key}" onclick="addLib('lib_${x.key}')" onmouseenter="this.querySelector('video')?.play().catch(()=>{})" onmouseleave="this.querySelector('video')?.pause()">
+      <div class="th"><video muted loop playsinline preload="metadata" src="${x.url}#t=0.5"></video></div><b>${esc(x.name)}</b><small>${esc(x.folder)}</small></button>`).join('')
+    || '<div class="muted">No VFX match. Add your own folder: <code>reelfx library add ~/my-vfx</code></div>') : '<div class="muted">Loading…</div>';
+}
 async function loadTemplates() {
   S.templates = await api('/api/templates');
-  $('grid').innerHTML = S.templates.map(t => `
+  const card = t => `
     <div class="tcard" data-id="${t.id}" onclick="selectTpl('${t.id}')">
-      <div class="tthumb">${t.preview ? `<video muted loop playsinline preload="metadata" src="${t.preview}#t=1"></video>` : `<span style="color:#fafafa;font-size:22px">${ICON[t.id] || '✦'}</span>`}</div>
+      <div class="tthumb"><span class="speed ${t.speed === 'fast' ? 'fast' : ''}">${t.speed === 'fast' ? '⚡ Fast' : 'Slower'}</span>${t.preview ? `<video muted loop playsinline preload="metadata" src="${t.preview}#t=1"></video>` : `<span style="color:#fafafa;font-size:22px">${ICON[t.id] || '✦'}</span>`}</div>
       <div class="tname">${t.name}</div><div class="ttag">${t.tag}</div>
-    </div>`).join('');
+    </div>`;
+  $('grid').innerHTML = S.templates.filter(t => t.speed === 'fast').map(card).join('');
+  $('gridPro').innerHTML = S.templates.filter(t => t.speed !== 'fast').map(card).join('');
   document.querySelectorAll('.tcard').forEach(c => { const v = c.querySelector('video'); if (!v) return;
     c.onmouseenter = () => v.play().catch(() => {}); c.onmouseleave = () => v.pause(); });
   renderCats();
