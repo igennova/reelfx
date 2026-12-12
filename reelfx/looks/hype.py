@@ -192,8 +192,7 @@ def build(r, replan=False, captions=True, words=None, palette=None):
       .hl .t {{ display:inline-block; font-family:"Unbounded", sans-serif; font-weight:900; line-height:1; letter-spacing:-0.01em;
                background:linear-gradient(180deg, #ffffff 0%, #e4efff 30%, #8fb6ff 48%, #2e5fd0 53%, #b9d2ff 70%, #ffffff 100%);
                -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
-               -webkit-text-stroke:{max(1, round(2 * k))}px rgba(10,24,70,.55);
-               filter:drop-shadow(0 {round(6 * k)}px {round(16 * k)}px rgba(0,10,40,.55)); }}
+               filter:drop-shadow(0 0 {max(1, round(2 * k))}px rgba(10,24,70,.8)) drop-shadow(0 {round(6 * k)}px {round(16 * k)}px rgba(0,10,40,.55)); }}
       .bd {{ position:absolute; left:0; width:{W}px; text-align:center; }}
       .bd .ln {{ display:block; }}
       .bd .w {{ display:inline-block; margin:0 0.1em; font-family:"Anton", sans-serif; line-height:0.92; color:{pal["body"]}; letter-spacing:0.01em;
@@ -215,6 +214,9 @@ def build(r, replan=False, captions=True, words=None, palette=None):
              f'<canvas id="tun" width="{W}" height="{H}" style="opacity:0"></canvas>']
     front = []
     js.append('tl.set("#cutf", {opacity:0}, 0);')
+    # the size above is an estimate (Unbounded Black is wide): once the font is in, shrink any headline wider than the frame
+    js.append(f'document.fonts.ready.then(() => document.querySelectorAll(".hl .t").forEach((t) => {{ const w = t.scrollWidth, max = {W * 0.92:.0f}; '
+              f'if (w > max) t.style.fontSize = Math.floor(parseFloat(t.style.fontSize) * max / w) + "px"; }}));')
     for i, m in enumerate(moms):
         a, z = m['t0'], m['t1']
         ht_t = m['hero']['t']
