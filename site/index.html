@@ -70,7 +70,6 @@ nav.on .gh{background:var(--o);color:var(--k)}
 .looks button{height:46px;text-align:left;padding:0 14px;border-radius:10px;font-weight:700;font-size:16px;box-shadow:inset 0 0 0 2px var(--k);transition:background .15s,color .15s}
 .looks button[aria-pressed=true]{background:var(--k);color:var(--w)}
 .looks button:hover:not([aria-pressed=true]){background:#ffe0d2}
-.looks small{font-size:13px;line-height:1.35;color:var(--dim)}
 #snd{display:flex;align-items:center;gap:8px;box-shadow:none;font-size:14px;padding:0 2px}
 #snd:hover{background:none!important;text-decoration:underline}
 
@@ -176,7 +175,7 @@ footer .note{color:var(--k)}
  .top .lede{font-size:16px}
 }
 @media(max-width:600px){
- .stage{flex-direction:column;align-items:center}.looks{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}.looks p,.looks small,#snd{grid-column:1/-1}
+ .stage{flex-direction:column;align-items:center}.looks{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}.looks p,#snd{grid-column:1/-1}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .cards{grid-template-columns:repeat(3,minmax(0,1fr))}.cards li:nth-child(n+4),.win:nth-of-type(n+6){display:none}
  .cards img{height:17vh}.top .lede{font-size:15px}.url{margin-top:16px}.stick .note{font-size:13px}
@@ -304,7 +303,7 @@ fetch('https://api.github.com/repos/igennova/reelfx').then(r=>r.ok?r.json():0).t
 const LOOKS=[['hype','Hype'],['float','Float'],['papercut','Paper Cut'],['creator','Creator']],DUR=12.8;
 const vid=$('#vid'),cx=$('#cv').getContext('2d'),phone=$('#phone');let split=.5,touched=false,cur=0,t0=performance.now();
 const snd=document.createElement('button');snd.id='snd';snd.textContent='Turn sound on';
-LOOKS.forEach(([id,n],i)=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',!i);b.onclick=()=>{auto=false;look(i)};$('#looks').append(b)});$('#looks').append(snd);$('#looks').insertAdjacentHTML('beforeend','<small>Clip: Marques Brownlee. Not affiliated with reelfx.</small>');
+LOOKS.forEach(([id,n],i)=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',!i);b.onclick=()=>{auto=false;look(i)};$('#looks').append(b)});$('#looks').append(snd);
 let auto=!still;
 const look=i=>{if(i===cur)return;cur=i;const t=vid.currentTime;vid.src='media/'+LOOKS[i][0]+'.mp4';vid.addEventListener('loadedmetadata',()=>{vid.currentTime=t;if(!still||!vid.muted)vid.play().catch(()=>{})},{once:true});
   $$('#looks button:not(#snd)').forEach((b,k)=>b.setAttribute('aria-pressed',k===i));$('#lk').textContent=LOOKS[i][1]};
