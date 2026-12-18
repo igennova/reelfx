@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>reelfx: free video editor for reels and shorts</title>
+<meta name="description" content="A free, open source video editor for Mac and Windows. Drop in a clip or paste a link and get finished reels and shorts. Works with AI or without it.">
+<meta property="og:title" content="reelfx: the free video editor that edits for you">
+<meta property="og:description" content="Drop in a clip or paste a link and get finished reels. Runs on your own computer, with AI or without it.">
+<meta name="theme-color" content="#ff5a1f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8'/%3E%3Cpath d='M12 9l11 7-11 7z' fill='%23ff5a1f'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+@font-face{font-family:Unbounded;src:url(media/unbounded.ttf);font-weight:200 900;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(media/mono.ttf);font-weight:100 800;font-display:swap}
+:root{color-scheme:light;--o:#ff5a1f;--k:#0b0a09;--k2:#1b1917;--k3:#34302c;--w:#fff;--mute:#a39c95;--soft:#f3f1ef;--dim:#5f5953;--g:max(5vw,18px);--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--k);color:var(--k);font:500 17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ol,ul{margin:0;padding:0}ul,ol{list-style:none}
+h1,h2,.big{font-family:Unbounded,Figtree,sans-serif;font-weight:700;letter-spacing:-.035em;line-height:1.06;text-wrap:balance}
+h1{font-size:clamp(32px,4.5vw,64px)}h2{font-size:clamp(28px,3.7vw,50px)}
+h3{font-size:19px;font-weight:700;line-height:1.3}
+a{color:inherit}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.in{max-width:1240px;margin-inline:auto}
+.lede{font-size:clamp(17px,1.5vw,20px);max-width:46ch;text-wrap:pretty}
+section{padding:clamp(72px,10vw,136px) var(--g)}
+.dark{background:var(--k);color:var(--w)}.dark .lede{color:var(--mute)}
+.white{background:var(--w)}.white .lede{color:var(--dim)}
+
+/* nav */
+nav{position:fixed;inset:0 0 auto;z-index:20;height:64px;display:flex;align-items:center;gap:28px;padding-inline:var(--g);transition:background .25s,color .25s}
+nav.on{background:var(--k);color:var(--w)}
+nav a{text-decoration:none;font-weight:600;font-size:15px}
+.logo{display:flex;align-items:center;gap:10px;font:700 18px/1 Unbounded,sans-serif;letter-spacing:-.04em;margin-right:auto}
+.logo svg{width:28px;height:28px}nav:not(.on) .logo rect{fill:var(--k)}nav:not(.on) .logo path{fill:var(--o)}
+.gh{display:flex;align-items:center;gap:8px;background:var(--k);color:var(--w);height:42px;padding:0 16px;border-radius:10px}
+nav.on .gh{background:var(--o);color:var(--k)}
+.gh svg{width:18px;height:18px;fill:currentColor}
+#prog{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--o);transform-origin:0 50%;transform:scaleX(0)}
+@media(max-width:760px){nav .l{display:none}}
+
+/* hero */
+.px{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none;z-index:0}
+.edge{display:block;width:100%;height:96px;image-rendering:pixelated}
+#hero{position:relative;background:var(--w);padding:0;min-height:min(100svh,920px);display:grid;grid-template-rows:1fr auto}
+.hw{position:relative;z-index:1;width:100%;max-width:calc(1240px + 2*var(--g));margin-inline:auto;padding:88px var(--g) 28px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:center}
+#hero .lede{margin:22px 0 28px;font-weight:600}
+.cmd{background:var(--k);color:var(--w);border-radius:14px;max-width:560px;overflow:hidden}
+.os{display:flex;gap:4px;padding:8px 8px 0}
+.os button{height:38px;padding:0 14px;border-radius:8px;font-size:14px;font-weight:600;color:var(--mute)}
+.os button[aria-pressed=true]{background:var(--k3);color:var(--w)}
+.line{display:flex;align-items:center;gap:8px;padding:6px 8px 8px 18px}
+.line code{flex:1;font:500 14px/1.5 "JetBrains Mono",monospace;white-space:nowrap;overflow-x:auto;scrollbar-width:none;padding-block:10px}
+.copy{flex:none;background:var(--o);color:var(--k);height:44px;min-width:82px;padding:0 16px;border-radius:9px;font-weight:700;font-size:15px}
+.copy:active{transform:scale(.97)}
+.fine{font-size:15px;font-weight:600;margin-top:12px;background:var(--w);width:fit-content;padding:4px 10px 4px 0}
+.stage{display:flex;gap:18px;justify-content:center;align-items:flex-end}
+.phone{position:relative;height:min(62svh,560px);aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:var(--k);box-shadow:0 0 0 7px var(--k);touch-action:pan-y;cursor:ew-resize;flex:none}
+.phone canvas{width:100%;height:100%;display:block}
+.phone video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+#cut{position:absolute;inset:0 auto 0 50%;width:3px;margin-left:-1.5px;background:var(--o);pointer-events:none}
+#cut i{position:absolute;top:50%;left:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:var(--o);display:grid;place-items:center}
+#cut svg{width:22px}
+.tag{position:absolute;top:14px;font-size:13px;font-weight:700;background:var(--k);color:var(--w);padding:4px 9px;border-radius:6px;pointer-events:none}
+.looks{display:grid;gap:8px;width:184px;background:var(--w);padding:16px;border-radius:16px}
+.looks p{font-size:14px;font-weight:700;margin-bottom:2px}
+.looks button{height:46px;text-align:left;padding:0 14px;border-radius:10px;font-weight:700;font-size:16px;box-shadow:inset 0 0 0 2px var(--k);transition:background .15s,color .15s}
+.looks button[aria-pressed=true]{background:var(--k);color:var(--w)}
+.looks button:hover:not([aria-pressed=true]){background:#ffe0d2}
+.looks small{font-size:13px;line-height:1.35;color:var(--dim)}
+#snd{display:flex;align-items:center;gap:8px;box-shadow:none;font-size:14px;padding:0 2px}
+#snd:hover{background:none!important;text-decoration:underline}
+
+/* the timeline along the bottom of the hero */
+.tl{background:var(--k);color:var(--w);height:132px;position:relative;z-index:1;overflow:hidden;cursor:pointer;touch-action:pan-y}
+.trk{position:absolute;inset:0;min-width:2300px;will-change:transform}
+.words span{position:absolute;top:18px;height:34px;background:var(--k3);border-radius:6px;font-size:13px;font-weight:600;line-height:34px;padding-inline:6px;overflow:hidden;white-space:nowrap;border-right:2px solid var(--k)}
+.words .hero{background:var(--w);color:var(--k)}.words .now{background:var(--o);color:var(--k)}
+.wave{position:absolute;inset:62px 0 14px;display:flex;align-items:center;gap:2px;padding-inline:1px}
+.wave i{flex:1;background:var(--k3);border-radius:2px;min-height:3px}.wave i.p{background:var(--o)}
+#ph{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--w)}
+#ph::before{content:"";position:absolute;top:0;left:50%;width:15px;height:13px;margin-left:-7.5px;background:var(--w);clip-path:polygon(0 0,100% 0,100% 50%,50% 100%,0 50%)}
+
+/* shorts */
+#shorts{padding:0}
+.scrub{height:320vh;padding:0 var(--g)}
+.stick{position:sticky;top:0;height:100svh;min-height:600px;display:flex;flex-direction:column;justify-content:center;gap:clamp(14px,2.6vh,32px);padding-top:76px}
+.top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px clamp(28px,5vw,80px);align-items:end}
+.url{display:flex;align-items:center;gap:8px;background:var(--k2);border-radius:13px;padding:8px 8px 8px 18px;margin-top:24px;max-width:560px}
+.url span{flex:1;font:500 15px/1.4 "JetBrains Mono",monospace;white-space:nowrap;overflow:hidden}
+.url b{background:var(--w);color:var(--k);border-radius:9px;height:42px;display:grid;place-items:center;padding:0 16px;font-size:15px;transition:background .2s}.url b.hit{background:var(--o)}
+.long{position:relative}
+.film{height:clamp(56px,9vh,84px);background:url(media/strip.jpg) 0/auto 100% repeat-x;border-radius:10px;opacity:.5}
+.heat{display:block;width:100%;height:clamp(60px,11vh,110px);margin-top:6px}
+#scan{position:absolute;top:-8px;bottom:-4px;width:3px;background:var(--w);left:0}
+.win{position:absolute;top:-4px;height:clamp(64px,calc(9vh + 8px),92px);border:3px solid var(--o);border-radius:9px;opacity:0;transform:scale(1.25);transition:opacity .3s,transform .45s var(--ease)}
+.win.in2{opacity:1;transform:none}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,1.4vw,20px)}
+.cards li{opacity:0;transform:translateY(-60px) scale(.8);transition:opacity .35s,transform .6s var(--ease)}
+.cards li.in2{opacity:1;transform:none}
+.cards img{width:100%;height:clamp(120px,23vh,270px);object-fit:cover;object-position:50% 28%;border-radius:12px;display:block}
+.cards b{display:block;margin-top:9px;font-size:16px;line-height:1.25}.cards small{color:var(--mute);font-size:14px}
+.note{color:var(--mute);font-size:14px}
+
+/* ai or not */
+.mode{display:inline-flex;background:var(--soft);border-radius:14px;padding:6px;margin:28px 0 24px}
+.mode button{height:48px;padding:0 22px;border-radius:10px;font-weight:700;transition:background .2s,color .2s}
+.mode button[aria-pressed=true]{background:var(--k);color:var(--w)}
+.ed{background:var(--k);color:var(--w);border-radius:20px;display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);overflow:hidden;min-height:430px}
+.side{padding:24px;background:var(--k2);display:flex;flex-direction:column;gap:10px}
+.side h3{font-size:17px;margin-bottom:6px}
+.opt{height:48px;border-radius:10px;background:var(--k3);display:flex;align-items:center;padding:0 14px;font-weight:600;transition:background .25s,color .25s}
+.opt.pick{background:var(--o);color:var(--k)}
+.say{background:var(--k);border-radius:12px;padding:16px;min-height:138px;font-size:17px;line-height:1.45}
+.say::after{content:"";display:inline-block;width:2px;height:1.1em;background:var(--o);vertical-align:-.2em;margin-left:2px}
+.side .note{margin-top:auto}
+.main{padding:24px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;justify-content:center;gap:12px;position:relative}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:14px}
+.row>span{font-size:14px;color:var(--mute);font-weight:600}
+.lane{position:relative;height:58px;background:var(--k2);border-radius:10px;overflow:hidden}
+.lane i{position:absolute;top:6px;bottom:6px;border-radius:7px;font-style:normal;font-weight:700;font-size:15px;display:flex;align-items:center;padding:0 12px;white-space:nowrap;overflow:hidden;opacity:0;transform:translateY(-40px);transition:opacity .25s,transform .5s var(--ease)}
+.lane i.in2{opacity:1;transform:none}
+.f1{background:var(--o);color:var(--k)}.f2{background:var(--w);color:var(--k)}.f3{background:var(--k3)}
+.exp{align-self:flex-end;background:var(--k3);border-radius:10px;height:46px;display:grid;place-items:center;padding:0 22px;font-weight:700;transition:background .3s,color .3s;margin-top:8px}
+.exp.pick{background:var(--w);color:var(--k)}
+.under{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(24px,4vw,56px);margin-top:44px}
+.under p{color:var(--dim);margin-top:6px}
+
+/* templates */
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:26px clamp(10px,1.4vw,18px);margin-top:44px}
+.grid .v{position:relative;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:var(--k2)}
+.grid video{width:100%;height:100%;object-fit:cover;display:block}
+.grid b{display:block;margin-top:10px}.grid small{display:block;color:var(--mute);font-size:14px;line-height:1.4}
+.grid+.note{margin-top:32px;max-width:80ch}
+
+/* free */
+#free{background:var(--o);overflow:hidden;position:relative}#free .in{position:relative;z-index:1}
+.frame{position:relative;padding:clamp(14px,4vw,56px);border-radius:22px;overflow:hidden;background:var(--o)}.frame .ed{position:relative;z-index:1}
+#free .in{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:40px clamp(28px,6vw,90px);align-items:center}
+#free .big{font-size:clamp(84px,17.5vw,252px);font-weight:900;line-height:.86;letter-spacing:-.07em;margin-left:-.05em}
+#free .lede{margin-top:28px;font-weight:600}
+.bill{background:var(--w);padding:34px 28px 44px;transform:rotate(2.5deg);font:500 15px/1.4 "JetBrains Mono",monospace;justify-self:center;width:min(100%,390px);--z:12px;
+ clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),95% 100%,90% calc(100% - 12px),85% 100%,80% calc(100% - 12px),75% 100%,70% calc(100% - 12px),65% 100%,60% calc(100% - 12px),55% 100%,50% calc(100% - 12px),45% 100%,40% calc(100% - 12px),35% 100%,30% calc(100% - 12px),25% 100%,20% calc(100% - 12px),15% 100%,10% calc(100% - 12px),5% 100%,0 calc(100% - 12px))}
+.bill p{font:700 22px/1 Unbounded,sans-serif;letter-spacing:-.04em;text-align:center;margin-bottom:22px}
+.bill div{display:flex;justify-content:space-between;gap:16px;padding:8px 0}
+.bill .t{border-top:2px dashed var(--k);margin-top:12px;padding-top:18px;font-weight:800;font-size:24px}
+
+/* install */
+#install .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:48px clamp(28px,6vw,90px);align-items:start}
+#install .cmd{max-width:none}
+.steps{display:grid;gap:30px}
+.steps h3{margin-bottom:10px}.steps p{color:var(--dim);margin-top:10px;font-size:16px}
+.steps .line{padding-top:8px}
+details{border-top:2px solid var(--k)}details:last-of-type{border-bottom:2px solid var(--k)}
+summary{cursor:pointer;font-weight:700;font-size:19px;padding:20px 40px 20px 0;list-style:none;position:relative}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";position:absolute;right:4px;top:14px;font:500 26px/1.4 Unbounded,sans-serif}
+details[open] summary::after{content:"–"}
+details p{color:var(--dim);padding:0 40px 24px 0;max-width:68ch}
+.faq{margin-top:clamp(72px,9vw,120px)}.faq h2{margin-bottom:36px}
+
+footer{background:var(--o);color:var(--k);padding:clamp(64px,8vw,110px) var(--g) 36px}
+footer .big{font-size:clamp(56px,15.5vw,218px);line-height:.9;letter-spacing:-.065em;margin-left:-.04em}
+footer .note{color:var(--k)}
+.ft{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;margin:40px 0 34px}
+.ft a{font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+
+@media(max-width:960px){
+ .hw,.top,#free .in,#install .in{grid-template-columns:minmax(0,1fr)}
+ .hw{padding-top:96px}.phone{height:min(68svh,520px)}
+ .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .ed{grid-template-columns:minmax(0,1fr)}.side .note{margin-top:4px}
+ .top .lede{font-size:16px}
+}
+@media(max-width:600px){
+ .stage{flex-direction:column;align-items:center}.looks{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}.looks p,.looks small,#snd{grid-column:1/-1}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cards{grid-template-columns:repeat(3,minmax(0,1fr))}.cards li:nth-child(n+4),.win:nth-of-type(n+6){display:none}
+ .cards img{height:17vh}.top .lede{font-size:15px}.url{margin-top:16px}.stick .note{font-size:13px}
+ .cards b{font-size:14px}.cards small{font-size:13px}
+ .under{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr);gap:5px}.lane{height:48px}.lane i{padding:0 7px;font-size:14px}
+ .mode{display:flex}.mode button{flex:1;padding:0 10px}
+ .stick{gap:16px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before{transition:none!important}html{scroll-behavior:auto}.scrub{height:auto}.stick{position:static;height:auto;padding-block:96px}}
+</style>
+</head>
+<body>
+<nav id="nav" aria-label="Main">
+  <a class="logo" href="#hero"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff5a1f"/><path d="M12 9l11 7-11 7z" fill="#0b0a09"/></svg>reelfx</a>
+  <a class="l" href="#shorts">Shorts</a><a class="l" href="#ai">With or without AI</a><a class="l" href="#templates">Templates</a><a class="l" href="#install">Install</a>
+  <a class="gh" href="https://github.com/igennova/reelfx"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.5 15.6c.4.1.5-.2.5-.4v-1.5c-2.200.5-2.700-1-2.700-1-.4-.9-.9-1.200-.9-1.200-.7-.5.1-.5.1-.5.8.1 1.200.8 1.200.8.7 1.300 1.900.9 2.400.7 0-.5.3-.9.5-1.100-1.800-.2-3.600-.9-3.600-4 0-.9.3-1.600.8-2.100-.1-.2-.4-1 .1-2.100 0 0 .7-.2 2.200.8a7.500 7.500 0 0 1 4 0c1.500-1 2.200-.8 2.200-.8.4 1.100.2 1.900.1 2.100.5.6.8 1.300.8 2.100 0 3.100-1.900 3.700-3.700 3.900.3.300.6.800.6 1.500v2.200c0 .2.1.5.600.4A8 8 0 0 0 8 0z"/></svg>GitHub <span id="stars"></span></a>
+  <div id="prog"></div>
+</nav>
+
+<header id="hero"><canvas class="px" data-px="hero"></canvas>
+  <div class="hw">
+    <div>
+      <h1>The free video editor that edits for you</h1>
+      <p class="lede">Drop in a clip or paste a link. reelfx cuts it, captions it and adds the effects, on your own computer. With AI or without it.</p>
+      <div class="cmd" data-cmd></div>
+      <p class="fine">Mac and Windows. Open source. No account, no watermark.</p>
+    </div>
+    <div class="stage">
+      <div class="phone" id="phone" role="slider" tabindex="0" aria-label="Compare the raw clip with the edit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+        <canvas id="cv" width="480" height="854"></canvas>
+        <video id="vid" src="media/hype.mp4" poster="media/poster.jpg" muted loop playsinline autoplay preload="auto"></video>
+        <span class="tag" style="left:12px">Raw</span><span class="tag" style="right:12px" id="lk">Hype</span>
+        <div id="cut"><i><svg viewBox="0 0 22 12" fill="none" stroke="#0b0a09" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 1 1 6l5 5M16 1l5 5-5 5"/></svg></i></div>
+      </div>
+      <div class="looks" id="looks"><p>One take, four looks</p></div>
+    </div>
+  </div>
+  <div class="tl" id="tl" aria-hidden="true"><div class="trk" id="trk"><div class="words" id="words"></div><div class="wave" id="wave"></div><div id="ph"></div></div></div>
+</header>
+
+<main>
+<section id="shorts" class="dark"><div class="scrub" id="scrub"><div class="stick"><div class="in" style="width:100%;display:contents">
+  <div class="top in" style="width:100%">
+    <div><h2>Paste a link, get the shorts</h2>
+      <div class="url"><span id="u">https://youtu.be/your-podcast</span><b id="go">Get shorts</b></div></div>
+    <p class="lede">reelfx downloads the video to your computer, finds the parts worth clipping, and turns each one into a vertical short with the speaker in frame. A 10-minute video gives you about 5.</p>
+  </div>
+  <div class="long in" id="long" style="width:100%"><div class="film"></div><svg class="heat" id="heat" viewBox="0 0 1000 100" preserveAspectRatio="none" role="img" aria-label="A curve showing which parts viewers replay most"></svg><div id="scan"></div></div>
+  <ul class="cards in" id="cards" style="width:100%"></ul>
+  <p class="note in" style="width:100%">Illustration. Only clip your own videos, or ones you have permission to use.</p>
+</div></div></div></section>
+
+<section id="ai" class="white"><div class="in">
+  <h2>No AI plan? It still works.</h2>
+  <p class="lede" style="margin-top:18px">Other tools stop when your credits do. reelfx has every template and effect ready to pick by hand. If you do have an AI, just tell it what you want.</p>
+  <div class="mode" id="mode"><button aria-pressed="true" data-m="0">Without AI</button><button aria-pressed="false" data-m="1">With AI</button></div>
+  <div class="frame"><canvas class="px" data-px="dune"></canvas><div class="ed">
+    <div class="side" id="side"></div>
+    <div class="main">
+      <div class="row"><span>Template</span><div class="lane"><i class="f1" style="left:.6%;width:98.8%">Hype</i></div></div>
+      <div class="row"><span>Big words</span><div class="lane"><i class="f2" style="left:14%;width:16%">AI</i><i class="f2" style="left:52%;width:22%">MONEY</i></div></div>
+      <div class="row"><span>Effects</span><div class="lane"><i class="f1" style="left:74%;width:25.400%">Confetti</i></div></div>
+      <div class="row"><span>Captions</span><div class="lane"><i class="f3" style="left:.6%;width:98.800%">Every word, timed to your voice</i></div></div>
+      <div class="exp">Export</div>
+    </div>
+  </div></div>
+  <div class="under">
+    <div><h3>Pick it yourself</h3><p>Choose a template, drag effects onto the timeline and watch it play live before you export.</p></div>
+    <div><h3>Or just say it</h3><p>Use your own Claude plan, or a Claude, OpenAI, Gemini or OpenRouter key.</p></div>
+    <div><h3>Or let your agent do it</h3><p>Claude Code, Cursor and other agents that speak MCP can edit a clip from start to finish.</p></div>
+  </div>
+</div></section>
+
+<section id="templates" class="dark"><div class="in">
+  <h2>Pick a look. That's the edit.</h2>
+  <p class="lede" style="margin-top:18px">A template does the captions, cuts, sound effects and motion in one go. Every one exports in 9:16, 4:5 and 16:9.</p>
+  <ul class="grid" id="grid"></ul>
+  <p class="note">The clips on this page use a short excerpt of a public video by Marques Brownlee to show the editing styles. He isn't affiliated with reelfx. All rights to the original footage belong to its owner.</p>
+</div></section>
+
+<canvas class="edge" data-px="edge" data-a="11,10,9" data-b="255,90,31" aria-hidden="true"></canvas><section id="free"><canvas class="px" data-px="free"></canvas><div class="in">
+  <div><h2 class="big">Free</h2><p class="lede">Not a trial, and not a free tier. The code is open under the MIT licence, and your own computer does the work, so there's nothing to charge you for.</p></div>
+  <div class="bill"><p>reelfx</p><div><span>Editor</span><span>0.00</span></div><div><span>All templates</span><span>0.00</span></div><div><span>Shorts from links</span><span>0.00</span></div><div><span>Watermark</span><span>none</span></div><div><span>Videos uploaded</span><span>none</span></div><div><span>Account</span><span>none</span></div><div class="t"><span>Total</span><span>0.00</span></div></div>
+</div></section>
+
+<section id="install" class="white"><div class="in">
+  <div><h2>Install it with one command</h2><p class="lede" style="margin-top:20px">It sets up what's missing and downloads one speech model, about 1.6 GB, so captions work offline after that.</p></div>
+  <ol class="steps">
+    <li><h3>Paste this in your terminal</h3><div class="cmd" data-cmd></div><p id="where"></p></li>
+    <li><h3>Open the editor</h3><div class="cmd"><div class="line"><code>reelfx app</code><button class="copy">Copy</button></div></div><p>It opens in your browser, but everything runs on your machine.</p></li>
+    <li><h3>Drop in a video</h3><p style="margin-top:0">Pick a template, check the live preview, then export.</p></li>
+  </ol>
+</div>
+<div class="in faq" style="display:block"><h2>Questions</h2>
+  <details><summary>Does my video get uploaded?</summary><p>No. Transcribing, editing and exporting all happen on your computer. If you connect an AI, it gets the words you said and your request so it can plan the edit.</p></details>
+  <details><summary>Do I need a powerful computer?</summary><p>No, but it helps. Fast templates like Creator and Float export much quicker. Pro templates like Hype and Studio cut you out of the background, so they take longer, especially on Windows.</p></details>
+  <details><summary>Which videos work best?</summary><p>Anything with a person talking: reels, podcasts, interviews, talks and vlogs. You can join several clips into one first.</p></details>
+  <details><summary>Can I clip any YouTube video?</summary><p>Only clip your own videos or ones you have permission to use. Clipping campaigns give you that permission, each with its own rules.</p></details>
+  <details><summary>Does it work on Linux?</summary><p>Not officially yet. It's next on the list, and help is welcome on GitHub.</p></details>
+  <details><summary>Can I make my own template?</summary><p>Yes. A template is one Python file that writes HTML and animation. Build one and open a pull request.</p></details>
+</div></section>
+</main>
+
+<canvas class="edge" data-px="edge" data-a="255,255,255" data-b="255,90,31" aria-hidden="true"></canvas><footer><div class="in">
+  <p class="big">reelfx</p>
+  <div class="ft"><a href="https://github.com/igennova/reelfx">GitHub</a><a href="https://github.com/igennova/reelfx/blob/main/docs/GUIDE.md">Guide</a><a href="https://github.com/igennova/reelfx/issues">Report a bug</a><a href="https://github.com/igennova/reelfx/blob/main/LICENSE">MIT licence</a></div>
+  <p class="note">Built with HyperFrames, whisper.cpp, FFmpeg, GSAP and Three.js. <a href="https://github.com/igennova/reelfx/blob/main/docs/GUIDE.md#credits-and-licences">Credits</a></p>
+</div></footer>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+
+/* install commands: both boxes switch together */
+const CMD={mac:'curl -fsSL https://raw.githubusercontent.com/igennova/reelfx/main/install.sh | sh',win:'irm https://raw.githubusercontent.com/igennova/reelfx/main/install.ps1 | iex'};
+$$('[data-cmd]').forEach(b=>b.innerHTML='<div class="os"><button data-os="mac">Mac</button><button data-os="win">Windows</button></div><div class="line"><code tabindex="0"></code><button class="copy">Copy</button></div>');
+const setOS=o=>{$$('[data-cmd] code').forEach(c=>{c.textContent=CMD[o];c.scrollLeft=0});$$('[data-os]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.os===o));
+  $('#where').textContent=o==='mac'?'Open the Terminal app, paste, and press Return.':'Open PowerShell, paste, and press Enter. Then open a new window for the next step.'};
+$$('[data-os]').forEach(b=>b.onclick=()=>setOS(b.dataset.os));setOS(/Win/.test(navigator.userAgent)?'win':'mac');
+$$('.copy').forEach(b=>b.onclick=async()=>{const c=b.parentNode.querySelector('code');let ok=true;try{await navigator.clipboard.writeText(c.textContent)}catch{ok=false;getSelection().selectAllChildren(c)}
+  b.textContent=ok?'Copied':'Selected';setTimeout(()=>b.textContent='Copy',1600)});
+fetch('https://api.github.com/repos/igennova/reelfx').then(r=>r.ok?r.json():0).then(d=>{if(d&&d.stargazers_count)$('#stars').textContent='★ '+d.stargazers_count}).catch(()=>{});
+
+/* hero: each file holds raw (left half) and edit (right half) of the same take, so the two can't drift apart */
+const LOOKS=[['hype','Hype'],['float','Float'],['papercut','Paper Cut'],['creator','Creator']],DUR=12.8;
+const vid=$('#vid'),cx=$('#cv').getContext('2d'),phone=$('#phone');let split=.5,touched=false,cur=0,t0=performance.now();
+const snd=document.createElement('button');snd.id='snd';snd.textContent='Turn sound on';
+LOOKS.forEach(([id,n],i)=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',!i);b.onclick=()=>{auto=false;look(i)};$('#looks').append(b)});$('#looks').append(snd);$('#looks').insertAdjacentHTML('beforeend','<small>Clip: Marques Brownlee. Not affiliated with reelfx.</small>');
+let auto=!still;
+const look=i=>{if(i===cur)return;cur=i;const t=vid.currentTime;vid.src='media/'+LOOKS[i][0]+'.mp4';vid.addEventListener('loadedmetadata',()=>{vid.currentTime=t;if(!still||!vid.muted)vid.play().catch(()=>{})},{once:true});
+  $$('#looks button:not(#snd)').forEach((b,k)=>b.setAttribute('aria-pressed',k===i));$('#lk').textContent=LOOKS[i][1]};
+snd.onclick=()=>{vid.muted=!vid.muted;auto=false;snd.textContent=vid.muted?'Turn sound on':'Turn sound off';vid.play().catch(()=>{})};
+const setSplit=x=>{split=clamp(x,.02,.98);$('#cut').style.left=split*100+'%';phone.setAttribute('aria-valuenow',Math.round(split*100))};
+const drag=e=>{const r=phone.getBoundingClientRect();touched=true;setSplit((e.clientX-r.left)/r.width)};
+phone.onpointerdown=e=>{phone.setPointerCapture(e.pointerId);drag(e)};phone.onpointermove=e=>{if(phone.hasPointerCapture(e.pointerId))drag(e)};
+phone.onkeydown=e=>{const d={ArrowLeft:-.05,ArrowRight:.05}[e.key];if(d){touched=true;setSplit(split+d);e.preventDefault()}};
+const poster=new Image();poster.src='media/poster.jpg';
+const draw=()=>{const s=vid.readyState>1?vid:poster.complete&&poster.naturalWidth?poster:0;if(!s)return;const k=split*480;cx.drawImage(s,480,0,480,854,0,0,480,854);cx.drawImage(s,0,0,k,854,0,0,k,854)};
+if(still){vid.autoplay=false;vid.pause()}
+
+/* hero timeline: the real words and the real waveform of that take */
+const W=[["anyway",0.0,0.26],["because",0.26,0.56],["it feels",0.56,0.86],["right",0.86,1.08],["but i",1.08,1.33],["think that's",1.32,1.58],["one of the",1.58,1.79],["big things",1.79,2.08],["that i've",2.08,2.37],["taken away",2.37,2.8],["from",2.8,3.04],["the",3.04,3.26],["this",3.26,3.55],["constantly",3.55,4.32],["evolving",4.32,4.88],["creator",4.88,5.39],["space",5.39,5.77],["over",5.77,6.06],["the",6.23,6.28],["past 15",6.46,7.01],["plus",7.01,7.3],["years",7.3,7.72],["that",7.72,7.96],["i've",7.96,8.25],["been",8.25,8.64],["in it",8.64,8.9],["is",8.9,9.07],["that everyone",9.25,9.92],["does",9.92,10.11],["things",10.26,10.51],["a little",10.51,10.97],["differently",10.97,11.7],["all",11.7,11.91],["sorts",11.91,12.31],["of these",12.31,12.8]];
+$('#words').innerHTML=W.map(([w,a,b],i)=>`<span class="${/taken|constantly|15|years|everyone/.test(w)?'hero':''}" style="left:${a/DUR*100}%;width:${((b||W[i+1][1])-a)/DUR*100}%">${w}</span>`).join('');
+const P=[10,37,21,24,27,39,22,17,15,17,3,5,27,20,11,10,43,42,33,2,1,3,80,70,61,30,63,9,55,60,65,61,88,18,39,70,47,33,78,99,94,7,67,64,51,70,51,72,12,50,56,36,32,13,47,49,31,14,13,51,57,5,7,19,80,68,17,45,38,48,64,41,70,69,65,57,53,23,21,4,10,10,43,46,49,49,11,12,5,34,20,13,9,37,36,39,7,97,83,69,4,2,1,2,1,1,1,1,1,0,0,0,1,2,3,3,66,14,3,1,10,47,51,50,45,28,27,19,14,7,72,74,17,6,34,52,55,61,55,24,54,68,69,47,19,6,14,61,62,59,42,32,33,24,21,2,1,1,1,1,1,70,80,65,25,6,7,6,4,7,22,28,2,2,1,1,11,46,29,91,95,63,79,37,52,48,52,41,53,60,43,5,58,43,35,39,39,46,46,43,49,5,35,34,29,17,8,3,52,68,57,15,10,53,48,25,4,46,45,46];
+$('#wave').innerHTML=P.map(p=>`<i style="height:${p}%"></i>`).join('');
+const ws=$$('#words span'),bars=$$('#wave i'),trk=$('#trk'),tl=$('#tl');
+const seek=e=>{const r=trk.getBoundingClientRect();vid.currentTime=clamp((e.clientX-r.left)/r.width)*(DUR-.1)};
+tl.onpointerdown=e=>{tl.setPointerCapture(e.pointerId);seek(e)};tl.onpointermove=e=>{if(tl.hasPointerCapture(e.pointerId))seek(e)};
+const line=t=>{const p=clamp(t/DUR);$('#ph').style.left=p*100+'%';const n=Math.floor(p*P.length);bars.forEach((b,i)=>b.classList.toggle('p',i<=n));
+  ws.forEach((s,i)=>s.classList.toggle('now',t>=W[i][1]&&t<(W[i][2]||W[i+1][1])));if(!tl.matches(':active'))trk.style.transform=`translateX(${-p*(trk.offsetWidth-tl.offsetWidth)}px)`};
+let seen=true,last=0,lastLook=performance.now();
+new IntersectionObserver(([e])=>{seen=e.isIntersecting;if(still&&vid.muted)return;seen?vid.play().catch(()=>{}):vid.pause()}).observe($('#hero'));
+const tick=n=>{if(seen){if(!touched&&!still)setSplit(.42+.3*Math.sin((n-t0)/1500));draw();if(n-last>40){line(vid.currentTime);last=n}
+    if(auto&&n-lastLook>6400){lastLook=n;look((cur+1)%4)}}requestAnimationFrame(tick)};
+requestAnimationFrame(tick);
+
+/* shorts: scrolling moves the playhead along the long video */
+const CL=[[.11,'Strong first line','1:04 · 22 s'],[.3,'Most replayed','2:58 · 19 s'],[.5,'Question and answer','4:51 · 26 s'],[.69,'Big reaction','6:47 · 15 s'],[.88,'Most replayed','8:36 · 24 s']];
+$('#cards').innerHTML=CL.map(([,a,b],i)=>`<li><img src="media/s${i}.jpg" alt="" loading="lazy"><b>${a}</b><small>${b}</small></li>`).join('');
+const N=160,h=i=>{const x=i/N;let y=14+6*Math.sin(i*.9)+5*Math.sin(i*2.300);for(const c of CL)y+=64*Math.exp(-(((x-c[0])/.028)**2));return 100-y};
+let d='M0 100';for(let i=0;i<=N;i++)d+=`L${i/N*1000} ${h(i).toFixed(1)}`;d+='L1000 100Z';
+$('#heat').innerHTML=`<path d="${d}" fill="#34302c"/><clipPath id="cp"><rect id="cr" width="0" height="100"/></clipPath><path d="${d}" fill="#ff5a1f" clip-path="url(#cp)"/>`;
+CL.forEach(c=>{const w=document.createElement('div');w.className='win';w.style.cssText=`left:${c[0]*100-2.800}%;width:5.600%`;$('#long').append(w)});
+const wins=$$('.win'),cards=$$('#cards li'),url='https://youtu.be/your-podcast';
+const scroll=()=>{const y=scrollY,H=document.documentElement.scrollHeight-innerHeight;$('#prog').style.transform=`scaleX(${y/H})`;$('#nav').classList.toggle('on',y>30);
+  const r=$('#scrub').getBoundingClientRect();let p=still?1:clamp(-r.top/(r.height-innerHeight));if(r.top>0&&!still)p=0;
+  const ty=clamp((-r.top+innerHeight*.45)/(innerHeight*.5));$('#u').textContent=still?url:url.slice(0,Math.round(ty*url.length))||' ';
+  $('#go').classList.toggle('hit',p>.03||still);const s=clamp((p-.06)/.72);$('#scan').style.left=s*100+'%';$('#cr').setAttribute('width',s*1000);
+  CL.forEach((c,i)=>{const on=s>=c[0]+.02;wins[i].classList.toggle('in2',on);cards[i].classList.toggle('in2',on)})};
+addEventListener('scroll',scroll,{passive:true});addEventListener('resize',scroll);scroll();
+
+/* pixel art: every picture is a brightness field, cut into five flat oranges with an 8x8 ordered dither */
+const PAL=[[255,255,255],[255,226,211],[255,178,143],[255,126,74],[255,90,31]],
+B=(()=>{let m=[[0]];while(m.length<8){const n=m.length;m=Array.from({length:2*n},(_,y)=>Array.from({length:2*n},(_,x)=>4*m[y%n][x%n]+[[0,2],[3,1]][y/n|0][x/n|0]))}return m.map(r=>r.map(v=>(v+.5)/64))})();
+const hs=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v)},sm=t=>t*t*(3-2*t),
+noise=(x,y)=>{const a=Math.floor(x),b=Math.floor(y),u=sm(x-a),v=sm(y-b);return (hs(a,b)*(1-u)+hs(a+1,b)*u)*(1-v)+(hs(a,b+1)*(1-u)+hs(a+1,b+1)*u)*v},
+fbm=(x,y)=>.55*noise(x,y)+.3*noise(2*x+7,2*y+3)+.15*noise(4*x+1,4*y+9),ss=(a,b,x)=>sm(clamp((x-a)/(b-a)));
+const FIELD={
+ hero(u,v,t,ar){const x=u*ar,wide=ar>1.1,c=ss(.5,.72,fbm(x*2.2+t*.05,v*4.2))*(wide?ss(.4,.78,u)*.85:ss(.4,.7,v)*.8);let d=c;
+  const R=[[.64,.34,.45],[.82,.26,.8],[.96,.17,1.1]];
+  for(const [i,[b,a,k]] of R.entries()){const rise=wide?ss(.18,1,u)*a*1.5:a*.5,y=b-rise+.045*Math.sin(x*3.1+i*2.1+t*.06*(i+1))+.02*Math.sin(x*8+i);if(v>y){const q=v-y;d=k*(.62+.38*ss(0,.28,q))-(q<.012?.35:0)+.16*(noise(x*5+i*9,v*14)-.5)}}return d},
+ dune(u,v,t,ar){const x=u*ar;let d=.15+.75*ss(.42,.7,fbm(x*1.6+t*.05,v*3));const y=.62+.1*Math.sin(x*2.4+t*.05)+.04*Math.sin(x*6);return v>y?.72+.28*ss(0,.2,v-y):d},
+ free(u,v,t,ar){const x=u*ar;return 1-.62*ss(.52,.78,fbm(x*1.9-t*.05,v*3.2+5))*ss(.1,.95,Math.abs(v-.45)*2)}};
+const CV=$$('[data-px]').map(c=>({c,k:c.dataset.px,on:false,g:c.getContext('2d')}));
+const paint=(o,t)=>{const r=o.c.getBoundingClientRect(),S=o.k==='edge'?12:innerWidth<700?6:8,w=Math.ceil(r.width/S),H=Math.ceil(r.height/S);if(!w||!H)return;if(o.c.width!==w||o.c.height!==H){o.c.width=w;o.c.height=H;o.im=o.g.createImageData(w,H)}
+  const D=o.im.data,ar=w/H;let i=0;const ea=o.k==='edge'&&o.c.dataset.a.split(','),eb=ea&&o.c.dataset.b.split(',');
+  for(let y=0;y<H;y++)for(let x=0;x<w;x++){const b=B[y&7][x&7];let c;if(ea)c=(y+.5)/H+.22*(noise(x*.12,y*.3)-.5)>b?eb:ea;else c=PAL[Math.floor(clamp(clamp(FIELD[o.k](x/w,y/H,t,ar))*4+b*.999,0,4))];D[i++]=+c[0];D[i++]=+c[1];D[i++]=+c[2];D[i++]=255}
+  o.g.putImageData(o.im,0,0)};
+const pio=new IntersectionObserver(es=>es.forEach(e=>{const o=CV.find(q=>q.c===e.target);o.on=e.isIntersecting;if(o.on)paint(o,performance.now()/1000)}));CV.forEach(o=>pio.observe(o.c));
+addEventListener('resize',()=>CV.forEach(o=>o.on&&paint(o,performance.now()/1000)));
+if(!still)setInterval(()=>{if(!document.hidden)CV.forEach(o=>o.on&&o.k!=='edge'&&paint(o,performance.now()/1000))},110);
+
+/* with or without AI: two ways to the same timeline */
+const SIDE=['<h3>Templates</h3><div class="opt">Studio</div><div class="opt">Hype</div><div class="opt">Float</div><h3 style="margin-top:8px">Effects</h3><div class="opt">Confetti</div><p class="note">You pick. No account or key needed.</p>','<h3>Tell it what you want</h3><div class="say"></div><p class="note">It fills in the same editor, so you can still change anything.</p>'];
+const ASK='make it hype, AI and MONEY behind my head, confetti at the end',L=$$('.lane i');let run=0;
+const wait=ms=>new Promise(r=>setTimeout(r,still?0:ms));
+const play=async m=>{const me=++run,ok=()=>me===run;$$('#mode button').forEach((b,i)=>b.setAttribute('aria-pressed',i===m));$('#side').innerHTML=SIDE[m];const all=()=>{L.forEach(i=>i.classList.add('in2'));$('.exp').classList.add('pick')};
+  if(still){if(m)$('.say').textContent=ASK;all();return}
+  L.forEach(i=>i.classList.remove('in2'));$('.exp').classList.remove('pick');await wait(400);if(!ok())return;
+  const show=k=>L[k].classList.add('in2');
+  if(m){for(let i=1;i<=ASK.length;i++){if(!ok())return;$('.say').textContent=ASK.slice(0,i);await wait(26)}await wait(350);
+    for(let k=0;k<5;k++){if(!ok())return;show(k);await wait(130)}}
+  else{const o=$$('.opt');o[1].classList.add('pick');await wait(300);if(!ok())return;show(0);await wait(500);if(!ok())return;show(4);await wait(400);if(!ok())return;show(1);await wait(250);if(!ok())return;show(2);await wait(500);if(!ok())return;o[3].classList.add('pick');await wait(250);if(!ok())return;show(3)}
+  await wait(500);if(ok())$('.exp').classList.add('pick')};
+$$('#mode button').forEach((b,i)=>b.onclick=()=>play(i));$('#side').innerHTML=SIDE[0];L.forEach(i=>i.classList.add('in2'));
+const edo=new IntersectionObserver(([e])=>{if(e.isIntersecting){edo.disconnect();play(0)}},{threshold:.35});edo.observe($('.ed'));
+
+/* templates */
+const T=[['hype','Hype','Phrase slams, neon tunnel'],['studio','Studio','Giant words behind your head'],['story','Story','Floating card, typed captions'],['papercut','Paper Cut','Collage and scissor cuts'],['custom','Captions &amp; Effects','Your video plus effects you pick'],['float','Float','A glass frame over colour'],['doodle','Doodle','Marker drawings around you'],['keynote','Keynote','Product-film look'],['creator','Creator','Boxed words and emoji'],['glass','Glass','Frosted panes that shatter'],['grid','Grid','Animated grid rooms'],['signature','Signature','Red title cards']];
+$('#grid').innerHTML=T.map(([id,n,s])=>`<li><div class="v"><video src="media/t/${id}.mp4" poster="media/t/${id}.jpg" muted loop playsinline preload="none" aria-label="${n} template preview"${still?' controls':''}></video></div><b>${n}</b><small>${s}</small></li>`).join('');
+if(!still){const vo=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?e.target.play().catch(()=>{}):e.target.pause()),{threshold:.25});$$('#grid video').forEach(v=>vo.observe(v))}
+}
+</script>
+</body>
+</html>
