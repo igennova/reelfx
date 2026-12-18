@@ -382,7 +382,7 @@ const play=async m=>{const me=++run,ok=()=>me===run;$$('#mode button').forEach((
     for(let k=0;k<5;k++){if(!ok())return;show(k);await wait(130)}}
   else{const o=$$('.opt');o[1].classList.add('pick');await wait(300);if(!ok())return;show(0);await wait(500);if(!ok())return;show(4);await wait(400);if(!ok())return;show(1);await wait(250);if(!ok())return;show(2);await wait(500);if(!ok())return;o[3].classList.add('pick');await wait(250);if(!ok())return;show(3)}
   await wait(500);if(ok())$('.exp').classList.add('pick')};
-$$('#mode button').forEach((b,i)=>b.onclick=()=>play(i));$('#side').innerHTML=SIDE[0];L.forEach(i=>i.classList.add('in2'));
+$$('#mode button').forEach((b,i)=>b.onclick=()=>{edo.disconnect();play(i)});$('#side').innerHTML=SIDE[0];L.forEach(i=>i.classList.add('in2'));
 const edo=new IntersectionObserver(([e])=>{if(e.isIntersecting){edo.disconnect();play(0)}},{threshold:.35});edo.observe($('.ed'));
 
 /* templates */
