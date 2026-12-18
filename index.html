@@ -7,14 +7,14 @@
 <meta name="description" content="A free, open source video editor for Mac and Windows. Drop in a clip or paste a link and get finished reels and shorts. Works with AI or without it.">
 <meta property="og:title" content="reelfx: the free video editor that edits for you">
 <meta property="og:description" content="Drop in a clip or paste a link and get finished reels. Runs on your own computer, with AI or without it.">
-<meta name="theme-color" content="#ff5a1f">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8'/%3E%3Cpath d='M12 9l11 7-11 7z' fill='%23ff5a1f'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#ff8046">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8'/%3E%3Cpath d='M12 9l11 7-11 7z' fill='%23ff8046'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
 <style>
 @font-face{font-family:Unbounded;src:url(media/unbounded.ttf);font-weight:200 900;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url(media/mono.ttf);font-weight:100 800;font-display:swap}
-:root{color-scheme:light;--o:#ff5a1f;--k:#0b0a09;--k2:#1b1917;--k3:#34302c;--w:#fff;--mute:#a39c95;--soft:#f3f1ef;--dim:#5f5953;--g:max(5vw,18px);--ease:cubic-bezier(.2,.8,.2,1)}
+:root{color-scheme:light;--o:#ff8046;--k:#0b0a09;--k2:#1b1917;--k3:#34302c;--w:#fff;--mute:#a39c95;--soft:#f3f1ef;--dim:#5f5953;--g:max(5vw,18px);--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
 body{margin:0;background:var(--k);color:var(--k);font:500 17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -44,7 +44,7 @@ nav.on .gh{background:var(--o);color:var(--k)}
 
 /* hero */
 .px{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none;z-index:0}
-.edge{display:block;width:100%;height:96px;image-rendering:pixelated}
+.edge{display:block;position:relative;width:100%;height:98px;margin-block:-1px;image-rendering:pixelated}
 #hero{position:relative;background:var(--w);padding:0;min-height:min(100svh,920px);display:grid;grid-template-rows:1fr auto}
 .hw{position:relative;z-index:1;width:100%;max-width:calc(1240px + 2*var(--g));margin-inline:auto;padding:88px var(--g) 28px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:center}
 #hero .lede{margin:22px 0 28px;font-weight:600}
@@ -162,10 +162,10 @@ details[open] summary::after{content:"–"}
 details p{color:var(--dim);padding:0 40px 24px 0;max-width:68ch}
 .faq{margin-top:clamp(72px,9vw,120px)}.faq h2{margin-bottom:36px}
 
-footer{background:var(--o);color:var(--k);padding:clamp(64px,8vw,110px) var(--g) 36px}
-footer .big{font-size:clamp(56px,15.5vw,218px);line-height:.9;letter-spacing:-.065em;margin-left:-.04em}
+footer{background:var(--o);color:var(--k);padding:clamp(40px,5vw,72px) 0 0;overflow:hidden}footer .in{padding-inline:var(--g);max-width:calc(1240px + 2*var(--g))}
+#mark{display:block;width:100%;margin-top:clamp(28px,5vw,64px)}
 footer .note{color:var(--k)}
-.ft{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;margin:40px 0 34px}
+.ft{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;margin:0 0 18px}
 .ft a{font-weight:600;min-height:44px;display:inline-flex;align-items:center}
 
 @media(max-width:960px){
@@ -190,7 +190,7 @@ footer .note{color:var(--k)}
 </head>
 <body>
 <nav id="nav" aria-label="Main">
-  <a class="logo" href="#hero"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff5a1f"/><path d="M12 9l11 7-11 7z" fill="#0b0a09"/></svg>reelfx</a>
+  <a class="logo" href="#hero"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff8046"/><path d="M12 9l11 7-11 7z" fill="#0b0a09"/></svg>reelfx</a>
   <a class="l" href="#shorts">Shorts</a><a class="l" href="#ai">With or without AI</a><a class="l" href="#templates">Templates</a><a class="l" href="#install">Install</a>
   <a class="gh" href="https://github.com/igennova/reelfx"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.5 15.6c.4.1.5-.2.5-.4v-1.5c-2.200.5-2.700-1-2.700-1-.4-.9-.9-1.200-.9-1.200-.7-.5.1-.5.1-.5.8.1 1.200.8 1.200.8.7 1.300 1.900.9 2.400.7 0-.5.3-.9.5-1.100-1.800-.2-3.600-.9-3.600-4 0-.9.3-1.600.8-2.100-.1-.2-.4-1 .1-2.100 0 0 .7-.2 2.200.8a7.500 7.500 0 0 1 4 0c1.500-1 2.200-.8 2.200-.8.4 1.100.2 1.900.1 2.100.5.6.8 1.300.8 2.100 0 3.100-1.900 3.700-3.700 3.900.3.300.6.800.6 1.500v2.200c0 .2.1.5.600.4A8 8 0 0 0 8 0z"/></svg>GitHub <span id="stars"></span></a>
   <div id="prog"></div>
@@ -257,7 +257,7 @@ footer .note{color:var(--k)}
   <p class="note">The clips on this page use a short excerpt of a public video by Marques Brownlee to show the editing styles. He isn't affiliated with reelfx. All rights to the original footage belong to its owner.</p>
 </div></section>
 
-<canvas class="edge" data-px="edge" data-a="11,10,9" data-b="255,90,31" aria-hidden="true"></canvas><section id="free"><canvas class="px" data-px="free"></canvas><div class="in">
+<canvas class="edge" data-px="edge" data-a="11,10,9" data-b="255,128,70" aria-hidden="true"></canvas><section id="free"><canvas class="px" data-px="free"></canvas><div class="in">
   <div><h2 class="big">Free</h2><p class="lede">Not a trial, and not a free tier. The code is open under the MIT licence, and your own computer does the work, so there's nothing to charge you for.</p></div>
   <div class="bill"><p>reelfx</p><div><span>Editor</span><span>0.00</span></div><div><span>All templates</span><span>0.00</span></div><div><span>Shorts from links</span><span>0.00</span></div><div><span>Watermark</span><span>none</span></div><div><span>Videos uploaded</span><span>none</span></div><div><span>Account</span><span>none</span></div><div class="t"><span>Total</span><span>0.00</span></div></div>
 </div></section>
@@ -280,11 +280,10 @@ footer .note{color:var(--k)}
 </div></section>
 </main>
 
-<canvas class="edge" data-px="edge" data-a="255,255,255" data-b="255,90,31" aria-hidden="true"></canvas><footer><div class="in">
-  <p class="big">reelfx</p>
+<canvas class="edge" data-px="edge" data-a="255,255,255" data-b="255,128,70" aria-hidden="true"></canvas><footer><div class="in">
   <div class="ft"><a href="https://github.com/igennova/reelfx">GitHub</a><a href="https://github.com/igennova/reelfx/blob/main/docs/GUIDE.md">Guide</a><a href="https://github.com/igennova/reelfx/issues">Report a bug</a><a href="https://github.com/igennova/reelfx/blob/main/LICENSE">MIT licence</a></div>
   <p class="note">Built with HyperFrames, whisper.cpp, FFmpeg, GSAP and Three.js. <a href="https://github.com/igennova/reelfx/blob/main/docs/GUIDE.md#credits-and-licences">Credits</a></p>
-</div></footer>
+</div><canvas id="mark" role="img" aria-label="reelfx"></canvas></footer>
 
 <script>
 {
@@ -339,7 +338,7 @@ const CL=[[.11,'Strong first line','1:04 · 22 s'],[.3,'Most replayed','2:58 · 
 $('#cards').innerHTML=CL.map(([,a,b],i)=>`<li><img src="media/s${i}.jpg" alt="" loading="lazy"><b>${a}</b><small>${b}</small></li>`).join('');
 const N=160,h=i=>{const x=i/N;let y=14+6*Math.sin(i*.9)+5*Math.sin(i*2.300);for(const c of CL)y+=64*Math.exp(-(((x-c[0])/.028)**2));return 100-y};
 let d='M0 100';for(let i=0;i<=N;i++)d+=`L${i/N*1000} ${h(i).toFixed(1)}`;d+='L1000 100Z';
-$('#heat').innerHTML=`<path d="${d}" fill="#34302c"/><clipPath id="cp"><rect id="cr" width="0" height="100"/></clipPath><path d="${d}" fill="#ff5a1f" clip-path="url(#cp)"/>`;
+$('#heat').innerHTML=`<path d="${d}" fill="#34302c"/><clipPath id="cp"><rect id="cr" width="0" height="100"/></clipPath><path d="${d}" fill="#ff8046" clip-path="url(#cp)"/>`;
 CL.forEach(c=>{const w=document.createElement('div');w.className='win';w.style.cssText=`left:${c[0]*100-2.800}%;width:5.600%`;$('#long').append(w)});
 const wins=$$('.win'),cards=$$('#cards li'),url='https://youtu.be/your-podcast';
 const scroll=()=>{const y=scrollY,H=document.documentElement.scrollHeight-innerHeight;$('#prog').style.transform=`scaleX(${y/H})`;$('#nav').classList.toggle('on',y>30);
@@ -350,7 +349,7 @@ const scroll=()=>{const y=scrollY,H=document.documentElement.scrollHeight-innerH
 addEventListener('scroll',scroll,{passive:true});addEventListener('resize',scroll);scroll();
 
 /* pixel art: every picture is a brightness field, cut into five flat oranges with an 8x8 ordered dither */
-const PAL=[[255,255,255],[255,226,211],[255,178,143],[255,126,74],[255,90,31]],
+const PAL=[[255,255,255],[255,239,230],[255,210,187],[255,168,125],[255,128,70]],
 B=(()=>{let m=[[0]];while(m.length<8){const n=m.length;m=Array.from({length:2*n},(_,y)=>Array.from({length:2*n},(_,x)=>4*m[y%n][x%n]+[[0,2],[3,1]][y/n|0][x/n|0]))}return m.map(r=>r.map(v=>(v+.5)/64))})();
 const hs=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v)},sm=t=>t*t*(3-2*t),
 noise=(x,y)=>{const a=Math.floor(x),b=Math.floor(y),u=sm(x-a),v=sm(y-b);return (hs(a,b)*(1-u)+hs(a+1,b)*u)*(1-v)+(hs(a,b+1)*(1-u)+hs(a+1,b+1)*u)*v},
@@ -369,6 +368,21 @@ const paint=(o,t)=>{const r=o.c.getBoundingClientRect(),S=o.k==='edge'?12:innerW
 const pio=new IntersectionObserver(es=>es.forEach(e=>{const o=CV.find(q=>q.c===e.target);o.on=e.isIntersecting;if(o.on)paint(o,performance.now()/1000)}));CV.forEach(o=>pio.observe(o.c));
 addEventListener('resize',()=>CV.forEach(o=>o.on&&paint(o,performance.now()/1000)));
 if(!still)setInterval(()=>{if(!document.hidden)CV.forEach(o=>o.on&&o.k!=='edge'&&paint(o,performance.now()/1000))},110);
+
+/* footer name: the word is sampled into square cells, which ripple and light up near the pointer */
+const mk=$('#mark'),mg=mk.getContext('2d');let cells=[],mw=0,mh=0,C=10,mOn=false,mx=-1e4,my=-1e4;
+const build=()=>{mw=mk.clientWidth;C=clamp(Math.round(mw/130),4,14);const off=document.createElement('canvas'),g=off.getContext('2d',{willReadFrequently:true}),F=f=>`800 ${f}px Unbounded,sans-serif`;
+  g.font=F(100);let m=g.measureText('reelfx');const fs=100*(mw-C*2)/(m.actualBoundingBoxLeft+m.actualBoundingBoxRight);g.font=F(fs);m=g.measureText('reelfx');
+  const up=m.actualBoundingBoxAscent,hh=Math.ceil((up+m.actualBoundingBoxDescent)/C)*C;off.width=mw;off.height=hh;g.font=F(fs);g.fillText('reelfx',C+m.actualBoundingBoxLeft,up);
+  const d=g.getImageData(0,0,mw,hh).data;cells=[];for(let y=0;y<hh;y+=C)for(let x=0;x<mw;x+=C){const X=Math.min(mw-1,x+(C>>1)),Y=Math.min(hh-1,y+(C>>1));cells.push([x,y,d[(Y*mw+X)*4+3]>127])}
+  mh=hh+C*2;const q=Math.min(2,devicePixelRatio||1);mk.style.height=mh+'px';mk.width=mw*q;mk.height=mh*q;mg.setTransform(q,0,0,q,0,0);ink(performance.now()/1000)};
+const ink=t=>{mg.clearRect(0,0,mw,mh);for(const [x,y,on] of cells){const near=Math.max(0,1-Math.hypot(x-mx,y-my)/(C*11));
+    if(on){const a=clamp(.8+.2*Math.sin(x*.009-t*1.3+y*.012)-.22*hs(x,y)+near);mg.fillStyle=near>.45?'#0b0a09':`rgba(255,255,255,${a})`;mg.fillRect(x,y,C-1,C-1)}
+    else{mg.fillStyle=`rgba(255,255,255,${.28+near*.6})`;const z=near>.2?3:2;mg.fillRect(x+(C-z)/2,y+(C-z)/2,z,z)}}};
+document.fonts.load('800 100px Unbounded').finally(build);addEventListener('resize',build);
+mk.onpointermove=e=>{const r=mk.getBoundingClientRect();mx=e.clientX-r.left;my=e.clientY-r.top};mk.onpointerleave=()=>{mx=my=-1e4};
+new IntersectionObserver(([e])=>{mOn=e.isIntersecting}).observe(mk);
+if(!still)setInterval(()=>{if(mOn&&!document.hidden)ink(performance.now()/1000)},50);
 
 /* with or without AI: two ways to the same timeline */
 const SIDE=['<h3>Templates</h3><div class="opt">Studio</div><div class="opt">Hype</div><div class="opt">Float</div><h3 style="margin-top:8px">Effects</h3><div class="opt">Confetti</div><p class="note">You pick. No account or key needed.</p>','<h3>Tell it what you want</h3><div class="say"></div><p class="note">It fills in the same editor, so you can still change anything.</p>'];
