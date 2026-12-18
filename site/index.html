@@ -46,7 +46,7 @@ nav.on .gh{background:var(--o);color:var(--k)}
 .px{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none;z-index:0}
 .edge{display:block;position:relative;width:100%;height:98px;margin-block:-1px;image-rendering:pixelated}
 #hero{position:relative;background:var(--w);padding:0;min-height:min(100svh,920px);display:grid;grid-template-rows:1fr auto}
-.hw{position:relative;z-index:1;width:100%;max-width:calc(1240px + 2*var(--g));margin-inline:auto;padding:88px var(--g) 28px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:center}
+.hw{position:relative;z-index:1;width:100%;max-width:calc(1240px + 2*var(--g));margin-inline:auto;padding:88px var(--g) 28px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(120px,11vw,170px);align-items:center}
 #hero .lede{margin:22px 0 28px;font-weight:600}
 .cmd{background:var(--k);color:var(--w);border-radius:14px;max-width:560px;overflow:hidden}
 .os{display:flex;gap:4px;padding:8px 8px 0}
@@ -169,7 +169,7 @@ footer .note{color:var(--k)}
 
 @media(max-width:960px){
  .hw,.top,#free .in,#install .in{grid-template-columns:minmax(0,1fr)}
- .hw{padding-top:96px}.phone{height:min(68svh,520px)}
+ .hw{padding-top:96px;gap:28px}.stage{padding-top:200px}.phone{height:min(68svh,520px)}
  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
  .ed{grid-template-columns:minmax(0,1fr)}.side .note{margin-top:4px}
  .top .lede{font-size:16px}
@@ -195,7 +195,7 @@ footer .note{color:var(--k)}
   <div id="prog"></div>
 </nav>
 
-<header id="hero"><canvas class="px" data-px="hero"></canvas>
+<header id="hero"><canvas class="px" data-px="hero"></canvas><canvas class="px" id="game" aria-hidden="true"></canvas>
   <div class="hw">
     <div>
       <h1>The free video editor that edits for you</h1>
@@ -367,6 +367,60 @@ const paint=(o,t)=>{const r=o.c.getBoundingClientRect(),S=o.k==='edge'?12:innerW
 const pio=new IntersectionObserver(es=>es.forEach(e=>{const o=CV.find(q=>q.c===e.target);o.on=e.isIntersecting;if(o.on)paint(o,performance.now()/1000)}));CV.forEach(o=>pio.observe(o.c));
 addEventListener('resize',()=>CV.forEach(o=>o.on&&paint(o,performance.now()/1000)));
 if(!still)setInterval(()=>{if(!document.hidden)CV.forEach(o=>o.on&&o.k!=='edge'&&paint(o,performance.now()/1000))},110);
+
+/* the game: a pixel player drawn from a small skeleton. On wide screens the timeline is the floor, on phones the top of the video is. */
+const gm=$('#game'),gg=gm.getContext('2d'),INK=[0,[255,255,255],[11,10,9],[255,128,70],[255,190,155],[226,92,30],[156,92,56],[112,62,36]];
+let U=4,gr,gw=0,gh=0,gi,G={};
+const lay=()=>{const h=$('#hero').getBoundingClientRect(),p=phone.getBoundingClientRect(),l=$('#looks').getBoundingClientRect(),q=$('#tl').getBoundingClientRect(),wide=innerWidth>960,cr=$('.cmd').getBoundingClientRect().right;U=wide?clamp(Math.round((p.left-cr)/30),4,6):4;const
+   w=Math.ceil(h.width/U),H=Math.ceil(h.height/U),X=v=>Math.round((v-h.left)/U),Y=v=>Math.round((v-h.top)/U);
+  if(w!==gw||H!==gh){gw=gm.width=w;gh=gm.height=H;gr=new Uint8Array(w*H);gi=gg.createImageData(w,H)}
+  G=wide?{x:X((p.left+cr)/2)-3,f:Y(q.top),rx:X(Math.min(l.left+l.width*.48,h.right-70)),ry:Y(l.top)-16,pole:Y(l.top)+8}:{x:X(p.left+52),f:Y(p.top-7),rx:X(p.right-64),ry:Y(p.top-7)-37,pole:Y(p.top-7)}};
+const put=(x,y,c)=>{x|=0;y|=0;if(x>=0&&y>=0&&x<gw&&y<gh)gr[y*gw+x]=c},
+ box=(x,y,w,h,c)=>{for(let j=0;j<h;j++)for(let i=0;i<w;i++)put(x+i,y+j,c)},
+ disc=(x,y,q,c)=>{for(let j=-Math.ceil(q);j<=q;j++)for(let i=-Math.ceil(q);i<=q;i++)if(i*i+j*j<=q*q+.4)put(Math.round(x)+i,Math.round(y)+j,c)},
+ limb=(a,b,w,c)=>{const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1]))*2+1;for(let i=0;i<=n;i++)box(Math.round(a[0]+(b[0]-a[0])*i/n-w/2),Math.round(a[1]+(b[1]-a[1])*i/n-w/2),w,w,c)},
+ bend=(a,b,m,n,s)=>{let x=b[0]-a[0],y=b[1]-a[1],d=Math.hypot(x,y)||1,k=Math.min(d,m+n-.1);const c=(m*m-n*n+k*k)/(2*k),e=Math.sqrt(Math.max(0,m*m-c*c));x/=d;y/=d;return [[a[0]+x*c-y*e*s,a[1]+y*c+x*e*s],[a[0]+x*k,a[1]+y*k]]},
+ mix=(a,b,t)=>a+(b-a)*t,seg=(a,b,t)=>clamp((t-a)/(b-a)),ez=t=>t*t*(3-2*t);
+const man=({x,y,cr=0,lean=2,f1,f2,h1,h2})=>{const hip=[x,y-19+cr],sh=[x+lean,hip[1]-12],SK=6;
+  const leg=(f,c)=>{const [k,e]=bend(hip,f,10,10,-1);limb(hip,k,4,2);limb(k,e,3,c);box(Math.round(e[0])-2,Math.round(e[1])-1,6,3,3);box(Math.round(e[0])-2,Math.round(e[1])+1,6,1,1)};
+  const arm=(h,c)=>{const [k,e]=bend(sh,h,8,8,1);limb(sh,k,3,c);limb(k,e,3,c);return e};
+  arm(h2,7);leg(f2,7);leg(f1,SK);limb(hip,sh,8,2);limb([hip[0]-2,hip[1]-1],[sh[0]-2,sh[1]+1],2,3);limb([hip[0]-1,hip[1]+1],[hip[0]+1,hip[1]+1],6,3);
+  const hd=[sh[0]+1+lean*.3,sh[1]-8];limb(sh,hd,3,SK);disc(hd[0],hd[1],4,SK);box(Math.round(hd[0])-4,Math.round(hd[1])-5,8,3,2);box(Math.round(hd[0])-5,Math.round(hd[1])-3,3,4,2);box(Math.round(hd[0])-4,Math.round(hd[1])-2,9,1,3);put(hd[0]+3,hd[1]+1,2);
+  return arm(h1,SK)};
+const ball=(x,y,a=0)=>{disc(x,y,3,5);for(let i=-3;i<=3;i++)put(Math.round(x+Math.cos(a)*i),Math.round(y+Math.sin(a)*i),2)};
+const SHOT=6.6,DUNK=6.6;
+const game=T=>{if(!gw)return;gr.fill(0);const {x:X0,f:F,rx,ry}=G;T%=SHOT+DUNK;const dunk=T>=SHOT,t=dunk?T-SHOT:T;
+  gm.style.zIndex=t>(dunk?2:2.8)&&t<(dunk?4.9:4.5)?3:0;const hit=dunk?3.1:4.4,e=t-hit,sw=e>0?Math.exp(-e*2.6)*Math.sin(e*22):0,hang=dunk?seg(3.1,3.2,t)*(1-seg(4.1,4.25,t)):0,dip=Math.round(hang*2+(dunk?sw*1.5:0));
+  /* hoop */
+  box(rx+13,ry-12,2,G.pole-ry+12,2);box(rx+8,ry-17,3,20,2);box(rx+9,ry-15,1,16,1);box(rx+7,ry-8,1,8,3);
+  let P,B=null,ang=T*5,trail=0;const base={x:X0,y:F,f1:[X0+4,F-2],f2:[X0-5,F-2]};
+  const g0=dunk?1.7:2.5,bt=t*2.1,b=Math.abs(Math.cos(Math.PI*bt)),hb=Math.abs(Math.sin(Math.PI*bt));
+  const air=k=>{const a=seg(3.0,4.4,k),sx=X0+9,sy=F-56;return [mix(sx,rx,a),mix(sy,ry,a)-Math.max(26,(sy-ry)*.42+16)*4*a*(1-a)]};
+  if(t<g0){const by=F-4-b*16;P={...base,cr:3+hb*1.5,lean:4,h1:[X0+11,Math.min(by-4,F-18)],h2:[X0+9,F-30+hb*2]};P.f1=[X0+6,F-2];P.f2=[X0-6,F-2];B=[X0+12,by]}
+  else if(t<g0+.4){const k=ez(seg(g0,g0+.4,t));P={...base,cr:mix(4,8,k),lean:mix(4,5,k),h1:[X0+9,mix(F-20,F-25,k)],h2:[X0+8,mix(F-28,F-24,k)]};B=[X0+12,mix(F-18,F-26,k)]}
+  else if(!dunk){const k=seg(2.9,3.8,t),j=13*4*k*(1-k)*.9,up=ez(seg(2.9,3.05,t)),dn=ez(seg(3.9,4.3,t)),win=t>4.4&&t<5.5?Math.abs(Math.sin((t-4.4)*8.5)):0;
+    const y=F-j-win*4,hy=mix(mix(F-25,y-50,up),y-18,dn);P={x:X0,y,cr:mix(8,0,up)+(t>3.8?3*(1-seg(3.8,4.1,t)):0),lean:mix(5,1,up),f1:[X0+3,y-2+(k<1?j*.12:0)],f2:[X0-4,y-2],h1:[X0+8,hy],h2:[X0+mix(7,2,dn),mix(hy+2,y-20,dn)]};
+    if(win||t>4.4&&t<5.5){P.h1=[X0+7,y-49];P.h2=[X0-7,y-46]}
+    if(t<3)B=[X0+9,hy-3];else if(t<4.4){B=air(t);trail=1}else if(t<5.5){const q=t-4.4;B=[rx+q*5,ry+2+q*q*150]}else{const q=seg(5.5,6.35,t);B=[X0+12,mix(-8,F-20,q*q)];if(t>5.9){P.lean=4;P.cr=3;P.h1=[X0+11,F-23]}}}
+  else if(t<4.1){const k=seg(2.1,3.1,t),ex=rx-9,ey=ry+46,x=mix(X0,ex,k),y=mix(F,ey,k)-Math.max(12,(F-ey)*.12)*4*k*(1-k),s=hang?Math.sin((t-3.1)*7)*4*Math.exp(-(t-3.1)):0;
+    P={x:x+s*.6,y,cr:0,lean:hang?3-s*.4:6,f1:[x+mix(9,1,hang)+s,y-mix(8,1,hang)],f2:[x-mix(9,4,hang)+s*1.2,y-mix(6,1,hang)],h1:hang?[rx-3,ry+dip]:[x+9,y-mix(34,52,seg(0,.5,k))],h2:hang?[rx-1,ry+dip]:[x+10,y-30]};
+    if(t<3.1){B=[P.h1[0]+3,P.h1[1]-2];trail=2}else{const q=t-3.1;B=[rx,ry+3+q*q*170]}}
+  else if(t<4.9){const q=t-4.1;P={x:rx-9,y:ry+46+q*q*420,f1:[rx-6,ry+44+q*q*420],f2:[rx-13,ry+45+q*q*420],h1:[rx-2,ry+6+q*q*420],h2:[rx-15,ry+8+q*q*420]}}
+  else{const q=seg(4.9,5.5,t),y=mix(-4,F,q*q),l=seg(5.5,5.9,t),z=seg(5.6,6.4,t);P={x:X0,y,cr:q<1?0:8*(1-l)+3*l,lean:mix(1,4,l),f1:[X0+5,y-2],f2:[X0-6,y-2],h1:q<1?[X0+9,y-46]:[X0+11,mix(F-30,F-23,l)],h2:q<1?[X0-9,y-44]:[X0+8,F-28]};if(z)B=[X0+12,mix(-8,F-20,z*z)]}
+  if(trail)for(let i=9;i>0;i--){const a=trail===1?air(Math.max(3,t-i*.035)):[B[0]-i*2.6,B[1]+i*(mix(F,ry,.5)>0?1.1:0)];for(let n=0;n<7-i*.5;n++){const u=hs(i*3+n,Math.floor(T*24))-.5,v=hs(n*5+i,Math.floor(T*24)+9)-.5;put(a[0]+u*(9-i*.4),a[1]+v*(9-i*.4),i>5?4:n%3?3:5)}}
+  if(B&&(dunk||t<4.4||t>5.5))ball(B[0],B[1],ang);
+  if(P){const hand=man(P);if(B&&t>=g0&&t<g0+.5)ball(B[0],B[1],ang)}
+  if(B&&!dunk&&t>=4.4&&t<=5.5)ball(B[0],B[1],ang);
+  /* rim and net in front of the ball */
+  const puff=e>0&&e<.5?Math.sin(e*6.3)*2:0;for(let j=0;j<9;j++){const w=6-j*.36+(j>3?puff*.6:0),o=sw*j*.35;for(let i=-1;i<=1;i+=.5)if((j+i*2)%2===0||Math.abs(i)===1)put(Math.round(rx+i*w+o),ry+dip+1+j,1)}
+  box(rx-7,ry+dip,14,2,5);
+  if(e>0&&e<.7)for(let i=0;i<34;i++){const a=hs(i,3)*6.283,d=(8+hs(i,8)*26)*(1-(1-e/.7)**2);if(e/.7<.5+hs(i,5)*.5)box(Math.round(rx+Math.cos(a)*d*1.3),Math.round(ry+Math.sin(a)*d+e*e*26),i%3?1:2,i%3?1:2,[3,5,1,2][i%4])}
+  /* one white outline around everything, so it reads on any dune */
+  const D=gi.data;for(let y=0,i=0;y<gh;y++)for(let x=0;x<gw;x++,i++){let c=gr[i];if(!c&&((x&&gr[i-1]>1)||(x<gw-1&&gr[i+1]>1)||(y&&gr[i-gw]>1)||(y<gh-1&&gr[i+gw]>1)))c=1;const k=i*4;if(c){const q=INK[c];D[k]=q[0];D[k+1]=q[1];D[k+2]=q[2];D[k+3]=255}else D[k+3]=0}
+  gg.putImageData(gi,0,0)};
+window.__game=t=>{lay();game(t)};
+document.fonts.ready.then(()=>{lay();game(.3)});addEventListener('resize',()=>{lay();game(.3)});new ResizeObserver(()=>{lay();if(still)game(.3)}).observe($('#hero'));
+const g0t=performance.now();if(!still)setInterval(()=>{if(seen&&!document.hidden&&!window.__hold)game((performance.now()-g0t)/1000)},33);
 
 /* footer name: the word is sampled into square cells, which ripple and light up near the pointer */
 const mk=$('#mark'),mg=mk.getContext('2d');let cells=[],mw=0,mh=0,C=10,mOn=false,mx=-1e4,my=-1e4;
