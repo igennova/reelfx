@@ -45,7 +45,8 @@ nav a{text-decoration:none;font-weight:600;font-size:15px}
 nav.on .gh{background:var(--o);color:var(--k)}
 .gh svg{width:18px;height:18px;fill:currentColor}
 #prog{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--o);transform-origin:0 50%;transform:scaleX(0)}
-@media(max-width:760px){nav .l{display:none}}
+nav .l,.gh{white-space:nowrap}
+@media(max-width:900px){nav .l{display:none}}
 
 /* hero */
 .px{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none;z-index:0}
@@ -187,18 +188,26 @@ footer{background:var(--o);color:var(--k);padding:clamp(40px,5vw,72px) 0 0;overf
 #mark{display:block;width:100%;margin-top:clamp(28px,5vw,64px)}
 footer .note{color:var(--k)}
 .ft{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;margin:0 0 18px}
+/* shaders */
+#shaders{padding-top:0}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:28px;margin-top:40px}
+.wide{align-self:start;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:var(--k2)}.wide video{display:block;width:100%;height:100%;object-fit:cover}
+.shs{display:grid;gap:12px}
+.shs button{display:flex;flex-direction:column;justify-content:flex-start;width:100%;height:100%;min-height:44px;text-align:left;vertical-align:top;padding:10px 0 4px;border-top:3px solid var(--k3);transition:border-color .2s}
+.shs button[aria-pressed=true]{border-color:var(--o)}.shs button:hover:not([aria-pressed=true]){border-color:var(--mute)}
+.shs b,.shs small{display:block}.shs b{font-weight:700}.shs small{font-size:15px;line-height:1.4;color:var(--mute)}
 .ft a{font-weight:600;min-height:44px;display:inline-flex;align-items:center}
 
 @media(max-width:960px){
  .hw,.top,#free .in,#install .in{grid-template-columns:minmax(0,1fr)}
  .hw{padding-top:96px;gap:28px}.stage{padding-top:200px}.phone{height:min(68svh,520px)}
- .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .grid{grid-template-columns:repeat(4,minmax(0,1fr))}.duo{grid-template-columns:minmax(0,1fr);gap:20px}.shs{grid-template-columns:repeat(3,minmax(0,1fr))}
  .ed{grid-template-columns:auto minmax(0,1fr)}.ed .pane:first-child{grid-column:1/-1}.thumbs{grid-template-columns:repeat(6,minmax(0,1fr));max-width:none}.say,.asks{max-width:none}.view{margin:0 0 22px 22px}.ed .pane:nth-of-type(3){padding-top:0}
  .top .lede{font-size:16px}
 }
 @media(max-width:600px){
  .stage{flex-direction:column;align-items:center}.looks{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}.looks p,#snd{grid-column:1/-1}
- .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .grid,.shs{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{margin-inline:calc(var(--g)*-1);border-radius:0}
  .cards{grid-template-columns:repeat(3,minmax(0,1fr))}.film{height:76px}.cards li:nth-child(n+4),.win:nth-of-type(n+6){display:none}
  .fr{height:auto;width:100%}.top .lede{font-size:15px}.url{margin-top:16px}.stick .note{font-size:13px}
  .cards b{font-size:14px}.cards small{font-size:13px}
@@ -212,7 +221,7 @@ footer .note{color:var(--k)}
 <body>
 <nav id="nav" aria-label="Main">
   <a class="logo" href="#hero"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff8046"/><path d="M12 9l11 7-11 7z" fill="#0b0a09"/></svg>reelfx</a>
-  <a class="l" href="#shorts">Shorts</a><a class="l" href="#ai">With or without AI</a><a class="l" href="#templates">Templates</a><a class="l" href="#install">Install</a>
+  <a class="l" href="#shorts">Shorts</a><a class="l" href="#ai">With or without AI</a><a class="l" href="#templates">Templates</a><a class="l" href="#shaders">Shaders</a><a class="l" href="#install">Install</a>
   <a class="gh" href="https://github.com/igennova/reelfx"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.5 15.6c.4.1.5-.2.5-.4v-1.5c-2.200.5-2.700-1-2.700-1-.4-.9-.9-1.200-.9-1.200-.7-.5.1-.5.1-.5.8.1 1.200.8 1.200.8.7 1.300 1.900.9 2.400.7 0-.5.3-.9.5-1.100-1.800-.2-3.600-.9-3.600-4 0-.9.3-1.600.8-2.100-.1-.2-.4-1 .1-2.100 0 0 .7-.2 2.200.8a7.500 7.500 0 0 1 4 0c1.500-1 2.200-.8 2.200-.8.4 1.100.2 1.900.1 2.100.5.6.8 1.300.8 2.100 0 3.100-1.900 3.700-3.700 3.900.3.300.6.800.6 1.500v2.200c0 .2.1.5.600.4A8 8 0 0 0 8 0z"/></svg>GitHub <span id="stars"></span></a>
   <div id="prog"></div>
 </nav>
@@ -273,6 +282,13 @@ footer .note{color:var(--k)}
   <p class="lede" style="margin-top:18px">A template does the captions, cuts, sound effects and motion in one go. Every one exports in 9:16, 4:5 and 16:9.</p>
   <ul class="grid" id="grid"></ul>
   <p class="note">The clips on this page use a short excerpt of a public video by Marques Brownlee to show the editing styles. He isn't affiliated with reelfx. All rights to the original footage belong to its owner.</p>
+</div></section>
+
+<section id="shaders" class="dark"><div class="in">
+  <h2>Turn yourself into silver, paper or space</h2>
+  <p class="lede" style="margin-top:18px">A shader repaints your real video, frame by frame. Put one on yourself, on your background or on the whole picture, for just the part you choose.</p>
+  <div class="duo"><div class="wide"><video id="sv" src="media/shaders.mp4" poster="media/shaders.jpg" muted loop playsinline preload="none" aria-label="The same talking clip painted with all six shaders, one after the other"></video></div>
+  <ul class="shs" id="shs"></ul></div>
 </div></section>
 
 <canvas class="edge" data-px="edge" data-a="11,10,9" data-b="255,128,70" aria-hidden="true"></canvas><section id="free"><canvas class="px" data-px="free"></canvas><div class="in">
@@ -531,6 +547,15 @@ const edo=new IntersectionObserver(([e])=>{if(e.isIntersecting){edo.disconnect()
 const T=[['hype','Hype','Phrase slams, neon tunnel'],['studio','Studio','Giant words behind your head'],['story','Story','Floating card, typed captions'],['papercut','Paper Cut','Collage and scissor cuts'],['custom','Captions &amp; Effects','Your video plus effects you pick'],['float','Float','A glass frame over colour'],['doodle','Doodle','Marker drawings around you'],['keynote','Keynote','Product-film look'],['creator','Creator','Boxed words and emoji'],['glass','Glass','Frosted panes that shatter'],['grid','Grid','Animated grid rooms'],['signature','Signature','Red title cards']];
 $('#grid').innerHTML=T.map(([id,n,s])=>`<li><div class="v"><video src="media/t/${id}.mp4" poster="media/t/${id}.jpg" muted loop playsinline preload="none" aria-label="${n} template preview"${still?' controls':''}></video></div><b>${n}</b><small>${s}</small></li>`).join('');
 if(!still){const vo=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?e.target.play().catch(()=>{}):e.target.pause()),{threshold:.25});$$('#grid video').forEach(v=>vo.observe(v))}
+
+/* shaders: one video; the name that is on screen is marked, and a tap jumps to it. Each: name, what it does, when it plays (s) */
+const SH=[['Silver','Polished metal, or gold',[0,2.3],[19.3,21.5]],['Paper','A torn paper cutout',[2.3,4.7]],['Galaxy','Stars inside you or behind you',[4.7,7.4],[22.6,24.8]],['Outline Echo','Lines that spread from your body',[8.6,10.8],[27.4,29.2]],['Pop Halftone','Ink dots on flat colour',[12,14.7]],['Thermal','Heat-camera colours',[15.9,18.1],[25.8,27.4]]];
+const sv=$('#sv');
+$('#shs').innerHTML=SH.map(([n,d],i)=>`<li><button aria-pressed="false"><b>${n}</b><small>${d}</small></button></li>`).join('');
+const shb=$$('#shs button'),lit=()=>shb.forEach((b,i)=>b.setAttribute('aria-pressed',SH[i].slice(2).some(([a,z])=>sv.currentTime>=a&&sv.currentTime<z)));
+sv.addEventListener('timeupdate',lit);sv.addEventListener('seeked',lit);
+shb.forEach((b,i)=>b.onclick=()=>{const go=()=>{sv.currentTime=SH[i][2][0]+.05;if(!still)sv.play().catch(()=>{})};if(sv.readyState)go();else{sv.addEventListener('loadedmetadata',go,{once:true});sv.preload='auto';sv.load()}});
+if(still)sv.controls=true;else new IntersectionObserver(([e])=>{if(e.isIntersecting)sv.play().catch(()=>{});else sv.pause()},{threshold:.25}).observe(sv);
 }
 </script>
 </body>
