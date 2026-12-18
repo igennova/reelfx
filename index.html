@@ -109,23 +109,39 @@ nav.on .gh{background:var(--o);color:var(--k)}
 .mode{display:inline-flex;background:var(--soft);border-radius:14px;padding:6px;margin:28px 0 24px}
 .mode button{height:48px;padding:0 22px;border-radius:10px;font-weight:700;transition:background .2s,color .2s}
 .mode button[aria-pressed=true]{background:var(--k);color:var(--w)}
-.ed{background:var(--k);color:var(--w);border-radius:20px;display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);overflow:hidden;min-height:430px}
-.side{padding:24px;background:var(--k2);display:flex;flex-direction:column;gap:10px}
-.side h3{font-size:17px;margin-bottom:6px}
-.opt{height:48px;border-radius:10px;background:var(--k3);display:flex;align-items:center;padding:0 14px;font-weight:600;transition:background .25s,color .25s}
-.opt.pick{background:var(--o);color:var(--k)}
-.say{background:var(--k);border-radius:12px;padding:16px;min-height:138px;font-size:17px;line-height:1.45}
+.ed{position:relative;background:var(--k);color:var(--w);border-radius:20px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);user-select:none;-webkit-user-select:none}
+.pane{padding:22px;display:flex;flex-direction:column;gap:12px}.pane h3{font-size:16px}
+.thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.thumbs button{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:4/5;background:var(--k3);box-shadow:0 0 0 0 var(--o);transition:box-shadow .2s,transform .2s}
+.thumbs img{width:100%;height:100%;object-fit:cover;object-position:50% 25%;display:block}
+.thumbs span{position:absolute;inset:auto 0 0;background:var(--k);font-size:13px;font-weight:700;padding:4px 0}
+.thumbs button[aria-pressed=true]{box-shadow:0 0 0 3px var(--o)}.thumbs button[aria-pressed=true] span{background:var(--o);color:var(--k)}
+.view{position:relative;height:clamp(330px,46vh,430px);aspect-ratio:9/16;margin:22px 0;border-radius:14px;overflow:hidden;background:var(--k2)}
+.view>div,.view video,.view canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.view canvas{pointer-events:none}
+.fxs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+.fxs button{height:clamp(54px,10vh,88px);border-radius:10px;background:var(--k3);font-weight:700;font-size:15px;cursor:grab;touch-action:none;transition:background .2s,color .2s}
+.fxs button:hover,.fxs button.hit{background:var(--w);color:var(--k)}
+.go{margin-top:auto;background:var(--o);color:var(--k);border-radius:10px;min-height:50px;display:grid;place-items:center;text-decoration:none;font-weight:700;padding:0 18px}
+.say{background:var(--k2);border-radius:12px;padding:16px;min-height:104px;font-size:17px;line-height:1.45}
 .say::after{content:"";display:inline-block;width:2px;height:1.1em;background:var(--o);vertical-align:-.2em;margin-left:2px}
-.side .note{margin-top:auto}
-.main{padding:24px clamp(16px,2.5vw,32px);display:flex;flex-direction:column;justify-content:center;gap:12px;position:relative}
-.row{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:14px}
-.row>span{font-size:14px;color:var(--mute);font-weight:600}
-.lane{position:relative;height:58px;background:var(--k2);border-radius:10px;overflow:hidden}
-.lane i{position:absolute;top:6px;bottom:6px;border-radius:7px;font-style:normal;font-weight:700;font-size:15px;display:flex;align-items:center;padding:0 12px;white-space:nowrap;overflow:hidden;opacity:0;transform:translateY(-40px);transition:opacity .25s,transform .5s var(--ease)}
-.lane i.in2{opacity:1;transform:none}
-.f1{background:var(--o);color:var(--k)}.f2{background:var(--w);color:var(--k)}.f3{background:var(--k3)}
-.exp{align-self:flex-end;background:var(--k3);border-radius:10px;height:46px;display:grid;place-items:center;padding:0 22px;font-weight:700;transition:background .3s,color .3s;margin-top:8px}
-.exp.pick{background:var(--w);color:var(--k)}
+.asks{display:grid;gap:8px}.asks button{text-align:left;background:var(--k3);border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;line-height:1.35}
+.asks button:hover,.asks button[aria-pressed=true]{background:var(--w);color:var(--k)}
+.time{grid-column:1/-1;background:var(--k2);padding:16px 22px 20px;position:relative}
+.lanes{position:relative;display:grid;gap:8px;padding-top:12px;cursor:pointer;touch-action:pan-y}
+.lane{position:relative;height:40px;background:var(--k);border-radius:8px;overflow:hidden}
+.lane.over{box-shadow:inset 0 0 0 2px var(--o)}
+.lane i{position:absolute;top:4px;bottom:4px;border-radius:6px;font-style:normal;font-weight:700;font-size:14px;display:flex;align-items:center;padding:0 10px;white-space:nowrap;overflow:hidden}
+.lane .f1{background:var(--o);color:var(--k);cursor:grab;touch-action:none;animation:pop .35s var(--ease)}
+.lane .f3{background:var(--k3);padding:0 6px;font-size:13px}.lane .f3.now{background:var(--w);color:var(--k)}
+.lane button{margin-left:auto;width:26px;height:32px;flex:none;font-size:18px;line-height:1}
+.lane p{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px;pointer-events:none}
+@keyframes pop{from{transform:scaleY(.2);opacity:0}}
+#eph{position:absolute;top:0;bottom:-4px;width:3px;margin-left:-1.5px;background:var(--w);pointer-events:none}
+#eph::before{content:"";position:absolute;top:0;left:50%;width:13px;height:11px;margin-left:-6.5px;background:var(--w);clip-path:polygon(0 0,100% 0,100% 50%,50% 100%,0 50%)}
+.ghost{position:fixed;z-index:50;pointer-events:none;background:var(--o);color:var(--k);font-weight:700;font-size:15px;border-radius:8px;padding:9px 16px;transform:translate(-50%,-50%) rotate(-3deg)}
+#hand{position:absolute;left:0;top:0;width:30px;z-index:5;pointer-events:none;opacity:0;transition:transform .75s cubic-bezier(.5,0,.2,1),opacity .25s}
+#hand b{position:absolute;left:18px;top:24px;background:var(--o);color:var(--k);font-size:14px;border-radius:7px;padding:6px 12px;opacity:0}#hand.carry b{opacity:1}
 .under{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(24px,4vw,56px);margin-top:44px}
 .under p{color:var(--dim);margin-top:6px}
 
@@ -138,7 +154,7 @@ nav.on .gh{background:var(--o);color:var(--k)}
 
 /* free */
 #free{background:var(--o);overflow:hidden;position:relative}#free .in{position:relative;z-index:1}
-.frame{position:relative;padding:clamp(14px,4vw,56px);border-radius:22px;overflow:hidden;background:var(--o)}.frame .ed{position:relative;z-index:1}
+.frame{position:relative;padding:clamp(14px,3vw,40px);border-radius:22px;overflow:hidden;background:var(--o)}.frame .ed{position:relative;z-index:1}
 #free .in{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:40px clamp(28px,6vw,90px);align-items:center}
 #free .big{font-size:clamp(84px,17.5vw,252px);font-weight:900;line-height:.86;letter-spacing:-.07em;margin-left:-.05em}
 #free .lede{margin-top:28px;font-weight:600}
@@ -172,7 +188,7 @@ footer .note{color:var(--k)}
  .hw,.top,#free .in,#install .in{grid-template-columns:minmax(0,1fr)}
  .hw{padding-top:96px;gap:28px}.stage{padding-top:200px}.phone{height:min(68svh,520px)}
  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
- .ed{grid-template-columns:minmax(0,1fr)}.side .note{margin-top:4px}
+ .ed{grid-template-columns:auto minmax(0,1fr)}.ed .pane:first-child{grid-column:1/-1}.thumbs{grid-template-columns:repeat(6,minmax(0,1fr));max-width:none}.say,.asks{max-width:none}.view{margin:0 0 22px 22px}.ed .pane:nth-of-type(3){padding-top:0}
  .top .lede{font-size:16px}
 }
 @media(max-width:600px){
@@ -181,7 +197,7 @@ footer .note{color:var(--k)}
  .cards{grid-template-columns:repeat(3,minmax(0,1fr))}.film{height:76px}.cards li:nth-child(n+4),.win:nth-of-type(n+6){display:none}
  .fr{height:auto;width:100%}.top .lede{font-size:15px}.url{margin-top:16px}.stick .note{font-size:13px}
  .cards b{font-size:14px}.cards small{font-size:13px}
- .under{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr);gap:5px}.lane{height:48px}.lane i{padding:0 7px;font-size:14px}
+ .under{grid-template-columns:minmax(0,1fr)}.ed{grid-template-columns:minmax(0,1fr)}.pane{padding:16px}.thumbs{grid-template-columns:repeat(3,minmax(0,1fr))}.view{margin:0 auto 16px;height:360px}.fxs{max-width:none}.go{max-width:none}.time{padding:12px 14px 16px}.lane .f3{font-size:0;padding:0}.lane i{padding:0 7px}
  .mode{display:flex}.mode button{flex:1;padding:0 10px}
  .stick{gap:16px}
 }
@@ -233,15 +249,12 @@ footer .note{color:var(--k)}
   <h2>No AI plan? It still works.</h2>
   <p class="lede" style="margin-top:18px">Other tools stop when your credits do. reelfx has every template and effect ready to pick by hand. If you do have an AI, just tell it what you want.</p>
   <div class="mode" id="mode"><button aria-pressed="true" data-m="0">Without AI</button><button aria-pressed="false" data-m="1">With AI</button></div>
-  <div class="frame"><canvas class="px" data-px="dune"></canvas><div class="ed">
-    <div class="side" id="side"></div>
-    <div class="main">
-      <div class="row"><span>Template</span><div class="lane"><i class="f1" style="left:.6%;width:98.8%">Hype</i></div></div>
-      <div class="row"><span>Big words</span><div class="lane"><i class="f2" style="left:14%;width:16%">AI</i><i class="f2" style="left:52%;width:22%">MONEY</i></div></div>
-      <div class="row"><span>Effects</span><div class="lane"><i class="f1" style="left:74%;width:25.400%">Confetti</i></div></div>
-      <div class="row"><span>Captions</span><div class="lane"><i class="f3" style="left:.6%;width:98.800%">Every word, timed to your voice</i></div></div>
-      <div class="exp">Export</div>
-    </div>
+  <div class="frame"><canvas class="px" data-px="dune"></canvas><div class="ed" id="ed">
+    <div class="pane" id="side"></div>
+    <div class="view" id="view"><div id="pic"><video id="ev" src="media/t/raw.mp4" poster="media/t/raw.jpg" muted loop playsinline preload="metadata" aria-label="The video being edited"></video></div><canvas id="conf" width="180" height="320"></canvas><canvas id="wipe" width="270" height="480"></canvas></div>
+    <div class="pane"><h3>Effects</h3><div class="fxs" id="fxs"></div><p class="note">Drag one onto the timeline, or tap it to drop it at the playhead.</p><a class="go" href="#install">Edit your own video</a></div>
+    <div class="time"><div class="lanes" id="lanes"><div class="lane" id="l1"></div><div class="lane" id="l2"></div><div class="lane" id="l3"></div><div id="eph"></div></div></div>
+    <div id="hand" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 2l14 11-6.500.8L9.500 20z" fill="#fff" stroke="#0b0a09" stroke-width="1.500" stroke-linejoin="round"/></svg><b>Confetti</b></div>
   </div></div>
   <div class="under">
     <div><h3>Pick it yourself</h3><p>Choose a template, drag effects onto the timeline and watch it play live before you export.</p></div>
@@ -450,20 +463,64 @@ mk.onpointermove=e=>{const r=mk.getBoundingClientRect();mx=e.clientX-r.left;my=e
 new IntersectionObserver(([e])=>{mOn=e.isIntersecting}).observe(mk);
 if(!still)setInterval(()=>{if(mOn&&!document.hidden)ink(performance.now()/1000)},50);
 
-/* with or without AI: two ways to the same timeline */
-const SIDE=['<h3>Templates</h3><div class="opt">Studio</div><div class="opt">Hype</div><div class="opt">Float</div><h3 style="margin-top:8px">Effects</h3><div class="opt">Confetti</div><p class="note">You pick. No account or key needed.</p>','<h3>Tell it what you want</h3><div class="say"></div><p class="note">It fills in the same editor, so you can still change anything.</p>'];
-const ASK='make it hype, AI and MONEY behind my head, confetti at the end',L=$$('.lane i');let run=0;
+/* a small working editor: pick a template, put effects on the timeline, and the picture follows. "With AI" drives the very same controls. */
+const TP=[['hype','Hype'],['studio','Studio'],['float','Float'],['papercut','Paper Cut'],['creator','Creator'],['doodle','Doodle']],
+ FX=[['confetti','Confetti',2],['zoom','Punch zoom',1.5],['shake','Shake',1.2],['bw','Black and white',2]],LEN=6,
+ ASKS=[['make it hype, with confetti at the end','hype',[['confetti',3.9]]],['clean studio look, start in black and white','studio',[['bw',0]]],['float it, and zoom in on "15 years"','float',[['zoom',4.3]]]],
+ ev=$('#ev'),pic=$('#pic'),lanes=$('#lanes'),l2=$('#l2'),hand=$('#hand');
+let tpl='',fx=[],mode=0,run=0,uid=0,wiping=0;
 const wait=ms=>new Promise(r=>setTimeout(r,still?0:ms));
-const play=async m=>{const me=++run,ok=()=>me===run;$$('#mode button').forEach((b,i)=>b.setAttribute('aria-pressed',i===m));$('#side').innerHTML=SIDE[m];const all=()=>{L.forEach(i=>i.classList.add('in2'));$('.exp').classList.add('pick')};
-  if(still){if(m)$('.say').textContent=ASK;all();return}
-  L.forEach(i=>i.classList.remove('in2'));$('.exp').classList.remove('pick');await wait(400);if(!ok())return;
-  const show=k=>L[k].classList.add('in2');
-  if(m){for(let i=1;i<=ASK.length;i++){if(!ok())return;$('.say').textContent=ASK.slice(0,i);await wait(26)}await wait(350);
-    for(let k=0;k<5;k++){if(!ok())return;show(k);await wait(130)}}
-  else{const o=$$('.opt');o[1].classList.add('pick');await wait(300);if(!ok())return;show(0);await wait(500);if(!ok())return;show(4);await wait(400);if(!ok())return;show(1);await wait(250);if(!ok())return;show(2);await wait(500);if(!ok())return;o[3].classList.add('pick');await wait(250);if(!ok())return;show(3)}
-  await wait(500);if(ok())$('.exp').classList.add('pick')};
-$$('#mode button').forEach((b,i)=>b.onclick=()=>{edo.disconnect();play(i)});$('#side').innerHTML=SIDE[0];L.forEach(i=>i.classList.add('in2'));
-const edo=new IntersectionObserver(([e])=>{if(e.isIntersecting){edo.disconnect();play(0)}},{threshold:.35});edo.observe($('.ed'));
+$('#l3').innerHTML=W.filter(w=>w[1]>=1&&w[1]<7).map((w,i,a)=>{const e=Math.min(7,w[2]||a[i+1]?.[1]||7);return `<i class="f3" data-a="${w[1]-1}" data-b="${e-1}" style="left:${(w[1]-1)/LEN*100}%;width:calc(${(e-w[1])/LEN*100}% - 2px)">${w[0]}</i>`}).join('');
+const words=$$('#l3 i');
+const list=()=>{$('#l1').innerHTML=tpl?`<i class="f1" style="left:0;width:100%;cursor:pointer">${TP.find(t=>t[0]===tpl)[1]}</i>`:'<p>Raw video. Pick a template</p>';
+  l2.innerHTML=fx.length?fx.map(f=>`<i class="f1" data-u="${f.u}" style="left:${f.t/LEN*100}%;width:${f.d/LEN*100}%${f.old?';animation:none':''}">${f.n}<button aria-label="Remove ${f.n}">×</button></i>`).join(''):'<p>Drop an effect here</p>';fx.forEach(f=>f.old=1);
+  $$('#side [data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tpl))};
+/* changing template: freeze the old frame, then break it up over the new one */
+const setTpl=id=>{if(id===tpl)return;tpl=id;list();const t=ev.currentTime,g=$('#wipe').getContext('2d'),me=++wiping;try{g.drawImage(ev,0,0,270,480)}catch{}
+  ev.src='media/t/'+(id||'raw')+'.mp4';ev.poster='media/t/'+(id||'raw')+'.jpg';ev.addEventListener('loadeddata',()=>{ev.currentTime=t;if(!still)ev.play().catch(()=>{});const t1=performance.now();
+    const step=n=>{if(me!==wiping)return;const q=still?1:clamp((n-t1-60)/520);if(q>=1){g.clearRect(0,0,270,480);return}
+      for(let y=0;y<32;y++)for(let x=0;x<18;x++){const e=q*1.6-.55*y/32-ORD[y%8*8+x%8]/64*.45;if(e>.14)g.clearRect(x*15,y*15,15,15);else if(e>0){g.fillStyle=(x+y)%3?'#ff8046':'#fff';g.fillRect(x*15,y*15,15,15)}}requestAnimationFrame(step)};requestAnimationFrame(step)},{once:true})};
+const addFx=(id,t)=>{const [,n,d]=FX.find(f=>f[0]===id);fx.push({u:++uid,id,n,d,t:clamp(t,0,LEN-d)});if(fx.length>4)fx.shift();list()};
+/* the picture */
+const cg=$('#conf').getContext('2d'),CC=['#ff8046','#ffffff','#0b0a09','#ffd2bb'];
+const show=()=>{const t=ev.currentTime%LEN;$('#eph').style.left=t/LEN*100+'%';words.forEach(w=>w.classList.toggle('now',t>=w.dataset.a&&t<w.dataset.b));let sc=1,dx=0,dy=0,bw=0;cg.clearRect(0,0,180,320);
+  for(const f of fx){const k=t-f.t;if(k<0||k>f.d)continue;const ed=Math.min(1,k/.12,(f.d-k)/.2);
+    if(f.id==='zoom')sc=1+.32*ed;if(f.id==='bw')bw=1;if(f.id==='shake'){sc=1.06;dx=Math.sin(t*71)*2.4*ed;dy=Math.cos(t*57)*1.8*ed}
+    if(f.id==='confetti')for(let i=0;i<90;i++){const z=hs(i,2),side=i%2?1:-1,x=90+side*(96-k*(60+120*hs(i,4)))+Math.sin(k*5+i)*5,y=230-k*(250+170*z)+k*k*210;cg.fillStyle=CC[i%4];const w=3+hs(i,7)*4;cg.fillRect(x,y,w,w*Math.abs(Math.cos(k*9+i))+1)}}
+  pic.style.transform=`translate(${dx}%,${dy}%) scale(${sc})`;pic.style.filter=bw?'grayscale(1) contrast(1.15)':'none'};
+let edOn=false;const loop=()=>{if(edOn)show();requestAnimationFrame(loop)};requestAnimationFrame(loop);
+/* the two left panels */
+const panel=()=>{$('#side').innerHTML=mode?'<h3>Tell it what you want</h3><div class="say"></div><div class="asks">'+ASKS.map((a,i)=>`<button data-k="${i}" aria-pressed="false">${a[0]}</button>`).join('')+'</div><p class="note">A demo with three requests. In reelfx you type your own.</p>'
+   :'<h3>Templates</h3><div class="thumbs">'+TP.map(([id,n])=>`<button data-t="${id}" aria-pressed="false"><img src="media/t/${id}.jpg" alt=""><span>${n}</span></button>`).join('')+'</div><p class="note">Go on, click one. No account or key needed.</p>';list()};
+const ask=async k=>{const me=++run,[txt,id,es]=ASKS[k],ok=()=>me===run;hand.style.opacity=0;$$('.asks button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));fx=[];setTpl('');list();
+  for(let i=1;i<=txt.length;i++){if(!ok())return;$('.say').textContent=txt.slice(0,i);if(!still)await wait(28)}await wait(450);if(!ok())return;setTpl(id);await wait(750);for(const [f,t] of es){if(!ok())return;addFx(f,t);await wait(300)}
+  if(ok()&&!still)ev.currentTime=Math.max(0,es[0][1]-.4)};
+/* the first visit: a cursor does one edit, and stops as soon as the visitor does anything */
+const mid=e=>{const a=e.getBoundingClientRect(),b=$('#ed').getBoundingClientRect();return [a.left-b.left+a.width/2,a.top-b.top+a.height/2]};
+const to=([x,y])=>{hand.style.transform=`translate(${x}px,${y}px)`};
+const demo=async()=>{const me=++run,ok=()=>me===run;if(still){setTpl('hype');addFx('confetti',3.9);return}
+  to(mid($('#view')));await wait(50);hand.style.opacity=1;await wait(500);if(!ok())return;to(mid($('#side [data-t=hype]')));await wait(900);if(!ok())return;setTpl('hype');await wait(900);if(!ok())return;
+  const c=$('#fxs button');to(mid(c));await wait(900);if(!ok())return;c.classList.add('hit');hand.classList.add('carry');await wait(250);const m=mid(l2);m[0]+=l2.offsetWidth*.28;to(m);await wait(850);c.classList.remove('hit');hand.classList.remove('carry');if(!ok())return;addFx('confetti',3.9);ev.currentTime=3.5;await wait(700);hand.style.opacity=0};
+const mine=()=>{run++;hand.style.opacity=0;hand.classList.remove('carry');$$('#fxs .hit').forEach(b=>b.classList.remove('hit'))};
+$('#side').onclick=e=>{const t=e.target.closest('[data-t]'),k=e.target.closest('[data-k]');if(t){mine();setTpl(t.dataset.t===tpl?'':t.dataset.t)}if(k)ask(+k.dataset.k)};
+$('#fxs').innerHTML=FX.map(f=>`<button data-f="${f[0]}">${f[1]}</button>`).join('');
+const when=x=>{const b=l2.getBoundingClientRect();return clamp((x-b.left)/b.width)*LEN},hover=e=>{const b=lanes.getBoundingClientRect();return e.clientX>b.left-20&&e.clientX<b.right+20&&e.clientY>b.top-30&&e.clientY<b.bottom+30};
+$$('#fxs button').forEach(b=>{const id=b.dataset.f,[,n,d]=FX.find(f=>f[0]===id);let g=null,x0=0,y0=0,dn=false,moved=false;
+  b.onpointerdown=e=>{mine();dn=true;moved=false;x0=e.clientX;y0=e.clientY;b.setPointerCapture(e.pointerId)};
+  b.onpointermove=e=>{if(!dn)return;if(!g&&Math.hypot(e.clientX-x0,e.clientY-y0)>6){moved=true;g=document.createElement('div');g.className='ghost';g.textContent=n;document.body.append(g)}if(g){g.style.left=e.clientX+'px';g.style.top=e.clientY+'px';l2.classList.toggle('over',hover(e))}};
+  const end=(e,drop)=>{if(!dn)return;dn=false;if(g){g.remove();g=null;l2.classList.remove('over');if(drop&&hover(e)){const t=clamp(when(e.clientX)-d/2,0,LEN-d);addFx(id,t);ev.currentTime=Math.max(0,t-.2)}}};
+  b.onpointerup=e=>end(e,true);b.onpointercancel=e=>end(e,false);b.onclick=()=>{if(moved){moved=false;return}addFx(id,ev.currentTime%LEN)}});
+/* timeline: drag an effect to move it, × removes it, anywhere else moves the playhead */
+let mv=null;
+lanes.onpointerdown=e=>{mine();if(e.target.closest('button'))return;const i=e.target.closest('[data-u]');lanes.setPointerCapture(e.pointerId);if(i){const f=fx.find(q=>q.u==i.dataset.u);mv={f,i,o:when(e.clientX)-f.t}}else{mv={seek:1};ev.currentTime=Math.min(LEN-.05,when(e.clientX))}};
+lanes.onpointermove=e=>{if(!mv)return;const t=when(e.clientX);if(mv.seek)ev.currentTime=Math.min(LEN-.05,t);else{mv.f.t=clamp(t-mv.o,0,LEN-mv.f.d);mv.i.style.left=mv.f.t/LEN*100+'%'}};
+lanes.onpointerup=lanes.onpointercancel=()=>{mv=null};
+l2.onclick=e=>{const b=e.target.closest('button');if(b){const u=b.parentNode.dataset.u;fx=fx.filter(f=>f.u!=u);list()}};
+let begun=false;
+const setMode=m=>{begun=true;run++;hand.style.opacity=0;hand.classList.remove('carry');mode=m;$$('#mode button').forEach((b,i)=>b.setAttribute('aria-pressed',i===m));fx=[];setTpl('');panel();if(m)ask(0)};
+$$('#mode button').forEach((b,i)=>b.onclick=()=>setMode(i));panel();
+new IntersectionObserver(([e])=>{edOn=e.isIntersecting;if(edOn&&!still)ev.play().catch(()=>{});else ev.pause()},{threshold:.05}).observe($('#ed'));
+const edo=new IntersectionObserver(([e])=>{if(e.isIntersecting){edo.disconnect();if(!begun&&!tpl&&!fx.length)demo()}},{threshold:.5});edo.observe($('#view'));
 
 /* templates */
 const T=[['hype','Hype','Phrase slams, neon tunnel'],['studio','Studio','Giant words behind your head'],['story','Story','Floating card, typed captions'],['papercut','Paper Cut','Collage and scissor cuts'],['custom','Captions &amp; Effects','Your video plus effects you pick'],['float','Float','A glass frame over colour'],['doodle','Doodle','Marker drawings around you'],['keynote','Keynote','Product-film look'],['creator','Creator','Boxed words and emoji'],['glass','Glass','Frosted panes that shatter'],['grid','Grid','Animated grid rooms'],['signature','Signature','Red title cards']];
