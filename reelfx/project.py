@@ -97,11 +97,22 @@ def snapshot(work, times):
     return out
 
 
+SRT = dict(save=False)                                 # --save-srt
+
+
 def render(work, out_mp4, quality='looks'):
     fps = os.environ.get('REELFX_RENDER_FPS')            # previews render at a lower frame rate (about 2x faster)
     npx_hf('render', work, '-o', os.path.abspath(out_mp4), '-q', quality, '--quiet', *(['--fps', fps] if fps else []),
            *(['--no-browser-gpu'] if software_gl(work) else []), heavy=True)
     log('rendered', out_mp4)
+    if SRT['save']:
+        from . import srt
+        try:
+            words = json.load(open(os.path.join(work, 'build', 'timeline.json')))['words']
+        except (OSError, ValueError, KeyError):
+            words = []
+        if words:
+            log('subtitles ->', srt.save(words, os.path.splitext(out_mp4)[0] + '.srt'))
     return out_mp4
 
 

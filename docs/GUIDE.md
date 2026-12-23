@@ -98,6 +98,18 @@ Everything runs on your machine. Projects live in `~/.reelfx/projects`, and temp
 
 Keys are saved only on your computer (`~/.reelfx/config.json`, readable only by you) and sent only to the provider you pick. Without any AI, every template still works in Manual mode.
 
+### Subtitle files (.srt)
+
+- **Save the captions:** after an export, **Subtitles .srt** next to Download MP4 has the subtitles of the finished video, cuts included. **Save .srt** in Edit has the ones of your original video, uncut.
+- **Use your own:** **Import .srt** in Edit, or drop the `.srt` or `.vtt` in together with the video. Its times must be the original video's. reelfx matches it to your voice, so the words still light up one by one. What you say but left out of the file stays in the video, only without a caption. **Use what I say instead** goes back.
+- In a terminal: `reelfx srt talk.mp4`, `reelfx creator talk.mp4 --srt mine.srt`, and `--save-srt` on any template.
+
+### Clean voice
+
+The **Clean voice** switch in Edit (`--clean-voice`) learns the noise of your room from your own pauses and takes it out, then sets the voice to -14 LUFS, about what the apps play at. It is for steady noise: a fan, hiss, hum, traffic far away. Music, other people talking and echo stay. It runs on your computer, with nothing to download.
+
+A story exported straight from `reelfx export` does not have these two yet.
+
 ### Safe zones (Reels, TikTok, Shorts)
 
 On a 9:16 video the apps cover parts of the picture with their own buttons and text. Every template keeps its text out of them: captions sit above the username and caption area and clear of the like / comment / share column, and big words stay below the top bar. Press **Safe zones** under the player to see them over your video (red: always covered, yellow: covered only when a viewer expands the caption). Every build checks the real position of every piece of text (HyperFrames' layout check) and lists anything in the red; the snapshots folder gets a `safe-zones.jpg` with the zones painted on, and agents get the same picture and list from `preview`.

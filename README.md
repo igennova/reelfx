@@ -68,6 +68,8 @@ reelfx app
   - **Pro** makes its own: ask for *"balls flying around me and a laser"* and the AI writes the animation for your video, picks the sounds, looks at the result and fixes it. It takes minutes and uses more of your plan or key. What it makes stays in your effects list, to use again without AI. The code it writes runs apart from the app, with no internet access.
 - **Manual:** pick a template on the left, drag effects from the right onto the timeline, and export. No AI needed.
 - **Live preview:** what you pick plays live in the Preview tab and updates as you change things; Export is the only render.
+- **Subtitles in and out:** save the captions as `.srt` for YouTube or LinkedIn, or drop in your own `.srt` / `.vtt` and every template uses it.
+- **Clean voice:** one switch takes fan noise and hiss out of your voice and evens out its loudness.
 - **Several clips?** Drop them together, put them in order, press **Join clips**, then edit them as one video.
 - **Paste a link, get shorts:** paste a YouTube, podcast or talk link. reelfx downloads it on your computer, finds the best clips (what viewers replayed most, strong first lines, questions with their answer, big reactions) and exports each one as its own 9:16 short, framed on the speaker, with a template that suits it. About 5 shorts from 10 minutes, 12 from an hour. With or without AI. Only use your own videos or videos you have permission to clip.
 

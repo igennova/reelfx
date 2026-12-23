@@ -271,6 +271,13 @@ def carry(old, new, moved):
         shutil.copytree(images_dir(old), images_dir(new), dirs_exist_ok=True)
     if os.path.isdir(inserts_dir(old)):
         shutil.copytree(inserts_dir(old), inserts_dir(new), dirs_exist_ok=True)
+    from .. import srt
+    own = srt.beside(input_file(old)[0])
+    if os.path.exists(own):                                # your own subtitle file
+        cues = srt.read(own); cues = [c for was, at in moved if was for c in srt.shift(cues, was[0], was[1], at)]
+        if cues:
+            with open(srt.beside(os.path.join(project_dir(new), 'joined.mp4')), 'w', encoding='utf-8') as fh:
+                fh.write(srt.write(sorted(cues, key=lambda c: c['t0'])))
     f = input_file(old)[0] + '.fixes.json'
     if os.path.exists(f):
         fixes = [dict(x, t0=round(x['t0'] - was[0] + at, 3), t1=round(x['t1'] - was[0] + at, 3))
@@ -307,6 +314,46 @@ def heard_in(pid):
     return prep.written(os.path.join(project_dir(pid), 'plan', 'build'))['lang']
 
 
+def captions_in(pid):
+    """The same, for the words you correct: 'srt' while the captions come from your own subtitle file."""
+    from .. import srt
+    return 'srt' if os.path.exists(srt.beside(input_file(pid)[0])) else heard_in(pid)
+
+
+def subtitles(pid):
+    """The subtitles of the whole (or analyzed) video, uncut, as .srt text."""
+    from .. import srt
+    d = os.path.join(project_dir(pid), 'plan')
+    try:
+        ws = json.load(open(os.path.join(d, 'build', 'words_src.json')))
+    except (OSError, ValueError):
+        raise ValueError('Analyze the video first.')
+    tf = os.path.join(d, 'trim.json')
+    off = float(json.load(open(tf)).get('start') or 0) if os.path.exists(tf) else 0.0
+    if not ws:
+        raise ValueError('No speech was found in this video.')
+    return srt.text([dict(w, t0=w['t0'] + off, t1=w['t1'] + off) for w in ws])
+
+
+def use_srt(pid, name, data):
+    """Your own subtitle file for this video: kept beside it, so every template, trim and export uses it. data None: back to what was heard."""
+    from .. import srt
+    inp, meta = input_file(pid); f, n = srt.beside(inp), 0
+    if data is not None:
+        cues = srt.shift(srt.parse(data), 0, meta['duration'])
+        if not cues:
+            raise ValueError('The times in that file are all after the end of this video. Is it for another video?')
+        with open(f, 'w', encoding='utf-8') as fh:
+            fh.write(srt.write(cues))
+        n = len(cues)
+    elif os.path.exists(f):
+        os.remove(f)
+    if os.path.exists(inp + '.fixes.json'):                # words you corrected in the file before this one
+        fixes = [x for x in json.load(open(inp + '.fixes.json')) if x.get('lang') != 'srt']
+        json.dump(fixes, open(inp + '.fixes.json', 'w'), indent=1, ensure_ascii=False)
+    return dict(lines=n, name=name)
+
+
 def lang_args(o):
     from .. import prep
     return ['--lang', o['lang']] if o.get('lang') in prep.LANGS else []
@@ -327,6 +374,8 @@ def common_args(o, inp, work):
         a += ['--grade', o['grade']]
     if o.get('smart'):
         a.append('--smart')
+    if o.get('clean_voice'):
+        a.append('--clean-voice')
     if o.get('captions') is False:
         a.append('--no-captions')
     return a
@@ -366,8 +415,10 @@ def plan_summary(pid, clips=False):
     edl_f, tl_f, ws_f = (os.path.join(d, 'plan', 'build', x) for x in ('edl.json', 'timeline.json', 'words_src.json'))
     edl = json.load(open(edl_f))
     ws = json.load(open(ws_f)) if os.path.exists(ws_f) else []
+    from .. import srt
+    own = srt.beside(input_file(pid)[0])
     best = best_clips(pid, fresh=True) if clips else []    # the whole video was analyzed: its best clips, for shorts
-    return dict(edl=edl, lang=heard_in(pid), clips=best, transcript=' '.join(w['w'].strip() for w in ws), words=[w['w'].strip() for w in ws][:2000],
+    return dict(edl=edl, lang=heard_in(pid), srt=len(srt.read(own)) if os.path.exists(own) else 0, clips=best, transcript=' '.join(w['w'].strip() for w in ws), words=[w['w'].strip() for w in ws][:2000],
                 timed=[dict(w=w['w'].strip(), t0=round(w['t0'], 2), t1=round(w['t1'], 2)) for w in ws][:60000],
                 duration=round(ws[-1]['t1'], 1) if ws else 0)
 
@@ -421,6 +472,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send_file(os.path.join(STATIC, 'index.html'))
             if p == '/editor':                                  # one app now: the clip-cutting brain lives in the AI chat of /
                 self.send_response(302); self.send_header('Location', '/'); self.end_headers(); return
+            if p == '/api/srt':                                 # the video's subtitles, to save
+                b = subtitles(parse_qs(u.query).get('id', [''])[0]).encode('utf-8')
+                self.send_response(200); self.send_header('Content-Type', 'application/x-subrip; charset=utf-8'); self.send_header('Content-Length', str(len(b)))
+                self.send_header('Content-Disposition', 'attachment'); self.end_headers(); self.wfile.write(b); return
             if p == '/api/speech':                              # can the speech model here write Hinglish, or is there one to download first?
                 from .. import model
                 return self.send_json(dict(hindi=not model.find() or bool(model.find(model.HINDI)), size=model.GB))
@@ -570,6 +625,19 @@ class H(BaseHTTPRequestHandler):
                 meta = dict(id=pid, file=name, w=w, h=h, duration=dur, created=time.time())
                 json.dump(meta, open(os.path.join(d, 'project.json'), 'w'))
                 return self.send_json(dict(meta, url=f'/files/{pid}/{name}'))
+            if p == '/api/srt':                                     # raw body = your .srt or .vtt
+                from .. import srt
+                q, n = parse_qs(u.query), int(self.headers.get('Content-Length') or 0)
+                data = self.rfile.read(n) if n <= srt.BIGGEST else None
+                if data is None:
+                    self.close_connection = True
+                    return self.send_json({'error': 'That file is too big for a subtitle file.'}, 400)
+                try:
+                    return self.send_json(use_srt(q['id'][0], q.get('name', [''])[0][-120:], data))
+                except ValueError as e:
+                    return self.send_json({'error': str(e)}, 400)
+            if p == '/api/srt/remove':
+                return self.send_json(use_srt(self.body()['id'], '', None))
             if p == '/api/edit/clip':                               # raw body = one dropped file
                 from .. import footage
                 q = parse_qs(u.query)
@@ -796,7 +864,7 @@ class H(BaseHTTPRequestHandler):
                 tf = os.path.join(d, 'plan', 'trim.json')
                 off = float(json.load(open(tf)).get('start') or 0) if os.path.exists(tf) else 0.0
                 ff = inp + '.fixes.json'
-                fixes, lang = json.load(open(ff)) if os.path.exists(ff) else [], heard_in(pid)
+                fixes, lang = json.load(open(ff)) if os.path.exists(ff) else [], captions_in(pid)
                 from .. import prep
                 now = prep.retype([x['w'].strip() for x in ws[i:i + n]], w) if line else [w]
                 for k in reversed(range(n)):                    # from the end: a word taken out moves the ones after it
@@ -835,7 +903,7 @@ class H(BaseHTTPRequestHandler):
                     out = os.path.join(project_dir(pid), f'short_{part}_{t["id"]}.mp4')
                     work = os.path.join(project_dir(pid), f'work_{t["id"]}_short_{part}')
                 live = bool(o.get('live'))                     # live preview: build the edit page only; the app plays it
-                args = t['cmd'] + common_args(o, inp, work) + (['--no-render'] if live else ['-o', out] + (['--draft'] if o.get('preview') else []))
+                args = t['cmd'] + common_args(o, inp, work) + (['--no-render'] if live else ['-o', out] + (['--draft'] if o.get('preview') else ['--save-srt']))
                 if o.get('preview') and not live:
                     shutil.rmtree(os.path.join(work, 'snapshots'), ignore_errors=True)   # only this preview's frames
                 if t['id'] == 'custom':
@@ -866,8 +934,8 @@ class H(BaseHTTPRequestHandler):
                 cards = o.get('cards') if 'cards' in t['opts'] else None
                 if cards:
                     args += ['--cards', json.dumps(cards, ensure_ascii=False)]
-                from .. import project
-                what = [inp, os.path.getmtime(inp)] + [o.get(x) for x in ('start', 'end', 'format', 'words', 'hook', 'card', 'palette', 'smart')] + [pics, cards] + [o[x] for x in ('drop', 'keep') if o.get(x)]
+                from .. import project, srt
+                what = [inp, os.path.getmtime(inp)] + [o.get(x) for x in ('start', 'end', 'format', 'words', 'hook', 'card', 'palette', 'smart')] + [pics, cards] + ([os.path.getmtime(srt.beside(inp))] if os.path.exists(srt.beside(inp)) else []) + [o[x] for x in ('drop', 'keep') if o.get(x)]
                 from .. import mine as own_changes, over, rows
                 off = float(o.get('start') or 0)               # your effects on top of a template (Captions & Effects has its own way)
                 mine = [] if t['id'] == 'custom' else [dict(sg, t0=max(float(sg['t0']) - off, 0), t1=max(float(sg['t1']) - off, 0))
@@ -901,7 +969,8 @@ class H(BaseHTTPRequestHandler):
                                                           after=lambda: dict(page=f'/files/{pid}/{wrel}/index.html?live=1&v={int(time.time() * 1000)}', live=True, rows=timeline()))})
                 def after(work=work):
                     snaps = sorted(f for f in os.listdir(os.path.join(work, 'snapshots')) if f.endswith('.png')) if os.path.isdir(os.path.join(work, 'snapshots')) else []
-                    return dict(video=f'/files/{pid}/{rel}', rows=timeline(), preview=bool(o.get('preview')), snapshots=[f'/files/{pid}/{os.path.relpath(work, project_dir(pid))}/snapshots/{s}' for s in snaps])
+                    sub = os.path.splitext(rel)[0] + '.srt'
+                    return dict(video=f'/files/{pid}/{rel}', srt=f'/files/{pid}/{sub}' if not o.get('preview') and os.path.exists(os.path.join(project_dir(pid), sub)) else None, rows=timeline(), preview=bool(o.get('preview')), snapshots=[f'/files/{pid}/{os.path.relpath(work, project_dir(pid))}/snapshots/{s}' for s in snaps])
                 return self.send_json({'job': new_job('preview' if o.get('preview') else 'render', pid, args, out=out, after=after, **own,
                                                       env={'REELFX_RENDER_FPS': '15'} if o.get('preview') else None)})
             if p in ('/api/ai', '/api/claude'):                     # the AI editor: your prompt -> template, words, settings, effects

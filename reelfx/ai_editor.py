@@ -63,6 +63,7 @@ SCHEMA = {
         'captions_style': {'type': 'string', 'description': 'custom template caption style: ' + ' | '.join(TEXT_STYLES + ['none'])},
         'smart': {'type': 'boolean', 'description': 'add sound effects and overlays by meaning'},
         'cut': {'type': 'boolean', 'description': 'cut silences (custom template)'},
+        'clean_voice': {'type': 'boolean', 'description': 'take room noise (fan, hiss, hum) out of the voice and even out its loudness'},
         'effects': {'type': 'array', 'description': 'effects on parts of the video; templates other than custom take only title, glitch, flash, confetti, overlay, zoom, shake and bw', 'items': {
             'type': 'object',
             'properties': {
@@ -82,7 +83,7 @@ SCHEMA = {
                      'one short sentence each; a wish for this video is not one; almost always []'},
     },
     'required': ['message', 'template', 'format', 'grade', 'words', 'start', 'end', 'hook', 'card', 'cards', 'captions', 'captions_style',
-                 'smart', 'cut', 'effects', 'reasons', 'remove_made', 'remember'],
+                 'smart', 'cut', 'clean_voice', 'effects', 'reasons', 'remove_made', 'remember'],
     'additionalProperties': False,
 }
 
@@ -118,6 +119,8 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
   user_pictures is above 0 and the talk is about things to look at; with no pictures it uses moments from their video.
 - For videos longer than about 75 seconds with no trim asked for, choose a 20-60 second window that is one complete thought.
 - Effects of type "made" in the current edit were drawn specially for this video. They stay by themselves: never list them in effects.
+- clean_voice is true when they ask for clean, clear or louder sound or less background noise, or it is already on in the current edit. It
+  cannot remove music, other people talking or echo: say so if that is what they ask.
 - grade "auto" keeps the template's default. Keep reasons to one short sentence a creator understands."""
 
 
@@ -656,7 +659,7 @@ def _clean(out, catalog, edl, duration):
     out['cards'] = cards[:18]
     for k in ('message', 'hook', 'card'):
         out[k] = out.get(k) or (None if k != 'message' else '')
-    for k in ('captions', 'smart', 'cut'):
+    for k in ('captions', 'smart', 'cut', 'clean_voice'):
         out[k] = bool(out.get(k, k == 'captions'))
     for k in ('remove_made', 'remember'):
         out[k] = [str(x) for x in out.get(k) or []] if isinstance(out.get(k) or [], list) else []
