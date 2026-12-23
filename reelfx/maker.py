@@ -58,7 +58,8 @@ def names():
                     e = json.load(fh)
                 if e.get('hidden') or (yours and e['name'] in seen):       # (an older version of the same effect: an edit may still use it)
                     continue
-                seen.add(e['name'])
+                if yours:
+                    seen.add(e['name'])
                 out.append(dict(id=os.path.basename(f)[:-5], name=e['name'], sec=e.get('sec') or 3, yours=yours, pic=os.path.exists(f[:-5] + '.jpg')))
             except (ValueError, KeyError, OSError):
                 continue
@@ -182,12 +183,35 @@ def _timeline(work):
         return json.load(fh)
 
 
-def _key(work, a, z):
-    """What the person's place depends on: the page the template built (its moves, cuts and timing), but not what the captions say."""
+def stamp(work):
+    """Remember what the template alone looks like, before anything goes on top of it: its moves, cuts and timing, but not what the captions say."""
     with open(f'{work}/index.html', encoding='utf-8') as fh:
-        body, cut, script = fh.read().rpartition('<script>')
-    body = re.sub(r'>[^<]*<', '><', re.sub(r'<!-- data-reelfx-owncues.*', '', body, flags=re.S))
-    return hashlib.sha1(json.dumps([project._size(work), round(a, 2), round(z, 2), body, script]).encode()).hexdigest()[:16]
+        page = fh.read()
+    if 'data-reelfx-over' in page or 'data-reelfx-owncues' in page:
+        return                                             # (your effects are on it already: what was remembered still holds)
+    body, _, script = re.sub(r'<audio[^>]*>', '', page).rpartition('<script>')
+    os.makedirs(f'{work}/build', exist_ok=True)
+    with open(f'{work}/build/template.key', 'w') as fh:
+        fh.write(hashlib.sha1((re.sub(r'>[^<]*<', '><', body) + script).encode()).hexdigest())
+
+
+def _key(work, a, z):
+    """What the person's place depends on: the template, and the zooms and shakes on top of it."""
+    with open(f'{work}/build/template.key') as fh:
+        parts = [fh.read(), project._size(work), round(a, 2), round(z, 2)]
+    if os.path.exists(f'{work}/over.json'):
+        with open(f'{work}/over.json', encoding='utf-8') as fh:
+            parts += [[s['type'], s.get('t0'), s.get('t1')] for s in json.load(fh).get('effects', []) if s.get('type') in ('zoom', 'shake')]
+    return hashlib.sha1(json.dumps(parts).encode()).hexdigest()[:16]
+
+
+def tidy(work, keep=12):
+    """Test drawings go (they are big); of the finished clips and cutouts only the newest stay, so undo is quick."""
+    for d in (f'{work}/assets/made', f'{work}/build/made'):
+        fs = sorted((f'{d}/{f}' for f in os.listdir(d)), key=os.path.getmtime, reverse=True) if os.path.isdir(d) else []
+        for k, f in enumerate(fs):
+            if '.draft.' in f or '.part.' in f or k >= keep * 2:
+                os.remove(f)
 
 
 def _person(work, a, z):
@@ -263,6 +287,7 @@ def clips(work, segs):
             out.append(dict(t=s['t0'], dur=min(s['t1'] - s['t0'], LONGEST), path=f, blend='alpha', opacity=1, plain=True))
         except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as x:
             log(f'effects: left out {s.get("name") or s.get("id")}: {str(x)[:300]}')
+    tidy(work)
     return out
 
 
@@ -270,7 +295,7 @@ def clips(work, segs):
 
 STEP = """
 You answer with one JSON object and nothing else.
-{"message": "one or two short plain sentences to the creator: what you made",
+{"message": "one or two short plain sentences to the creator, at most 40 words: what you made",
  "effects": [{"name": "Orbiting balls", "t0": 1.2, "t1": 4.0, "back": "", "front": "", "css": "", "js": ""}],
  "sounds": [{"key": "from the sound list", "t": 1.2, "len": 1.0}]}"""
 
@@ -403,9 +428,9 @@ def run(job):
     os.environ['REELFX_LIVE'] = '1'
     tl = _timeline(work); W, H = project._size(work); dur = tl['duration']
     segs, off, tmp = tl.get('segments') or [], float(job.get('off') or 0), f'{work}/build/pro'
-    shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+    shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp); tidy(work)
     words = ' '.join(f'[{w["t0"]:.2f}] {w["w"].strip()}' for w in tl.get('words') or [])[:14000]
-    lib = sounds(); keys = {x['key']: x['name'] for x in lib}
+    lib = sounds(); keys = {x['key']: re.sub(r'(\.norm)?\.\w+$|[-_]+', lambda m: '' if '.' in m[0] else ' ', x['name']) for x in lib}
     now = []                                              # every effect in the edit; seg: the one it already is on the timeline
     for m in job.get('made') or []:
         e = load(m['id'])
@@ -521,7 +546,7 @@ def run(job):
     with open(job['out'], 'w', encoding='utf-8') as fh:
         json.dump(dict(message=message.strip(), segments=out, made=len(made), rounds=rounds, tokens=spent), fh, ensure_ascii=False)
     log(f'pro: done, {len(made)} effects in {rounds} tries, {spent} tokens')
-    shutil.rmtree(tmp, ignore_errors=True)
+    shutil.rmtree(tmp, ignore_errors=True); tidy(work)
 
 
 def main(f):

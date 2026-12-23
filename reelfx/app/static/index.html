@@ -1476,7 +1476,7 @@ async function exportShorts() {
   const auto = $('bestTpl').value === 'auto';
   if (!auto && (!S.tpl || S.tpl.id !== $('bestTpl').value)) selectTpl($('bestTpl').value);
   if (!S.tpl) { S.autoTpl = true; selectTpl('float'); S.autoTpl = false; }
-  if (S.liveJob && S.liveJob !== true) { try { await api(`/api/job/${S.liveJob}/cancel`, {}); } catch (e) {} }
+  if (S.liveJob && S.liveJob !== true) { S.liveDrop = S.liveJob; try { await api(`/api/job/${S.liveJob}/cancel`, {}); } catch (e) {} }
   const todo = ks.map(k => S.best[k]), pid = S.project.id;  // these clips of this video with these settings, whatever is opened meanwhile
   const asks = todo.map((c, i) => ({ ...exportBody(), start:c.start, end:c.end, clip:ks[i] + 1, words:clipWords(c), segments:clipSegs(c),
     ...(auto ? { mine:S.mine[c.template] || null, template:c.template, hook:null, card:null, palette:null } : {}) }));
@@ -1579,7 +1579,8 @@ function applyPlan(s) {
   $('hook').value = s.hook || ''; $('card').value = s.card || '';
   $('capSw').classList.toggle('on', s.captions !== false); $('smartSw').classList.toggle('on', !!s.smart); $('cutSw').classList.toggle('on', !!s.cut);
   S.baseCap = s.captions_style || 'bold'; $('baseCap').textContent = 'Captions: ' + ((TEXT.find(t => t[0] === S.baseCap) || [0, S.baseCap])[1]);
-  const out = new Set(s.remove_made || []), own = S.segs.filter(g => g.lib || (g.type === 'made' && !out.has(g.name)));                 // sounds and clips from your library: the AI does not know them, so it cannot drop them (what Pro made stays until you ask)
+  const out = new Set(s.remove_made || []), cut = S.segs.filter(g => g.type === 'made' && out.has(g.name)),       // (its own sounds go with it)
+    own = S.segs.filter(g => (g.lib && !(g.pro && cut.some(c => g.t0 >= c.t0 - 0.3 && g.t0 < c.t1))) || (g.type === 'made' && !out.has(g.name)));                 // sounds and clips from your library: the AI does not know them, so it cannot drop them (what Pro made stays until you ask)
   S.segs = (s.effects || []).map(g => ({...g, label:fxLabel(g)})).concat(own); S.act = null; renderSegs(); drawTl();
 }
 // Quick: the AI picks from reelfx's effects, in seconds. Pro: it also writes its own, looks at them on your video and fixes them
@@ -1636,6 +1637,7 @@ async function sendPrompt(text) {
   $('sendBtn').disabled = false; $('chat').scrollTop = 1e9;
 }
 setPro(localStorage.getItem('reelfx-pro') === '1');
+new ResizeObserver(() => { if ($('hfp').style.display === 'block') fitPlayer(); }).observe($('hfp').parentElement);      // the timeline grew: the video makes room
 $('prompt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendPrompt(); } });
 document.querySelectorAll('#ideas button').forEach(b => b.onclick = () => {           // a Pro idea, or no video yet: into the box, so you can change it first
   if (b.dataset.pro) setPro(1); if (S.project && !b.dataset.pro) return sendPrompt(b.dataset.q); $('prompt').value = b.dataset.q; $('prompt').focus(); });
@@ -1673,7 +1675,7 @@ $('musicPick').onchange = async (e) => { const f = e.target.files[0]; e.target.v
   if (!r.ok) return setStage('⚠ ' + j.error, 0); showMusic(j); setStage('Track added.', 0); };
 async function exportVideo() {
   if (!S.project || !S.tpl) return;
-  if (S.liveJob && S.liveJob !== true) { try { await api(`/api/job/${S.liveJob}/cancel`, {}); } catch (e) {} }
+  if (S.liveJob && S.liveJob !== true) { S.liveDrop = S.liveJob; try { await api(`/api/job/${S.liveJob}/cancel`, {}); } catch (e) {} }
   const body = exportBody();
   try {
     const { job } = await api('/api/render', body);

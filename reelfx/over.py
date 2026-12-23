@@ -205,6 +205,8 @@ def save(work, effects):
 def apply(work):
     """Put over.json's effects on the page the template just built. Called for every template, right after its build."""
     f, page_f = f'{work}/over.json', f'{work}/index.html'
+    from . import maker
+    maker.stamp(work)
     if not os.path.exists(f):
         return 0
     with open(f, encoding='utf-8') as fh:
@@ -247,7 +249,6 @@ def apply(work):
         fh.write(page)
     edl = from_library(segs)
     if any(s['type'] == 'made' for s in segs):                                # effects written for this video: drawn to see-through clips that follow you
-        from . import maker
         edl['vfx'] = maker.clips(work, segs) + edl['vfx']
     if edl['vfx'] or edl['sfx']:
         cues.inject(work, W, H, dur, edl, own=True)
