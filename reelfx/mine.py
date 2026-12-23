@@ -1,6 +1,6 @@
 """Your changes to what a template added: its big words and its sounds, moved, changed or taken out on the app's timeline.
 
-<work>/mine.json: {"words": [{"at", "was", "t0", "t1", "text", "gone"}], "sounds": [{"at", "was", "t0", "gone"}]}, in seconds of the source
+<work>/mine.json: {"words": [{"at", "was", "t0", "t1", "text", "gone"}], "sounds": [{"at", "was", "t0", "vol", "gone"}]}, in seconds of the source
 video (from where the edit's part starts). "at" and "was" say which one: where the template put it and what it read. The template's own
 plan stays as it is, so taking a change back gives you exactly what was there. A change whose word or sound is not in the edit any more
 (another hero word, a cut) does nothing."""
@@ -61,6 +61,8 @@ def save(work, changes, off=0.0):
                     c[t] = max(float(e[t]) - off, 0.0)
             if e.get('text'):
                 c['text'] = re.sub(r'\s+', ' ', str(e['text'])).strip()[:60]
+            if num(e.get('vol')):                          # a sound's loudness: 1 is how the template plays it
+                c['vol'] = min(max(float(e['vol']), 0.0), 2.0)
             if e.get('gone'):
                 c['gone'] = True
             out.setdefault(k, []).append(c)
@@ -226,6 +228,8 @@ def sounds(work):
             new = re.sub(r'data-start="[^"]*"', f'data-start="{max(a + by, 0):.3f}"', tag)
             new = re.sub(r'data-duration="[^"]*"', f'data-duration="{min(d, end - max(a + by, 0)):.3f}"', new)
             new = re.sub(r'data-track-index="[^"]*"', f'data-track-index="{140 + n}"', new)      # a track of its own: it may land on another sound
+            if 'vol' in e:
+                new = re.sub(r'data-volume="([^"]*)"', lambda m: f'data-volume="{min(float(m[1]) * e["vol"], 1):.3f}"', new)
             page = page.replace(tag, f'{new[:-1]} data-was="{b["at"]:.3f}|{len(b["tags"])}{b["was"]}">', 1); n += 1
     with open(f, 'w', encoding='utf-8') as fh:
         fh.write(page)
