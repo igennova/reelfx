@@ -5,6 +5,7 @@ editor with it, so the user sees every choice, can change any of it, and exports
 
 Use whatever AI you have:
   claude_code  your Claude subscription, through the Claude Code CLI on this computer (`claude -p`); no key
+  codex        your ChatGPT plan, through OpenAI's Codex CLI on this computer (`codex exec`); no key
   anthropic    a Claude API key (or `ant auth login`, or ANTHROPIC_API_KEY)
   openai       an OpenAI API key
   gemini       a Google Gemini API key
@@ -21,6 +22,7 @@ FALLBACK = ('claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-6', 'claude-o
 CONFIG = os.path.expanduser('~/.reelfx/config.json')
 PROVIDERS = {   # id -> (name, default model, needs a key)
     'claude_code': ('Claude (your subscription)', '', False),
+    'codex': ('ChatGPT (your plan)', '', False),
     'anthropic': ('Claude API key', MODEL, True),
     'openai': ('OpenAI', 'gpt-5', True),
     'gemini': ('Google Gemini', 'gemini-2.5-flash', True),
@@ -158,6 +160,12 @@ def save(provider=None, key=None, model=None):
     _save(c)
 
 
+def drop_key(p):
+    if p not in PROVIDERS:
+        raise ValueError(f'unknown provider {p}')
+    c = _cfg(); c.pop(f'{p}_api_key', None); _MODELS.pop(p, None); _save(c)
+
+
 def claude_cli():
     """The Claude Code CLI, if it's installed (it runs on the user's own Claude login: no API key).
     Not the copy inside the Claude desktop app: that one only works while the app runs it, with the app's login."""
@@ -196,6 +204,38 @@ def claude_login():
     return ok
 
 
+def codex_cli():
+    """OpenAI's Codex CLI, if it's here: installed by itself, or inside the ChatGPT desktop app. It runs on the user's own ChatGPT login."""
+    import glob
+    home = os.path.expanduser('~')
+    if os.environ.get('REELFX_CODEX_CLI'):
+        return os.path.expanduser(os.environ['REELFX_CODEX_CLI'])
+    if os.name == 'nt':
+        local, roam = os.environ.get('LOCALAPPDATA', ''), os.environ.get('APPDATA', '')
+        cands = [shutil.which('codex.exe'), os.path.join(local, 'Programs', 'OpenAI', 'Codex', 'bin', 'codex.exe'), shutil.which('codex.cmd'), os.path.join(roam, 'npm', 'codex.cmd')]
+    else:
+        cands = [shutil.which('codex'), f'{home}/.local/bin/codex', '/opt/homebrew/bin/codex', '/usr/local/bin/codex', f'{home}/.npm-global/bin/codex',
+                 *sorted(glob.glob(f'{home}/.nvm/versions/node/*/bin/codex'), reverse=True),
+                 *(f'{a}/ChatGPT.app/Contents/Resources/codex-cli/bin/codex' for a in ('/Applications', f'{home}/Applications'))]
+    return next((c for c in cands if c and os.path.isfile(c) and os.access(c, os.X_OK)), None)
+
+
+def codex_login():
+    """-> True / False / None (could not tell). Cached like claude_login."""
+    cli = codex_cli()
+    if not cli:
+        return False
+    if cli in _LOGIN and time.time() - _LOGIN[cli][1] < (60 if _LOGIN[cli][0] else 5):
+        return _LOGIN[cli][0]
+    try:
+        r = subprocess.run([cli, 'login', 'status'], capture_output=True, text=True, timeout=20)
+        ok = True if r.returncode == 0 else False if 'not logged in' in (r.stdout + r.stderr).lower() else None
+    except Exception:
+        ok = None
+    _LOGIN[cli] = (ok, time.time())
+    return ok
+
+
 def forget_login():
     _LOGIN.clear()
 
@@ -203,6 +243,8 @@ def forget_login():
 def ready(p):
     if p == 'claude_code':
         return bool(claude_cli()) and claude_login() is not False
+    if p == 'codex':
+        return codex_login() is True
     if p == 'anthropic':
         return bool(load_key('anthropic') or os.environ.get('ANTHROPIC_API_KEY') or os.environ.get('ANTHROPIC_AUTH_TOKEN')
                     or os.path.isdir(os.path.expanduser('~/.config/anthropic')))
@@ -211,11 +253,12 @@ def ready(p):
 
 
 def provider():
-    """The provider to use: the one picked in the app if it's ready, else the first one that is."""
+    """The provider to use: the one picked in the app if it's ready, else the first one that is.
+    A ChatGPT login found on the computer is only used once you pick it: it was made for something else."""
     c = _cfg().get('provider')
     if c in PROVIDERS and ready(c):
         return c
-    return next((p for p in PROVIDERS if ready(p)), None)
+    return next((p for p in PROVIDERS if p != 'codex' and ready(p)), None)
 
 
 def status():
@@ -223,7 +266,7 @@ def status():
     return {'provider': provider(), 'chosen': c.get('provider'),
             'providers': [dict(id=p, name=n, ready=ready(p), needs_key=k, has_key=bool(load_key(p)),
                                model=(c.get('models') or {}).get(p) or m) for p, (n, m, k) in PROVIDERS.items()],
-            'claude_cli': bool(claude_cli()), 'claude_login': claude_login() if claude_cli() else False}
+            'plans': {'claude_code': {'cli': bool(claude_cli()), 'login': claude_login()}, 'codex': {'cli': bool(codex_cli()), 'login': codex_login()}}}
 
 
 def available():
@@ -253,7 +296,12 @@ def _get(url, headers=None):
 
 
 def _list(p):
-    """The models your key can use for this, newest first, asked from the provider itself."""
+    """The models your key or plan can use for this, asked from the provider itself."""
+    if p == 'codex':
+        kw = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
+        r = subprocess.run([codex_cli(), 'debug', 'models'], capture_output=True, text=True, encoding='utf-8', timeout=30, **kw)
+        rows = [m for m in json.loads(r.stdout)['models'] if m.get('visibility') == 'list' and 'image' in (m.get('input_modalities') or ['image'])]
+        return [dict(id=m['slug'], name=m.get('display_name') or m['slug']) for m in sorted(rows, key=lambda m: m.get('priority') or 0)]
     if p == 'anthropic':
         import anthropic
         key = load_key('anthropic')
@@ -293,13 +341,15 @@ def models(p=None):
     else:
         if ready(p) and not (p in _MODELS and time.time() - _MODELS[p][0] < 3600):
             try:
-                _MODELS[p] = (time.time(), _list(p))
+                rows = _list(p)
+                if rows:
+                    _MODELS[p] = (time.time(), rows)
             except Exception as e:                             # offline, or a wrong key: the menu still has the one in use
                 print('models:', type(e).__name__, e, flush=True)
                 err = 'Could not get the list of models.'
         rows = list((_MODELS.get(p) or (0, []))[1])
         if not any(r['id'] == PROVIDERS[p][1] for r in rows):
-            rows.insert(0, dict(id=PROVIDERS[p][1], name=PROVIDERS[p][1]))
+            rows.insert(0, dict(id=PROVIDERS[p][1], name=PROVIDERS[p][1] or 'Default'))
     if now and not any(r['id'] == now for r in rows):          # a name typed by hand
         rows.insert(0, dict(id=now, name=now))
     return dict(provider=p, model=now, models=rows, **({'error': err} if err else {}))
@@ -365,6 +415,8 @@ def _call(p, system, user):
                 raise RuntimeError('Claude Code is installed but not logged in. Open a terminal, run: claude  and log in with your Claude account (once), then try again.')
             raise RuntimeError(msg[:300])
         return _json(out.get('result', ''))
+    if p == 'codex':
+        return _json(_codex(system + schema_note, user, (), model)[0])
     if p in ('openai', 'openrouter'):
         key = load_key(p) or os.environ.get('OPENAI_API_KEY' if p == 'openai' else 'OPENROUTER_API_KEY')
         url = 'https://api.openai.com/v1/chat/completions' if p == 'openai' else 'https://openrouter.ai/api/v1/chat/completions'
@@ -424,6 +476,81 @@ def _claude_code(system, user, images, model, started, timeout=300):
     return res.get('result', ''), sum(int(u.get(k) or 0) for k in ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens'))
 
 
+# Codex is a coding agent: everything it could do on this computer is switched off, which also saves about 10,000 tokens a question.
+CODEX_OFF = ('shell_tool unified_exec view_image multi_agent apps plugins remote_plugin image_generation browser_use browser_use_external computer_use '
+             'in_app_browser hooks goals tool_suggest skill_search sleep_tool code_mode_host workspace_dependencies collaboration_modes shell_snapshot '
+             'steer memories daemon_auto_start').split()
+
+
+def _codex(system, user, images, model, started=None, timeout=300):
+    """One question to the user's own ChatGPT plan, from an empty folder it can only read. images: JPEG files -> (text, tokens)."""
+    import tempfile
+    cli = codex_cli()
+    if not cli:
+        raise RuntimeError('Codex is not on this computer any more. Connect ChatGPT again.')
+    with tempfile.TemporaryDirectory(prefix='reelfx-ask-', ignore_cleanup_errors=True) as d:
+        rules, empty = os.path.join(d, 'rules.md'), os.path.join(d, 'empty')
+        os.mkdir(empty)
+        with open(rules, 'w', encoding='utf-8') as f:
+            f.write(system)
+        args = [cli, 'exec', '--json', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--skip-git-repo-check', '-s', 'read-only', '-C', empty]
+        for c in [f'model_instructions_file={rules}', 'web_search=disabled', 'project_doc_max_bytes=0', 'skills.include_instructions=false',
+                  'include_permissions_instructions=false', 'include_environment_context=false', *(f'features.{x}=false' for x in CODEX_OFF)]:
+            args += ['-c', c]
+        if model:
+            args += ['-m', model]
+        for k, (name, f) in enumerate(images, 1):
+            shutil.copyfile(f, os.path.join(d, f'{k}.jpg'))              # (a plain name: a comma in a path would split it)
+            args += ['-i', os.path.join(d, f'{k}.jpg')]
+        if images:
+            user += '\n\nThe attached pictures, in order:\n' + '\n'.join(f'{k}. {name}' for k, (name, f) in enumerate(images, 1))
+        kw = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
+        p = subprocess.Popen(args + ['-'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', cwd=empty, **kw)
+        if started:
+            started(p)
+        try:
+            out, err = p.communicate(user, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            p.terminate()                                    # (npm's codex is a script that passes this on to the real one)
+            try:
+                p.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                p.kill()
+            raise RuntimeError('ChatGPT took too long to answer. Try again.')
+    text, n, bad = '', 0, ''
+    for line in out.splitlines():
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(o, dict):
+            continue
+        it, u = o.get('item') or {}, o.get('usage') or {}
+        if it.get('type') == 'agent_message':
+            text = it.get('text') or text
+        if o.get('type') == 'turn.completed':
+            n = int(u.get('input_tokens') or 0) + int(u.get('output_tokens') or 0)
+        if o.get('type') == 'turn.failed':
+            bad = str((o.get('error') or {}).get('message') or 'ChatGPT did not answer.')
+    if bad or p.returncode != 0 or not text:
+        raise RuntimeError(_codex_error(bad or (err or '').strip()[-300:] or 'ChatGPT did not answer. Try again.'))
+    return text, n
+
+
+def _codex_error(msg):
+    try:                                                     # sometimes the whole reply of the server, as JSON
+        msg = json.loads(msg)['error']['message']
+    except (ValueError, KeyError, TypeError):
+        pass
+    low = msg.lower()
+    if '401' in low or 'unauthorized' in low or 'not logged in' in low or 'log in again' in low or 'sign in again' in low:
+        forget_login()
+        return 'ChatGPT is not signed in any more. Connect it again.'
+    if 'requires a newer version' in low:
+        return 'Your Codex is too old for this model. Update the ChatGPT app (or Codex), or pick another model.'
+    return msg[:300]
+
+
 def _b64(f):
     import base64
     with open(f, 'rb') as fh:
@@ -443,6 +570,8 @@ def ask(system, user, images=(), started=None, timeout=300):
     model = chosen(p)
     if p == 'claude_code':
         text, n = _claude_code(system, user, images, model, started, timeout)
+    elif p == 'codex':
+        text, n = _codex(system, user, images, model, started, timeout)
     elif p == 'anthropic':
         import anthropic
         key = load_key('anthropic')
