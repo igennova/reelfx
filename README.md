@@ -5,6 +5,8 @@
 Edit with AI or without it. If you have Claude or another AI agent, it does the whole edit for you. If you don't, the app does it. No subscription, no token limit, no upload, no watermark.
 
 > 🚧 **Building in public.** reelfx works today and gets better every day. Try it, break it, open an issue, or add your own template.
+>
+> ☕ reelfx is free. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/igennova).
 
 ## Watch the launch video
 
@@ -126,6 +128,10 @@ Each template is one Python file that writes HTML + GSAP, rendered with [HyperFr
 Issues and pull requests are welcome: new templates, bug reports with the clip that broke it, Windows and Linux fixes, faster renders. Please only share footage you have the right to use.
 
 **Next up:** Linux, faster 3D renders, more templates.
+
+## Support reelfx
+
+reelfx is free and open source. If you want to help it grow, [buy me a coffee ☕](https://buymeacoffee.com/igennova). Starring the repo and sharing a reel you made with it help too.
 
 ## More
 
