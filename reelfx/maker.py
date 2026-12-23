@@ -306,6 +306,7 @@ animated elements, written as code for this one video, exactly like an expert wo
 If they asked for something concrete, make that, fully. If they only named a template or asked for a good edit, keep that template's style and add
 2-4 animations of your own that show what is being said at that moment (a chart that climbs when they talk about growth, a drawn object, a counter,
 a ring that locks onto them), in its colours and fonts, so it looks made for this video. Never repeat what the template already shows, such as its captions.
+Never show a number, a result, a name, a quote or a logo that is not in the transcript or the request: it would be a false claim by the creator. A chart then has no figures.
 
 How an effect works
 - It is a layer over the edit from t0 to t1, in seconds of the edit. `back` (HTML) is behind the person and `front` is in front of them. The person hides
@@ -333,7 +334,7 @@ What good looks like
 
 LOOK = """The pictures show your effects on the finished edit, in time order, left to right and top to bottom, with the time printed on each. Look at them like a
 strict art director. Is it what the creator asked for, clearly visible, big enough, well placed round the person, good looking and finished? Is it off the eyes and mouth, off
-the captions, not cut off by the frame by accident, gone at the end?
+the captions, not cut off by the frame by accident, gone at the end? Does it show any number or claim they never said?
 Answer {"ok": true, "message": "..."} if you would show it to a client. Otherwise fix it: {"ok": false, "wrong": "what is wrong, short", "message": "...", "effects": [the
 complete new version of each effect you change, with the same name], "sounds": [all the sounds again, if their times changed]}. To drop an effect that does not help, send
 it with "drop": true. In the message say only what is really in the video, and if something they asked for did not work, say that."""
