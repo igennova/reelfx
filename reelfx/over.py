@@ -9,7 +9,7 @@ import html, json, os, random, re, unicodedata
 from . import project, sfx as SFX, library
 from .util import log
 
-TOP = ('zoom', 'shake', 'bw', 'title', 'sfx', 'overlay', 'glitch', 'flash', 'confetti')
+TOP = ('zoom', 'shake', 'bw', 'title', 'sfx', 'overlay', 'glitch', 'flash', 'confetti', 'made')
 DRAWN = ('glitch', 'flash', 'confetti', 'leak', 'lines')          # drawn by code, over the finished page
 CONFETTI = ['#ff3b5c', '#ffc531', '#2ec4ff', '#3ddc84', '#a56bff', '#ffffff']
 ROOT = re.compile(r'(<div id="root"[^>]*>\n)')
@@ -246,6 +246,9 @@ def apply(work):
     with open(page_f, 'w', encoding='utf-8') as fh:
         fh.write(page)
     edl = from_library(segs)
+    if any(s['type'] == 'made' for s in segs):                                # effects written for this video: drawn to see-through clips that follow you
+        from . import maker
+        edl['vfx'] = maker.clips(work, segs) + edl['vfx']
     if edl['vfx'] or edl['sfx']:
         cues.inject(work, W, H, dur, edl, own=True)
     log(f'effects: {len(segs)} of yours on top ({", ".join(sorted({s["type"] for s in segs}))})')

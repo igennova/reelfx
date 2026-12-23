@@ -62,6 +62,8 @@ reelfx app
 
 **1. In the app.** `reelfx app` opens the editor in your browser. Two modes, one switch at the top:
 - **✦ AI:** type what you want (*"make it hype, AI and MONEY behind my head, confetti at the end"*). The AI fills in the editor; change anything, then export. Use your own Claude subscription (through Claude Code), or a Claude, OpenAI, Gemini or OpenRouter key.
+  - **Quick** picks from reelfx's own effects, in seconds.
+  - **Pro** makes its own: ask for *"balls flying around me and a laser"* and the AI writes the animation for your video, picks the sounds, looks at the result and fixes it. It takes minutes and uses more of your plan or key. What it makes stays in your effects list, to use again without AI. The code it writes runs apart from the app, with no internet access.
 - **Manual:** pick a template on the left, drag effects from the right onto the timeline, and export. No AI needed.
 - **Live preview:** what you pick plays live in the Preview tab and updates as you change things; Export is the only render.
 - **Several clips?** Drop them together, put them in order, press **Join clips**, then edit them as one video.
@@ -89,7 +91,7 @@ The agent reads the transcript, picks the template and the words, looks at the f
 
 ## Templates
 
-A template is the whole edit in one go. Effects (glitch, flash, confetti, glitch titles, text styles, overlays, zooms, and shaders that turn you into ink dots, heat colours, silver, a paper cutout, a galaxy or echo lines) go on top, on any part you choose.
+A template is the whole edit in one go. Effects (glitch, flash, confetti, balls that orbit you, a laser scan, glitch titles, text styles, overlays, zooms, and shaders that turn you into ink dots, heat colours, silver, a paper cutout, a galaxy or echo lines) go on top, on any part you choose.
 
 | Template | Look | Speed |
 |---|---|---|

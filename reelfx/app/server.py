@@ -219,9 +219,17 @@ def update(j, log):
         txt = open(log, errors='ignore').read()
     except Exception:
         return
+    was = j.get('progress', 0)
     for key, label, pct in STAGES:
         if key in txt and pct >= j.get('progress', 0):
             j['progress'], j['stage'] = pct, label
+    pro = re.findall(r'pro: (writing|drawing|checking|done)(?:, try (\d))?', txt)
+    if j['kind'] == 'pro':                                             # the edit, then up to three times: draw it, look at it
+        what, k = pro[-1] if pro else ('', '')
+        k = int(k or 1)
+        j['progress'] = max(was, {'': min(j['progress'], 18), 'writing': 20, 'drawing': 15 + 25 * k, 'checking': 28 + 25 * k, 'done': 99}[what])
+        j['stage'] = {'': 'Building the edit', 'writing': 'Writing your effects', 'drawing': 'Drawing them' if k == 1 else f'Fixing them, try {k}',
+                      'checking': 'Checking how it looks', 'done': 'Done'}[what]
     if (j.get('stage') or '').startswith('Listening to your voice'):   # a long video: whisper's own percentage
         heard = re.findall(r'progress =\s*(\d+)%', txt[max(txt.rfind('-np -pp'), 0):])
         if heard:
@@ -455,6 +463,13 @@ class H(BaseHTTPRequestHandler):
                 from .. import library
                 it = library.by_key().get(os.path.basename(p))
                 return self.send_file(it['path']) if it else self.send_json({'error': 'not in the library'}, 404)
+            if p == '/api/made':                                # the ready-made drawn effects, and the ones the AI made for you
+                from .. import maker
+                return self.send_json(maker.names())
+            if p.startswith('/made/'):
+                from .. import maker
+                f = maker.path(os.path.basename(p)[:-4])
+                return self.send_file(f[:-5] + '.jpg') if f else self.send_json({'error': 'not found'}, 404)
             if p == '/api/fxpreviews':
                 ds = [os.path.join(d, 'fx') for d in (PREV, PREV_BUNDLED)]
                 return self.send_json(sorted({f[:-4] for d in ds if os.path.isdir(d) for f in os.listdir(d) if f.endswith('.mp4')}))
@@ -752,6 +767,12 @@ class H(BaseHTTPRequestHandler):
                 if t['id'] == 'custom' and o.get('captions') is False:
                     o['captions_style'], o['captions'] = 'none', True      # custom has no --no-captions: the style is 'none'
                 inp, meta = input_file(pid)
+                pro = o.get('pro')
+                if pro:                                        # the chat's Pro mode: the AI writes effects on this edit (maker.py)
+                    from .. import maker
+                    o['live'], every = True, o.get('segments') or []
+                    mades, theirs = [s for s in every if s.get('type') == 'made'], [s for s in every if s.get('type') == 'sfx' and s.get('pro')]
+                    o['segments'] = [s for s in every if s not in mades and s not in theirs]
                 n = len([f for f in os.listdir(project_dir(pid)) if f.startswith('edit_') and f.endswith('.mp4')]) + 1
                 out = os.path.join(project_dir(pid), f'preview_{t["id"]}_{int(time.time())}.mp4' if o.get('preview') else f'edit_{n:02d}_{t["id"]}.mp4')
                 work = os.path.join(project_dir(pid), 'work_' + t['id'])
@@ -811,6 +832,16 @@ class H(BaseHTTPRequestHandler):
                 if o.get('words') or o.get('card') or o.get('hook') or cards or os.path.exists(inp + '.fixes.json'):
                     args.append('--replan')                    # (word fixes: the captions are re-planned from the fixed transcript)
                 rel = os.path.relpath(out, project_dir(pid))
+                if pro:
+                    jf, res = os.path.join(project_dir(pid), 'pro.json'), os.path.join(project_dir(pid), 'pro_result.json')
+                    with open(jf, 'w', encoding='utf-8') as f:
+                        json.dump(dict(args=args, work=work, off=off, prompt=str(pro.get('prompt') or '')[:4000], history=pro.get('history') or [], made=mades, sounds=theirs,
+                                       template=dict(name=t['name'], look=t['desc'], captions=o.get('captions') is not False),
+                                       plan={k: o.get(k) for k in ('words', 'hook', 'segments')}, out=res), f, ensure_ascii=False)
+                    def result():
+                        with open(res, encoding='utf-8') as f:
+                            return json.load(f)
+                    return self.send_json({'job': new_job('pro', pid, ['pro', jf], after=result, **own)})
                 if live:
                     wrel = os.path.relpath(work, project_dir(pid)).replace(os.sep, '/')
                     return self.send_json({'job': new_job('live', pid, args, env={'REELFX_LIVE': '1'}, **own,
@@ -833,10 +864,18 @@ class H(BaseHTTPRequestHandler):
                 clips = clips_for(pid, ws) if dur > 75 else None
                 try:
                     s = ai_editor.suggest([dict(id=t['id'], name=t['name'], description=t['desc']) for t in TEMPLATES], ws, edl, dur, clips,
-                                          prompt=o.get('prompt'), current=o.get('current'), history=o.get('history'), pictures=len(images(pid)))
+                                          prompt=o.get('prompt'), current=o.get('current'), history=o.get('history'), pictures=len(images(pid)), pro=bool(o.get('pro')))
                 except Exception as e:
                     return self.send_json({'error': str(e)}, 502)
                 return self.send_json(s)
+            if p == '/api/made/remove':
+                from .. import maker
+                maker.hide(self.body()['id'])
+                return self.send_json(maker.names())
+            if p == '/api/forget':                                  # something it remembered about your taste
+                from .. import ai_editor
+                ai_editor.remember(forget=str(self.body().get('text') or ''))
+                return self.send_json({'taste': ai_editor.taste()})
             if p == '/api/settings':
                 from .. import ai_editor
                 o = self.body()

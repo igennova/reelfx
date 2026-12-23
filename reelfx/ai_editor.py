@@ -75,9 +75,12 @@ SCHEMA = {
             },
             'required': ['type', 't0', 't1', 'style', 'query', 'text', 'on', 'color'], 'additionalProperties': False}},
         'reasons': {'type': 'array', 'items': {'type': 'string'}, 'description': '2-6 short reasons, one per decision'},
+        'remove_made': {'type': 'array', 'items': {'type': 'string'}, 'description': 'names of effects of type "made" in the current edit that the user wants gone; else []'},
+        'remember': {'type': 'array', 'items': {'type': 'string'}, 'description': 'only a lasting taste the user states for all their videos ("never yellow captions", "I always want few sounds"), '
+                     'one short sentence each; a wish for this video is not one; almost always []'},
     },
     'required': ['message', 'template', 'format', 'grade', 'words', 'start', 'end', 'hook', 'card', 'cards', 'captions', 'captions_style',
-                 'smart', 'cut', 'effects', 'reasons'],
+                 'smart', 'cut', 'effects', 'reasons', 'remove_made', 'remember'],
     'additionalProperties': False,
 }
 
@@ -98,6 +101,8 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
   glitch from 0 to about 1.5 s; for "crazy" or "strong" add a shake over the same time and a flash where the glitch ends. The hook field
   is only for the creator template. If the template shows its own big words in those seconds, still do what the user asked.
 - Say in the message only what is really in your plan.
+- You can only use this list. If they ask for something it cannot draw (balls round them, lasers, a chart, a character, their own animation), do not
+  fake it with another effect: do the rest, and say that Pro, the switch next to the model, can make it.
 - Shaders are effects too: "outline" (striped lines spread out from the body over the background), "halftone" (black ink dots like a
   pop-art print, on a flat colour), "thermal" (heat-camera colours), "silver" (the person turns to
   polished metal), "paper" (the person becomes a torn paper cutout in their own room, stop motion), "galaxy" (the person is filled with
@@ -110,6 +115,7 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
 - "gallery" shows the user's own pictures behind them. Pick it when they ask to show pictures, examples or screenshots, or when
   user_pictures is above 0 and the talk is about things to look at; with no pictures it uses moments from their video.
 - For videos longer than about 75 seconds with no trim asked for, choose a 20-60 second window that is one complete thought.
+- Effects of type "made" in the current edit were drawn specially for this video. They stay by themselves: never list them in effects.
 - grade "auto" keeps the template's default. Keep reasons to one short sentence a creator understands."""
 
 
@@ -313,10 +319,10 @@ def _json(text):
         return json.loads(m.group(0))
 
 
-def _post(url, body, headers):
+def _post(url, body, headers, timeout=240):
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json', **headers})
     try:
-        with urllib.request.urlopen(req, timeout=240) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         detail = e.read().decode(errors='replace')[:300]
@@ -375,7 +381,7 @@ def _call(p, system, user):
     raise RuntimeError(f'unknown provider {p}')
 
 
-def _claude_code(system, user, images, model, started):
+def _claude_code(system, user, images, model, started, timeout=300):
     """One question to the user's own Claude, with nothing around it: no tools, no settings, no saved session. That keeps it to the
     tokens of the question itself (plain `claude -p` adds tens of thousands). images: JPEG files."""
     cli = claude_cli()
@@ -394,7 +400,7 @@ def _claude_code(system, user, images, model, started):
     if started:
         started(p)
     try:
-        out, err = p.communicate(json.dumps({'type': 'user', 'message': {'role': 'user', 'content': content}}) + '\n', timeout=300)
+        out, err = p.communicate(json.dumps({'type': 'user', 'message': {'role': 'user', 'content': content}}) + '\n', timeout=timeout)
     except subprocess.TimeoutExpired:
         p.kill(); p.communicate()
         raise RuntimeError('Claude took too long to answer. Try again.')
@@ -424,7 +430,11 @@ def _b64(f):
         return base64.b64encode(fh.read()).decode()
 
 
-def ask(system, user, images=(), started=None):
+class Unreadable(RuntimeError):
+    pass
+
+
+def ask(system, user, images=(), started=None, timeout=300):
     """One question, with pictures if you like -> (the JSON it answered, tokens used). images: [(name, jpeg file)].
     started(process) is called when there is a process that can be stopped."""
     p = provider()
@@ -432,7 +442,7 @@ def ask(system, user, images=(), started=None):
         raise RuntimeError('Connect an AI first.')
     model = chosen(p)
     if p == 'claude_code':
-        text, n = _claude_code(system, user, images, model, started)
+        text, n = _claude_code(system, user, images, model, started, timeout)
     elif p == 'anthropic':
         import anthropic
         key = load_key('anthropic')
@@ -440,7 +450,9 @@ def ask(system, user, images=(), started=None):
         kw = dict(betas=['server-side-fallback-2026-07-01'], fallbacks='default') if model in FALLBACK else {}
         content = [{'type': 'text', 'text': user}] + [x for name, f in images for x in (
             {'type': 'text', 'text': name}, {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/jpeg', 'data': _b64(f)}})]
-        r = client.beta.messages.create(model=model, max_tokens=16000, system=system, messages=[{'role': 'user', 'content': content}], **kw)
+        with client.beta.messages.stream(model=model, max_tokens=48000 if timeout > 300 else 16000, system=system,       # (code is long, and the thinking counts too)
+                                         messages=[{'role': 'user', 'content': content}], timeout=timeout, **kw) as st:
+            r = st.get_final_message()
         if r.stop_reason == 'refusal':
             raise RuntimeError('Claude declined to do that.')
         text, n = next((b.text for b in r.content if b.type == 'text'), ''), r.usage.input_tokens + r.usage.output_tokens
@@ -450,21 +462,21 @@ def ask(system, user, images=(), started=None):
         content = [{'type': 'text', 'text': user}] + [x for name, f in images for x in (
             {'type': 'text', 'text': name}, {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' + _b64(f)}})]
         r = _post(url, {'model': model, 'response_format': {'type': 'json_object'},
-                        'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': content}]}, {'Authorization': f'Bearer {key}'})
+                        'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': content}]}, {'Authorization': f'Bearer {key}'}, timeout)
         text, n = r['choices'][0]['message']['content'], (r.get('usage') or {}).get('total_tokens') or 0
     else:
         key = load_key('gemini') or os.environ.get('GEMINI_API_KEY')
         parts = [{'text': user}] + [x for name, f in images for x in ({'text': name}, {'inline_data': {'mime_type': 'image/jpeg', 'data': _b64(f)}})]
         r = _post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
                   {'systemInstruction': {'parts': [{'text': system}]}, 'contents': [{'role': 'user', 'parts': parts}],
-                   'generationConfig': {'responseMimeType': 'application/json'}}, {'x-goog-api-key': key})
+                   'generationConfig': {'responseMimeType': 'application/json'}}, {'x-goog-api-key': key}, timeout)
         text, n = r['candidates'][0]['content']['parts'][0]['text'], (r.get('usageMetadata') or {}).get('totalTokenCount') or 0
     try:
         out = _json(text)
     except (ValueError, RuntimeError):
         out = None
     if not isinstance(out, dict):
-        raise RuntimeError('The AI sent an answer reelfx could not read. Try again.')
+        raise Unreadable('The AI sent an answer reelfx could not read. Try again.')
     return out, n
 
 
@@ -517,11 +529,33 @@ def _clean(out, catalog, edl, duration):
         out[k] = out.get(k) or (None if k != 'message' else '')
     for k in ('captions', 'smart', 'cut'):
         out[k] = bool(out.get(k, k == 'captions'))
+    for k in ('remove_made', 'remember'):
+        out[k] = [str(x) for x in out.get(k) or []] if isinstance(out.get(k) or [], list) else []
     out['reasons'] = [str(r) for r in (out.get('reasons') or [])][:6]
     return out
 
 
-def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=None, history=None, pictures=0):
+PRO = """
+
+This time you are only the first step. After you, a motion designer writes custom animations in code for this video, with their own sounds. You set up the
+edit underneath: template, format, words, captions, trim, and only simple effects from your list that the user clearly asked for. Do not imitate a custom
+thing (balls, lasers, drawings, charts, characters) with your effects, and do not say it is impossible or that you left it out."""
+
+
+def taste():
+    """What you told the AI about your taste, for every video."""
+    return [str(x) for x in _cfg().get('taste') or []]
+
+
+def remember(new=(), forget=None):
+    c = _cfg(); old = [x for x in taste() if x != forget]
+    fresh = [t for t in (str(x).strip()[:160] for x in new) if t and t not in old][:3]
+    if fresh or forget:
+        c['taste'] = (old + fresh)[-20:]; _save(c)
+    return fresh
+
+
+def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=None, history=None, pictures=0, pro=False):
     """-> dict matching SCHEMA. catalog: [{id, name, description}]; words_src: source-time words."""
     p = provider()
     if not p:
@@ -538,10 +572,13 @@ def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=
     user = f'<brief>\n{json.dumps(brief)}\n</brief>\n<transcript>\n{transcript}\n</transcript>'
     if current:
         user += f'\n<current_edit>\n{json.dumps(current)}\n</current_edit>'
+    if taste():
+        user += '\n<what_this_creator_likes>\n' + '\n'.join(f'- {x}' for x in taste()) + '\n</what_this_creator_likes>'
     if history:
         user += '\n<earlier_requests>\n' + '\n'.join(f'- {h}' for h in history[-6:]) + '\n</earlier_requests>'
     user += f'\n<request>\n{prompt.strip() if prompt and prompt.strip() else "(no request: make the best edit)"}\n</request>'
-    out = _clean(_call(p, SYSTEM, user), catalog, edl, duration)
+    out = _clean(_call(p, SYSTEM + (PRO if pro else ''), user), catalog, edl, duration)
+    out['remember'] = remember(out['remember'])
     out['provider'] = PROVIDERS[p][0]
     out['model'] = model_name(p, chosen(p))
     return out
