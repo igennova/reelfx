@@ -5,12 +5,12 @@ starts), the same effects as the Captions & Effects template (looks/compose.py).
 repaint the person or the captions, so they need that template.
 
 glitch, flash, confetti, light leak and speed lines are drawn here, by code, so everybody has them without downloading anything."""
-import html, json, os, random, re, unicodedata
+import hashlib, html, json, os, random, re, shutil, subprocess, unicodedata
 from . import project, sfx as SFX, library
 from .util import log
 
-TOP = ('zoom', 'shake', 'bw', 'title', 'sfx', 'overlay', 'glitch', 'flash', 'confetti')
-DRAWN = ('glitch', 'flash', 'confetti', 'leak', 'lines')          # drawn by code, over the finished page
+TOP = ('zoom', 'shake', 'bw', 'title', 'sfx', 'overlay', 'glitch', 'flash', 'confetti', 'pic')
+DRAWN = ('glitch', 'flash', 'confetti', 'leak', 'lines', 'pic')          # drawn by code, over the finished page
 CONFETTI = ['#ff3b5c', '#ffc531', '#2ec4ff', '#3ddc84', '#a56bff', '#ffffff']
 ROOT = re.compile(r'(<div id="root"[^>]*>\n)')
 OVERLAY_SFX = {'confetti': 'pop', 'explosion': 'boom', 'fire': 'whoosh', 'glitch': 'glitch', 'light': 'shimmer', 'speed': 'swoosh'}
@@ -68,10 +68,42 @@ def glitch_filter(W, H):
             f'<feMerge><feMergeNode in="split"/><feMergeNode in="s0"/><feMergeNode in="s1"/><feMergeNode in="s2"/></feMerge></filter></svg>')
 
 
+def picture(src, work):
+    """Your picture, copied next to the page -> its address there, or None when the file is gone or cannot be read. A GIF gives its first frame."""
+    if not src or not os.path.isfile(src):
+        return None
+    ext = os.path.splitext(src)[1].lower()
+    ext = '.png' if ext == '.gif' else ext
+    name = 'pic_' + hashlib.md5(f'{src}{os.path.getmtime(src)}'.encode()).hexdigest()[:10] + ext
+    out = os.path.join(work, 'assets', name)
+    if not os.path.exists(out):
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        if src.lower().endswith('.gif'):
+            if subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-frames:v', '1', out]).returncode:
+                return None
+        else:
+            shutil.copyfile(src, out)
+    return 'assets/' + name
+
+
+# where a picture sits: how wide and tall it may be, and its middle (parts of the frame)
+PLACES = {'card': (0.82, 0.46, 0.5, 0.36), 'small': (0.36, 0.22, 0.76, 0.23)}
+
+
 def drawn(s, i, a, z, W, H, snd, track=84):
     """One of DRAWN from a to z -> (html, timeline lines, sounds). A glitch moves #glitch, which apply() puts round the whole edit."""
     rnd, d, id = random.Random(i * 97 + 11), z - a, f'dr{i}'
     clip = lambda inside, style='', tr=6: f'      <div class="clip drawn" data-start="{a:.3f}" data-duration="{d:.3f}" data-track-index="{track + tr + i % 2}" data-layout-allow-overlap style="{style}">{inside}</div>'
+    if s['type'] == 'pic':
+        out = f'tl.to("#{id}", {{opacity:0, duration:0.18}}, {max(z - 0.18, a):.3f});'
+        src = html.escape(s['file'], quote=True)
+        if s.get('place') == 'full':
+            return ([clip(f'<div id="{id}" style="position:absolute;inset:0;background:#000"><img id="{id}p" src="{src}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></div>')],
+                    [f'tl.fromTo("#{id}", {{opacity:0}}, {{opacity:1, duration:0.15}}, {a:.3f});', f'tl.fromTo("#{id}p", {{scale:1}}, {{scale:1.07, duration:{d:.3f}, ease:"none"}}, {a:.3f});', out], [])
+        w, h, x, y = PLACES.get(s.get('place'), PLACES['card'])
+        return ([clip(f'<div style="position:absolute;left:{round(W * (x - w / 2))}px;top:{round(H * (y - h / 2))}px;width:{round(W * w)}px;height:{round(H * h)}px;display:flex;align-items:center;justify-content:center">'
+                      f'<img id="{id}" src="{src}" alt="" style="max-width:100%;max-height:100%;border-radius:{round(W * 0.03)}px;filter:drop-shadow(0 {round(W * 0.015)}px {round(W * 0.03)}px rgba(0,0,0,.45))"></div>')],
+                [f'tl.fromTo("#{id}", {{opacity:0, scale:0.82, y:{round(H * 0.02)}}}, {{opacity:1, scale:1, y:0, duration:0.32, ease:"back.out(1.6)"}}, {a:.3f});', out], [])
     if s['type'] == 'glitch':
         keys = []
         for t, p in _steps(a, z, i * 31 + 7, s.get('style') != 'soft'):
@@ -224,6 +256,10 @@ def apply(work):
     segs = []
     for e in effects:
         a, z = to_cut(float(e.get('t0', 0)), m, dur), to_cut(float(e.get('t1', 1e9)), m, dur)
+        if e['type'] == 'pic':
+            e = dict(e, file=picture(e.get('src'), work))
+            if not e['file']:
+                log('effects: a picture is missing, so it is left out'); continue
         if z - a > 0.05:
             segs.append(by_code(dict(e, t0=a, t1=z)))
     snd, body, js, sounds = SFX.write_all(f'{work}/assets'), [], [], []

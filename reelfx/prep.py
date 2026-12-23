@@ -199,6 +199,59 @@ def cut_transcript(orig, start, end, b, trimmed):
     return True
 
 
+def take_out(words, i):
+    """Word i leaves the captions. You still say it, so the word next to it covers its time: a gap there would count as a pause and be cut."""
+    w = words.pop(i)
+    if i and w['t0'] - words[i - 1]['t1'] < 0.5:
+        words[i - 1]['t1'] = max(words[i - 1]['t1'], w['t1'])
+    elif i < len(words) and words[i]['t0'] - w['t1'] < 0.5:
+        words[i]['t0'] = min(words[i]['t0'], w['t0'])
+
+
+def retype(old, text):
+    """A caption line typed again -> what each of its words reads now, one for each word in `old`: the same words stay on their own time,
+    an extra word joins the one before it, and '' is a word you took out."""
+    import difflib
+    key, new = (lambda t: re.sub(r"[^\w\u0900-\u0dff'$%-]", '', t).lower() or t), text.split()
+    out = [[] for _ in old]
+    for tag, a, b, c, d in difflib.SequenceMatcher(None, [key(w) for w in old], [key(w) for w in new], autojunk=False).get_opcodes():
+        if tag == 'insert':
+            if a:
+                out[a - 1] += new[c:d]
+            else:
+                out[0] = new[c:d] + out[0]
+        elif tag != 'delete':
+            for k, w in enumerate(new[c:d]):
+                out[min(a + k, b - 1)].append(w)
+    return [' '.join(w) for w in out]
+
+
+def spread(words):
+    """A fix can put several words in one word's place ("I" -> "I really"). Each gets its own time here, borrowed from the words next to it when there is too little."""
+    out, i = [], 0
+    while i < len(words):
+        if len(words[i]['w'].split()) < 2:
+            out.append(words[i]); i += 1; continue
+        run, j = [words[i]], i + 1
+        short = lambda: run[-1]['t1'] - run[0]['t0'] < 0.18 * sum(len(w['w'].split()) for w in run)
+        while short() or (j < len(words) and len(words[j]['w'].split()) > 1):
+            if out and short() and run[0]['t0'] - out[-1]['t1'] < 0.5 and len(run) % 2:
+                run.insert(0, out.pop())
+            elif j < len(words) and words[j]['t0'] - run[-1]['t1'] < 0.5:
+                run.append(words[j]); j += 1
+            elif out and short() and run[0]['t0'] - out[-1]['t1'] < 0.5:
+                run.insert(0, out.pop())
+            else:
+                break
+        tokens = [t for w in run for t in w['w'].split()]
+        at, each = run[0]['t0'], (run[-1]['t1'] - run[0]['t0']) / sum(len(t) + 2 for t in tokens)
+        for t in tokens:
+            z = at + each * (len(t) + 2)
+            out.append(dict(run[0], w=' ' + t, t0=round(at, 3), t1=round(z, 3))); at = z
+        i = j
+    return out
+
+
 def apply_fixes(words, src, off=0.0, lang='en'):
     """Your corrections of misheard words (<video>.fixes.json, written by the app when you double-click a word):
     [{"t0", "t1", "from", "w"}] in seconds of the full video. Whisper's timings shift a little between runs (another
@@ -215,6 +268,11 @@ def apply_fixes(words, src, off=0.0, lang='en'):
         a, z = fx['t0'] - off, fx['t1'] - off
         mid = (a + z) / 2
         near = [w for w in words if w['t1'] > a - 0.8 and w['t0'] < z + 0.8]
+        if not fx['w']:                                  # a word you took out: only the one in that very place
+            i = next((i for i, w in enumerate(words) if min(z, w['t1']) - max(a, w['t0']) > 0.5 * max(z - a, w['t1'] - w['t0']) and key(w['w']) == key(fx.get('from', ''))), None)
+            if i is not None and len(words) > 1:
+                take_out(words, i); changed = True
+            continue
         same = [w for w in near if key(w['w']) in (key(fx.get('from', '')), key(fx['w'])) and key(w['w'])]
         if same:
             best = min(same, key=lambda w: abs((w['t0'] + w['t1']) / 2 - mid))
@@ -774,6 +832,7 @@ def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=No
         remember_whole(orig, words, written(b))
     if apply_fixes(words, orig, float(start or 0), written(b)['lang']):     # words you corrected in the app
         json.dump(words, open(f'{b}/words_src.json', 'w'), indent=0)
+    words = spread(words)
     heard = None
     if cut and words:                                   # pauses are cut by what is heard, not by where Whisper says a word ends
         wav = f'{b}/heard.wav'
