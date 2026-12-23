@@ -507,9 +507,9 @@ class H(BaseHTTPRequestHandler):
             if p == '/api/models':                              # what the model menu shows
                 from .. import ai_editor
                 return self.send_json(ai_editor.models(parse_qs(u.query).get('provider', [None])[0]))
-            if p == '/api/claude-connect':
-                from .. import claude_connect
-                return self.send_json(claude_connect.state())
+            if p == '/api/connect':
+                from .. import connect
+                return self.send_json(connect.state())
             if p == '/api/update':                              # is there a newer reelfx? (looks in the background)
                 from .. import update as updates
                 return self.send_json(updates.state())
@@ -876,6 +876,10 @@ class H(BaseHTTPRequestHandler):
                 from .. import ai_editor
                 ai_editor.remember(forget=str(self.body().get('text') or ''))
                 return self.send_json({'taste': ai_editor.taste()})
+            if p == '/api/key/remove':
+                from .. import ai_editor
+                ai_editor.drop_key(self.body()['provider'])
+                return self.send_json(ai_editor.status())
             if p == '/api/settings':
                 from .. import ai_editor
                 o = self.body()
@@ -884,10 +888,10 @@ class H(BaseHTTPRequestHandler):
                 if o.get('provider') or 'key' in o or 'model' in o:
                     ai_editor.save(o.get('provider'), o.get('key'), o.get('model'))
                 return self.send_json(ai_editor.status())
-            if p == '/api/claude-connect':                          # install Claude Code if needed, then its login, without a terminal
-                from .. import claude_connect
+            if p == '/api/connect':                                 # your Claude or ChatGPT plan: installs its tool if needed, then its login, without a terminal
+                from .. import connect
                 o = self.body()
-                act = {'start': claude_connect.start, 'cancel': claude_connect.cancel, 'code': lambda: claude_connect.code(o.get('code'))}[o['action']]
+                act = {'start': lambda: connect.start(o.get('who')), 'cancel': connect.cancel, 'code': lambda: connect.code(o.get('code'))}[o['action']]
                 try:
                     return self.send_json(act())
                 except ValueError as e:

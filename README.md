@@ -61,7 +61,7 @@ reelfx app
 ## Three ways to edit
 
 **1. In the app.** `reelfx app` opens the editor in your browser. Two modes, one switch at the top:
-- **✦ AI:** type what you want (*"make it hype, AI and MONEY behind my head, confetti at the end"*). The AI fills in the editor; change anything, then export. Use your own Claude subscription (through Claude Code), or a Claude, OpenAI, Gemini or OpenRouter key.
+- **✦ AI:** type what you want (*"make it hype, AI and MONEY behind my head, confetti at the end"*). The AI fills in the editor; change anything, then export. Use the Claude or ChatGPT plan you already have, or a Claude, OpenAI, Gemini or OpenRouter key.
   - **Quick** picks from reelfx's own effects, in seconds.
   - **Pro** makes its own: ask for *"balls flying around me and a laser"* and the AI writes the animation for your video, picks the sounds, looks at the result and fixes it. It takes minutes and uses more of your plan or key. What it makes stays in your effects list, to use again without AI. The code it writes runs apart from the app, with no internet access.
 - **Manual:** pick a template on the left, drag effects from the right onto the timeline, and export. No AI needed.
