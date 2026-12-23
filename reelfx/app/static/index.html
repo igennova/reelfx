@@ -633,7 +633,7 @@ function renderCats() {
 }
 function setCat(c) { S.cat = c; renderCats(); }
 function selectTpl(id) {
-  S.tpl = S.templates.find(t => t.id === id); if (!S.tpl) return;
+  const was = S.tpl; S.tpl = S.templates.find(t => t.id === id); if (!S.tpl) return; if (S.tpl !== was) liveClear();
   document.querySelectorAll('.tcard').forEach(c => c.classList.toggle('sel', c.dataset.id === id));
   $('tplName').textContent = S.tpl.name; $('tplDesc').textContent = S.tpl.desc;
   $('optWords').style.display = S.tpl.opts.includes('words') ? '' : 'none';
@@ -742,6 +742,8 @@ function fitPlayer() {
   p.style.width = w + 'px'; p.style.height = h + 'px';
 }
 window.addEventListener('resize', () => { if ($('hfp').style.display === 'block') fitPlayer(); });
+function liveFail(t) { S.liveErr = '⚠ ' + t; liveLabel('Preview ⚠', false); setStage(S.liveErr, 0); }
+function liveClear() { if (S.liveErr && $('stage').textContent === S.liveErr) setStage('', 0); S.liveErr = null; }      // it was about the preview before this one
 function liveLabel(t, busy) { $('vtPvL').textContent = t; $('vtPv').classList.toggle('busy', !!busy); $('vtabs').style.display = ''; $('vtPv').style.display = ''; }
 async function liveTick() {
   if (!S.project || !S.tpl || S.job || S.liveJob) return;
@@ -749,7 +751,7 @@ async function liveTick() {
   const sig = liveSig(); if (!sig || sig === S.liveSig) return;
   if (sig !== S.livePend) { S.livePend = sig; S.liveAt = Date.now(); if (!S.liveShow) return; }
   if (Date.now() - S.liveAt < 1200 && !S.liveShow) return;   // wait until you stop changing things
-  S.liveJob = true; const first = !S.liveReady;
+  S.liveJob = true; liveClear(); const first = !S.liveReady;
   const newShape = !!S.liveSig && JSON.parse(S.liveSig).format !== S.format;
   const tplName = S.tpl.name + (S.format === S.tpl.fmt && !newShape ? '' : ' in ' + S.format), newTpl = S.liveTpl !== S.tpl.id || newShape;
   liveLabel(first ? 'Building…' : 'Updating…', true);
@@ -777,10 +779,10 @@ async function liveTick() {
           })();
         }
       } else if (S.liveDrop === job) { S.liveDrop = null; liveLabel('Preview', false);
-      } else { liveLabel('Preview ⚠', false); setStage('⚠ Preview: ' + (j.error || (j.tail || '').split('\n').slice(-2).join(' ') || 'failed'), 0); S.liveSig = sig; }
+      } else { liveFail('Preview: ' + (j.error || (j.tail || '').split('\n').slice(-2).join(' ') || 'failed')); S.liveSig = sig; }
       break;
     }
-  } catch (e) { liveLabel('Preview ⚠', false); setStage('⚠ ' + e.message, 0); S.liveSig = sig; }
+  } catch (e) { liveFail(e.message); S.liveSig = sig; }
   busy(false); S.liveJob = null; S.liveShow = false;
 }
 setInterval(liveTick, 500);
