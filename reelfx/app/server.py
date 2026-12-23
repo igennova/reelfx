@@ -269,12 +269,24 @@ def carry(old, new, moved):
     words you corrected at their new times. moved: [((from, to) in the old video or None, where it starts now), ...]."""
     if os.path.isdir(images_dir(old)):
         shutil.copytree(images_dir(old), images_dir(new), dirs_exist_ok=True)
+    if os.path.isdir(inserts_dir(old)):
+        shutil.copytree(inserts_dir(old), inserts_dir(new), dirs_exist_ok=True)
     f = input_file(old)[0] + '.fixes.json'
     if os.path.exists(f):
         fixes = [dict(x, t0=round(x['t0'] - was[0] + at, 3), t1=round(x['t1'] - was[0] + at, 3))
                  for x in json.load(open(f)) for was, at in moved if was and was[0] <= (x['t0'] + x['t1']) / 2 < was[1]]
         if fixes:
             json.dump(sorted(fixes, key=lambda x: x['t0']), open(os.path.join(project_dir(new), 'joined.mp4.fixes.json'), 'w'), indent=1, ensure_ascii=False)
+
+
+def inserts_dir(pid):
+    """The pictures you put on the timeline (Gallery's and Room's own are in images_dir)."""
+    return os.path.join(project_dir(pid), 'inserts')
+
+
+def with_files(pid, segs):
+    """The effects, with where each timeline picture is on this computer: always one of this project's own."""
+    return [dict({k: v for k, v in s.items() if k != 'src'}, src=os.path.join(inserts_dir(pid), os.path.basename(str(s.get('pic') or '')))) if s.get('type') == 'pic' else s for s in segs or []]
 
 
 def images_dir(pid):
@@ -635,6 +647,37 @@ class H(BaseHTTPRequestHandler):
                     if os.path.exists(part):
                         os.remove(part)
                 return self.send_json(dict(images=images(pid)))
+            if p == '/api/insert':                                  # raw body = a picture for the timeline
+                from ..looks.gallery import IMG
+                q = parse_qs(u.query)
+                pid, name = q.get('id', [''])[0], re.sub(r'[^\w.\-]+', '_', q.get('name', [''])[0])[-60:]
+                if not os.path.isdir(project_dir(pid)):
+                    return self.send_json({'error': 'Drop a video first.'}, 400)
+                heic = name.lower().endswith(('.heic', '.heif'))      # an iPhone photo: macOS can turn it into a JPG
+                if not name.lower().endswith(IMG) and not (heic and shutil.which('sips')):
+                    return self.send_json({'error': f'{name} is not a picture reelfx can use. Save it as JPG or PNG.'}, 400)
+                os.makedirs(inserts_dir(pid), exist_ok=True)
+                f, left = os.path.join(inserts_dir(pid), f'{uuid.uuid4().hex[:8]}_{name}'), int(self.headers.get('Content-Length') or 0)
+                part = f + '.part'
+                try:
+                    with open(part, 'wb') as out:
+                        while left > 0 and (chunk := self.rfile.read(min(1 << 20, left))):
+                            out.write(chunk); left -= len(chunk)
+                    if left > 0:
+                        raise ValueError('the upload was cut off; try again')
+                    if heic:
+                        f = os.path.splitext(f)[0] + '.jpg'
+                        subprocess.run(['sips', '-s', 'format', 'jpeg', part, '--out', f], capture_output=True)
+                    if not subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width', '-of', 'csv=p=0', f if heic else part],
+                                          capture_output=True, text=True).stdout.strip():
+                        return self.send_json({'error': f'{name} is not a picture reelfx can read.'}, 400)
+                    if not heic:
+                        os.replace(part, f)
+                finally:
+                    if os.path.exists(part):
+                        os.remove(part)
+                name = os.path.basename(f)
+                return self.send_json(dict(pic=name, url=f'/files/{pid}/inserts/{name}'))
             if p == '/api/image/remove':
                 o = self.body()
                 f = os.path.join(images_dir(o['id']), os.path.basename(str(o.get('name') or '')))
@@ -738,32 +781,42 @@ class H(BaseHTTPRequestHandler):
                 whole = o.get('start') in (None, '') and o.get('end') in (None, '')
                 return self.send_json({'job': new_job('analyze', pid, args, work=os.path.join(project_dir(pid), 'plan'), after=lambda: plan_summary(pid, clips=whole))})
             if p == '/api/word':                                    # fix a word whisper misheard; every template's captions use it
-                o = self.body(); pid = o['id']
-                w = re.sub(r'\s+', ' ', str(o.get('w') or '')).strip()
-                if not w or len(w) > 60:
-                    return self.send_json({'error': 'Type the word (up to 60 characters).'}, 400)
+                o = self.body(); pid = o['id']; line = 'text' in o          # or a whole caption line: {i: its first word, n: how many, text}
+                w = re.sub(r'\s+', ' ', str(o.get('text' if line else 'w') or '')).strip()
+                if not w or len(w) > (240 if line else 60):
+                    return self.send_json({'error': f'Type the {"caption" if line else "word"} (up to {240 if line else 60} characters).'}, 400)
                 d = project_dir(pid); inp, meta = input_file(pid)
                 ws_f = os.path.join(d, 'plan', 'build', 'words_src.json')
                 if not os.path.exists(ws_f):
                     return self.send_json({'error': 'Analyze the video first.'}, 400)
                 ws = json.load(open(ws_f)); i = int(o.get('i', -1))
-                if not 0 <= i < len(ws):
+                n = int(o.get('n') or 1) if line else 1
+                if not (0 <= i < len(ws) and 1 <= n <= len(ws) - i):
                     return self.send_json({'error': 'No such word.'}, 400)
                 tf = os.path.join(d, 'plan', 'trim.json')
                 off = float(json.load(open(tf)).get('start') or 0) if os.path.exists(tf) else 0.0
-                t0, t1 = round(ws[i]['t0'] + off, 3), round(ws[i]['t1'] + off, 3)
                 ff = inp + '.fixes.json'
-                fixes = json.load(open(ff)) if os.path.exists(ff) else []
-                old = ws[i]['w']
-                same = [x for x in fixes if x.get('lang', 'en') == heard_in(pid) and min(t1, x['t1']) - max(t0, x['t0']) > 0.5 * min(t1 - t0, x['t1'] - x['t0'])]
-                frm = same[0].get('from', old.strip()) if same else old.strip()       # keep what whisper first heard
-                fixes = [x for x in fixes if x not in same] + [dict(t0=t0, t1=t1, w=w, lang=heard_in(pid), **{'from': frm})]
+                fixes, lang = json.load(open(ff)) if os.path.exists(ff) else [], heard_in(pid)
+                from .. import prep
+                now = prep.retype([x['w'].strip() for x in ws[i:i + n]], w) if line else [w]
+                for k in reversed(range(n)):                    # from the end: a word taken out moves the ones after it
+                    x, new = ws[i + k], now[k]
+                    old = x['w']
+                    if new == old.strip():
+                        continue
+                    t0, t1 = round(x['t0'] + off, 3), round(x['t1'] + off, 3)
+                    same = [y for y in fixes if y['w'] and y.get('lang', 'en') == lang and min(t1, y['t1']) - max(t0, y['t0']) > 0.5 * min(t1 - t0, y['t1'] - y['t0'])]
+                    was = dict(same[0]) if same else dict(t0=t0, t1=t1, **{'from': old.strip()})      # keep what whisper first heard, and where
+                    fixes = [y for y in fixes if y not in same] + [dict(was, w=new, lang=lang)]
+                    if new:
+                        x['w'] = old[:len(old) - len(old.lstrip())] + new
+                    else:
+                        prep.take_out(ws, i + k)
                 json.dump(sorted(fixes, key=lambda x: x['t0']), open(ff, 'w'), indent=1, ensure_ascii=False)
-                ws[i]['w'] = old[:len(old) - len(old.lstrip())] + w
                 json.dump(ws, open(ws_f, 'w'), indent=0)
-                return self.send_json({'ok': True, 'w': w})
+                return self.send_json({'ok': True, 'w': w, 'timed': [dict(w=x['w'].strip(), t0=round(x['t0'], 2), t1=round(x['t1'], 2)) for x in ws][:60000]} if line else {'ok': True, 'w': w})
             if p == '/api/render':
-                o = self.body(); pid = o['id']; t = BY_ID[o['template']]
+                o = self.body(); pid = o['id']; t = BY_ID[o['template']]; o['segments'] = with_files(pid, o.get('segments'))
                 if t['id'] == 'custom' and o.get('captions') is False:
                     o['captions_style'], o['captions'] = 'none', True      # custom has no --no-captions: the style is 'none'
                 inp, meta = input_file(pid)
