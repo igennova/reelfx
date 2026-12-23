@@ -1,0 +1,8 @@
+{
+ "name": "Orbiting balls",
+ "back": "",
+ "front": "",
+ "css": "",
+ "js": "const C=(L)=>{const c=document.createElement('canvas');c.width=fx.W;c.height=fx.H;c.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%';L.appendChild(c);return c.getContext('2d')};\nconst B=C(fx.back),F=C(fx.front),W=fx.W,H=fx.H,U=Math.min(W,H)/1080;\nconst ease=x=>1-Math.pow(1-Math.min(Math.max(x,0),1),3);\nconst COL=[['#fff2c9','#ffb01f','#a34a00'],['#ffe1f0','#ff4f9a','#7a0b45'],['#dff6ff','#2eb8ff','#0a3f8a'],['#e9ffd8','#7be03a','#1d6b12']];\nconst N=11,balls=Array.from({length:N},(_,i)=>({a:i/N*6.283+fx.rand()*.25,r:(26+fx.rand()*30)*U,c:COL[i%4],up:(fx.rand()-.5)*.5,k:i%2}));\nfunction ball(g,x,y,r,c,al){g.save();g.globalAlpha=al;g.shadowColor=c[1];g.shadowBlur=34*U;const q=g.createRadialGradient(x-r*.35,y-r*.4,r*.08,x,y,r);q.addColorStop(0,c[0]);q.addColorStop(.45,c[1]);q.addColorStop(1,c[2]);g.fillStyle=q;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.shadowBlur=0;g.fillStyle='rgba(255,255,255,.85)';g.beginPath();g.ellipse(x-r*.36,y-r*.42,r*.2,r*.12,-.7,0,7);g.fill();g.restore()}\nfx.frame(t=>{B.clearRect(0,0,W,H);F.clearRect(0,0,W,H);\n const inn=ease(t/.7),out=ease((fx.dur-t)/.45),h=0;\n for(let s=5;s>=0;s--){const tt=Math.max(t-s*.028,0),p=fx.at(tt);\n  for(const b of balls){const a=b.a+tt*2.5*(b.k?1:-1)*(b.k?1:.8),z=Math.sin(a),dep=1+z*.32;\n   const R=Math.min(Math.max(p.head.r*2.15,W*.27),W*.41)*(b.k?1:1.12)*(.2+.8*inn)*(1+(1-out)*.9);\n   const x=p.x+Math.cos(a)*R,y=p.neck+(b.k?.25:0)*p.head.r+z*R*(b.k?.30:.36)+Math.cos(a)*R*(b.k?-.28:.34)+b.up*60*U;\n   const al=Math.min(inn*1.4,1)*out;ball(z>0?F:B,x,y,b.r*dep*(1-s*.12),b.c,s?al*.16*(1-s/7):al)}}});\n",
+ "sec": 3
+}

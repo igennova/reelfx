@@ -56,6 +56,9 @@ The plan is a draft, not an order. Delete cues that fight the tone and add ones 
 - Reveal or idea: light-leak flash. Speed: speed lines. AI or tech: HUD / glitch. Money: falling bills / coins.
 - Built in, on any template, nothing to download: `glitch` (0.6-1.8 s, with its sound), `flash` (0.5 s), `confetti` (3 s), and titles with style `glitch`.
   A glitch hook = a glitch title of 2-6 words from 0 to 2.5 s + `glitch` from 0 to 1.5 s, plus `shake` over it when it should be crazy.
+- Drawn around the person, on any template: `{"type": "made", "id": "orbit"}` (balls that fly behind and in front of them) and `"laser"` (a scan with beams), 2-5 s.
+  For anything else, write your own: `~/.reelfx/made/<id>.json` with `name`, `back`, `front`, `css`, `js` (rules: `RULES` in `reelfx/maker.py`; example: `reelfx/made/orbit.json`),
+  then use its id, look at the frames and fix it until it is good.
 - Fire or burn: embers / flame. Big shock: small explosion or shockwave. Win: confetti. Memory: film burn.
 - At most one overlay every ~4 s, 1-2 s long, never over the face for long.
 - Shaders (custom template: `outline`, `halftone`, `thermal`, `silver`, `paper`, `galaxy`): a 2-3 s hit on the hook or one strong word, at least 6 s apart, two or

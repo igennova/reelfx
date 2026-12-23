@@ -142,7 +142,7 @@ def skill(template: str) -> str:
                       'shaders need template="custom". Each goes in segments=[{type, t0, t1, ...}] on preview/render.')
 def effects() -> str:
     from .looks.textfx import STYLES
-    from . import shaders
+    from . import maker, shaders
     return json.dumps({
         'caption_styles (captions_style for the whole video, or segment {type:"text", style})': STYLES,
         'glow_and_3d (segment type)': {'neon': 'neon outline round the body', 'aura': 'glow behind the person', 'echo': 'ghost trail copies',
@@ -155,6 +155,9 @@ def effects() -> str:
             'galaxy': 'the person is filled with deep space: nebula clouds and twinkling stars'}.items()},
         'any_template (segment type)': {'glitch': 'the whole picture tears into slices with red and blue split apart, with its sound; 0.6-1.8 s (style "soft" for less)',
                                         'flash': 'one white flash, 0.5 s', 'confetti': 'shot from both bottom corners, 3 s'},
+        'drawn_around_the_person (any template, segment {type:"made", id})': {'ids': {m['id']: m['name'] for m in maker.names()},
+            'your own': 'write ~/.reelfx/made/<id>.json = {name, back, front, css, js}: HTML behind and in front of the person, and js run as (tl, fx, gsap). '
+                        'fx.at(t) gives the head at that moment, fx.frame(f) draws every frame. The rules are RULES in reelfx/maker.py; reelfx/made/orbit.json is an example'},
         'overlays (any template, segment {type:"overlay", query})': ['light leak', 'speed lines', 'fire', 'explosion', 'any query matching the asset library'],
         'motion_and_look (any template, segment type)': {'zoom': 'punch-in', 'shake': 'impact shake', 'bw': 'black and white'},
         'title (any template, segment {type:"title", text})': 'big text on screen for the range; style "glitch" tears the letters in red and cyan. '

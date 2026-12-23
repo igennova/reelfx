@@ -289,6 +289,7 @@ def main(argv=None):
     d = sub.add_parser('doctor', help='check ffmpeg, node, whisper, model, HyperFrames')
     d.add_argument('--fix', action='store_true', help='download a Whisper model if none is found')
 
+    pr = sub.add_parser('pro'); pr.add_argument('job')       # (the app's Pro chat: see maker.run)
     ex = sub.add_parser('export', help='export an edit from the new editor (its timeline, with captions) as an MP4')
     ex.add_argument('edit', nargs='?', default='latest', help='the edit\'s id or name (default: the newest edit)')
     ex.add_argument('--shape', choices=['9:16', '4:5', '1:1', '16:9'], help='frame shape (default: the one picked in the editor)')
@@ -299,6 +300,9 @@ def main(argv=None):
     up.add_argument('--check', action='store_true', help='only say what is new')
 
     a = ap.parse_args(argv)
+    if a.cmd == 'pro':
+        from . import maker
+        maker.main(a.job); return
     if a.cmd == 'export':
         from . import export, footage
         es = footage.edits()

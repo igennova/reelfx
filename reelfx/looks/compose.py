@@ -38,7 +38,7 @@ def build(r, edits, captions=True):
     ws = tl['words']
     segs_map = r.get('segs')
     mp = (lambda t: to_cut(t, segs_map, dur)) if segs_map and len(segs_map) > 1 else (lambda t: min(max(t, 0), dur))
-    drawn = [s for s in edits.get('segments', []) if over.by_code(s)['type'] in over.DRAWN]     # glitch, flash, confetti: over.apply draws them on
+    drawn = [s for s in edits.get('segments', []) if over.by_code(s)['type'] in (*over.DRAWN, 'made')]     # glitch, flash, confetti: over.apply draws them on
     over.save(work, drawn)                                                                    # the finished page, captions and all
     segs = []
     for s in edits.get('segments', []):
