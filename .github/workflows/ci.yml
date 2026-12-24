@@ -71,7 +71,7 @@ jobs:
           Stop-Process -Id $srv.Id -Force -ErrorAction SilentlyContinue
       - name: Float (fast template)
         shell: cmd
-        run: bin\reelfx.cmd float clip.mp4 --draft -o float.mp4
+        run: bin\reelfx.cmd float clip.mp4 --draft --clean-voice --save-srt -o float.mp4
       - name: Without whisper.cpp, or with half of it, the next video gets it back
         shell: pwsh
         run: |
@@ -93,7 +93,7 @@ jobs:
         run: bin\reelfx.cmd studio clip.mp4 --draft -o studio.mp4
       - name: Export from the new editor (timeline, B-roll, captions)
         shell: cmd
-        run: .venv\Scripts\python.exe .github\test-export.py clip.mp4
+        run: .venv\Scripts\python.exe .github\test-srt.py && .venv\Scripts\python.exe .github\test-export.py clip.mp4
       - name: The app answers
         shell: pwsh
         run: |
@@ -142,11 +142,11 @@ jobs:
           bin/reelfx shorts http://127.0.0.1:8899/clip.mp4 --list
           kill %1
       - name: Float (fast template)
-        run: bin/reelfx float clip.mp4 --draft -o float.mp4
+        run: bin/reelfx float clip.mp4 --draft --clean-voice --save-srt -o float.mp4
       - name: Captions & Effects
         run: bin/reelfx custom clip.mp4 --captions-style pop --draft -o custom.mp4
       - name: Export from the new editor (timeline, B-roll, captions)
-        run: .venv/bin/python .github/test-export.py clip.mp4
+        run: .venv/bin/python .github/test-srt.py && .venv/bin/python .github/test-export.py clip.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:

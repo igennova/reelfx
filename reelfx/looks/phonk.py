@@ -16,7 +16,7 @@ from one to the next, or jumps when cut is true; empty = follow the speaker),
 "end" (at = moment replayed, output s; speed; hold = freeze after this many source
 seconds, null = keep moving; zoom, x, y, dur, text, emoji, text_y), "handle". Delete it or pass --replan to regenerate."""
 import html, json, os, re, subprocess
-from .. import mine, project, sfx as SFX, brain
+from .. import mine, prep, project, sfx as SFX, brain
 from ..util import log, run, probe
 from .common import clean, groups, score, STOP
 
@@ -141,7 +141,7 @@ def picture(r, P, M):
     W, H, A, b, src = r['W'], r['H'], r['assets'], r['build'], r['src']
     cam, full, out, key = f'{A}/cam.mp4', f'{b}/cam_full.mp4', f'{A}/phonk.mp4', f'{b}/phonk.key'
     E, shots = P['end'], sorted(P.get('shots') or [], key=lambda s: s['t0'])
-    sig = json.dumps([E, shots, GRADE, BLOOM, M, os.path.getmtime(cam), W, H])
+    sig = json.dumps([E, shots, GRADE, BLOOM, M, os.path.getmtime(cam), W, H] + (['clean voice'] if prep.VOICE['clean'] else []))
     if os.path.exists(out) and os.path.exists(key) and open(key).read() == sig:
         return
     wide = os.path.exists(full) and os.path.exists(f'{b}/matte_geo.txt')     # the source was reframed: the whole frame is still here

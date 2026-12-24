@@ -4,7 +4,7 @@ Every step caches its output in <work>/build so re-running a look (or trying a n
 All times after cutting are in OUTPUT seconds (the cut timeline)."""
 import re
 import json, math, os, re, subprocess, wave, array
-from . import model
+from . import model, srt
 from .util import FPS, log, run, npx_hf, probe, whisper_model, whisper_program, fresh, no_runtime, RUNTIME
 
 PRE, POST, MAXGAP = 0.08, 0.14, 0.32   # padding kept around speech; gaps longer than MAXGAP are cut
@@ -17,6 +17,8 @@ LANGS = ('auto', 'en', 'hinglish', 'hi')
 # Whisper told "English" and shown a line of Hinglish writes Hindi as it is said, in English letters, and leaves English as it is.
 # (Told only "English", it translates; told "Hindi", it writes Hindi letters.)
 HINGLISH = 'Haan bhai, aaj main aapko bataunga ki yeh kaise karte hain. Yeh video bilkul free hai, toh comment karo.'
+OWN = dict(srt=None)                        # --srt: your own captions (else <video>.captions.srt, which the app writes; '' = none)
+VOICE = dict(clean=False)                   # --clean-voice
 AS_SPOKEN = ('es', 'fr', 'de', 'pt', 'it', 'nl', 'id', 'ms', 'tr', 'pl', 'sv', 'da', 'no', 'fi', 'ro', 'cs', 'hu', 'vi', 'tl')   # auto: written in their own words
 
 
@@ -639,11 +641,37 @@ def speaker_x(src, b, info):
 
 
 # ---------------------------------------------------------------- cam render
+def voiced(src, b, info):
+    """The file the sound comes from: the video itself, or its cleaned voice."""
+    if not (VOICE['clean'] and info['audio']):
+        return None
+    from . import voice
+    out, kf = f'{b}/voice.wav', f'{b}/voice.key'
+    if not (fresh(out, src) and os.path.exists(kf) and open(kf).read() == src):
+        log('clean voice: listening for the noise')
+        voice.clean(src, out)
+        open(kf, 'w').write(src)
+    return out
+
+
+def sound(segs, k=0):
+    """The kept parts of input k's sound, joined -> [a]."""
+    return [f'[{k}:a]atrim={a}:{z},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={max(z - a - 0.015, 0):.3f}:d=0.015[a{i}]' for i, (a, z) in enumerate(segs)]
+
+
 def render_cam(src, b, assets, info, segs, W, H, cx):
     out = f'{assets}/cam.mp4'
-    key = f'{b}/cam.key'
+    key, akey = f'{b}/cam.key', f'{b}/cam_sound.key'
     sig = json.dumps([segs, W, H, cx if isinstance(cx, list) else round(cx, 3)])
+    wav = voiced(src, b, info)
     if os.path.exists(out) and os.path.exists(key) and open(key).read() == sig and fresh(out, src):
+        if (open(akey).read() if os.path.exists(akey) else '') != ('clean' if wav else ''):      # only the sound changes: the picture is kept, and
+            t, part = os.stat(out), f'{b}/cam_sound.mp4'                                    # its date too, so the cutout is not made again
+            fc = sound(segs, 1) + [''.join(f'[a{i}]' for i in range(len(segs))) + f'concat=n={len(segs)}:v=0:a=1[a]']
+            run(['ffmpeg', '-v', 'error', '-y', '-i', out, '-i', wav or src, '-filter_complex', ';'.join(fc), '-map', '0:v:0', '-map', '[a]',
+                 '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-ar', '48000', part])
+            os.replace(part, out); os.utime(out, ns=(t.st_atime_ns, t.st_mtime_ns))
+            open(akey, 'w').write('clean' if wav else '')
         return out
     sw, sh = info['w'], info['h']
     full = f'{b}/cam_full.mp4'
@@ -679,21 +707,21 @@ def render_cam(src, b, assets, info, segs, W, H, cx):
             os.remove(f'{b}/matte_geo.txt')
     fc, cat = [], ''
     for i, (a, bb) in enumerate(segs):
-        d = bb - a
         fc.append(f'[0:v]trim={a}:{bb},setpts=PTS-STARTPTS[v{i}]')
-        fc.append(f'[0:a]atrim={a}:{bb},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={max(d - 0.015, 0):.3f}:d=0.015[a{i}]')
         cat += f'[v{i}][a{i}]'
+    fc += sound(segs, 1 if wav else 0)
     fc.append(f'{cat}concat=n={len(segs)}:v=1:a=1[vc][a]')
     if pre:
         fc.append(f'[vc]{pre}{geo},setsar=1,format=yuv420p[v]')
     else:
         fc.append(f'[vc]{geo},fps={FPS},setsar=1,format=yuv420p[v]')
     enc = ['-c:v', 'libx264', '-crf', '15', '-preset', 'medium']
-    cmd = ['ffmpeg', '-v', 'error', '-y', '-i', src, '-filter_complex', ';'.join(fc), '-map', '[v]', '-map', '[a]',
+    cmd = ['ffmpeg', '-v', 'error', '-y', '-i', src, *(['-i', wav] if wav else []), '-filter_complex', ';'.join(fc), '-map', '[v]', '-map', '[a]',
            *enc, '-c:a', 'aac', '-b:a', '256k', '-ar', '48000', out]
     if pre:
         cmd += ['-map', '[vf]', *enc, '-an', full]
     run(cmd)
+    open(akey, 'w').write('clean' if wav else '')
     open(key, 'w').write(sig)
     return out
 
@@ -802,6 +830,17 @@ def alpha_at(path, t, W, H, scale=8):
 
 
 # ---------------------------------------------------------------- entry point
+def own_captions(video):
+    """The cues of your own subtitle file for this video, or None. In seconds of the whole video."""
+    f = OWN['srt'] if OWN['srt'] is not None else srt.beside(video) if os.path.exists(srt.beside(video)) else ''
+    if not f:
+        return None
+    try:
+        return srt.read(f)
+    except (OSError, ValueError) as e:
+        raise SystemExit(f'reelfx: {os.path.basename(f)}: {e if isinstance(e, ValueError) else "that subtitle file cannot be opened."}')
+
+
 def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=None, smart=False, lock=False, light=False):
     """light=True: transcript and timeline only (no face scan, no reframed cam, no cutout), for analysing long videos."""
     src = orig = os.path.abspath(src)
@@ -815,8 +854,11 @@ def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=No
             run(['ffmpeg', '-v', 'error', '-y', *a, '-i', src, '-c:v', 'libx264', '-crf', '12', '-preset', 'fast',
                  '-c:a', 'aac', '-b:a', '256k', trimmed])
             open(key, 'w').write(sig)
+        own_was = srt.put_back(b)
         cut_transcript(orig, start, end, b, trimmed)        # (also when this part was cut before the whole video was transcribed)
         src = trimmed
+    else:
+        own_was = srt.put_back(b)
     part = f'{b}/part.key'                              # trimmed before and whole now (or the other way): what was heard and seen in the other one is not true here
     if not os.path.exists(part) or open(part).read() != src:
         for f in ('heard.wav', 'speaker_x.json'):
@@ -830,25 +872,44 @@ def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=No
     words = transcribe(src, b) if info['audio'] else []
     if src == orig and words:                           # remember the whole video's transcript for shorts cut from it
         remember_whole(orig, words, written(b))
-    if apply_fixes(words, orig, float(start or 0), written(b)['lang']):     # words you corrected in the app
+    cues = own_captions(orig)
+    if cues is not None:                                # your own .srt: its words, at the times they were heard
+        off, talk = float(start or 0), words
+        mine = srt.shift(cues, off, off + info['dur'])
+        if not mine:
+            raise SystemExit('reelfx: your subtitle file has nothing in this part of the video.')
+        db = loudness(f'{b}/src.wav') if info['audio'] else []
+        words, same = srt.use(b, mine, talk, own_was, lambda ws: refine(ws, db))
+        log(f'your own captions: {len(mine)} lines, {len(words)} words')
+    if (own_was is not None) if cues is None else not same:      # other captions than last time: the saved plans are about the old ones
+        import glob
+        for p in glob.glob(os.path.join(glob.escape(b), 'plan_*.json')):
+            os.remove(p)
+    if apply_fixes(words, orig, float(start or 0), 'srt' if cues is not None else written(b)['lang']):     # words you corrected in the app
         json.dump(words, open(f'{b}/words_src.json', 'w'), indent=0)
     words = spread(words)
+    talk = [dict(w) for w in talk] if cues is not None else None     # what you say but did not caption is still talk: it is not cut out as a pause
     heard = None
     if cut and words:                                   # pauses are cut by what is heard, not by where Whisper says a word ends
         wav = f'{b}/heard.wav'
         if not fresh(wav, src):
             run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-vn', '-ac', '1', '-ar', '16000', wav])
         heard = loudness(wav); words = tighten(words, heard)
+        talk = tighten(talk, heard) if talk else talk
     cuts = []
     if smart and words:                                 # editor brain: drop fillers and retakes, then cut those spans out
         from .brain import smart_cut
         spoken = words
-        words, cuts = smart_cut(words)
+        if talk:                                        # the "um"s are in what was heard, not in your file
+            talk, cuts = smart_cut(talk)
+            words = [w for w in words if not any(c['t0'] <= (w['t0'] + w['t1']) / 2 < c['t1'] for c in cuts)]
+        else:
+            words, cuts = smart_cut(words)
         back = lambda w: any(a <= float(start or 0) + (w['t0'] + w['t1']) / 2 < b for a, b in MINE['keep'])
         words = sorted([w for w in words if not back(w)] + [w for w in spoken if back(w)], key=lambda w: w['t0'])      # a filler you brought back
         json.dump(cuts, open(f'{b}/cuts.json', 'w'), indent=1)
         log(f'smart cut: {len(cuts)} fillers/retakes removed')
-    segs = segments(words, info['dur'], cut)
+    segs = segments(sorted(words + talk, key=lambda w: w['t0']) if talk else words, info['dur'], cut)
     if heard:
         segs = drop_silence(segs, heard)
     for c in cuts:                                      # subtract each cut span from the kept segments

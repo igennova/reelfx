@@ -225,6 +225,7 @@
   .reasons { display:none; margin-top:11px; font-size:12px; color:var(--muted); }
   .reasons li { margin:4px 0 4px 15px; }
   .muted { color:var(--faint); font-size:12px; margin-top:6px; }
+  .linkish { all:unset; cursor:pointer; color:var(--text); text-decoration:underline; text-underline-offset:2px; } .linkish:focus-visible { outline:2px solid currentColor; outline-offset:2px; border-radius:3px; }
   .err { color:var(--err); font-size:12px; margin-top:8px; }
   .seglist .it { display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid var(--line); font-size:12.5px; }
   .seglist .it i { width:6px; height:6px; border-radius:50%; flex:none; background:#fafafa !important; }
@@ -384,7 +385,7 @@
   .plan.use { border-color:transparent; background:linear-gradient(var(--raised),var(--raised)) padding-box, var(--aura) border-box; }
   .plr { display:flex; align-items:center; gap:13px; padding:13px 14px; min-height:66px; } .plr > span { flex:1; min-width:0; } .plr b { display:block; font-size:14.5px; font-weight:620; letter-spacing:-.01em; } .plr small { display:block; color:var(--muted); font-size:12px; margin-top:1px; }
   .plr .btn { flex:none; } .plr em { flex:none; font-style:normal; font-size:12px; font-weight:600; display:flex; align-items:center; gap:6px; } .plr em::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--aura2); }
-  .lg { flex:none; width:38px; height:38px; border-radius:11px; display:grid; place-items:center; font-weight:750; font-size:16px; color:#fff; } #planList .lg.codex { font-size:12px; letter-spacing:-.02em; } .lg.claude_code, .lg.anthropic { background:#c8633f; } .lg.codex, .lg.openai { background:#0f8a6c; } .lg.gemini { background:#3b6fe0; } .lg.openrouter { background:#6d4bd8; }
+  .plan .lg, .keys .lg { flex:none; width:38px; height:38px; border-radius:11px; display:grid; place-items:center; font-weight:750; font-size:16px; color:#fff; } #planList .lg.codex { font-size:12px; letter-spacing:-.02em; } .lg.claude_code, .lg.anthropic { background:#c8633f; } .lg.codex, .lg.openai { background:#0f8a6c; } .lg.gemini { background:#3b6fe0; } .lg.openrouter { background:#6d4bd8; }
   .plx { padding:0 14px 14px; } .plx .cc { background:var(--surface); margin:0 0 9px; }
   .keys { display:grid; grid-template-columns:repeat(4,1fr); align-items:stretch; gap:7px; margin:0 14px; } .keys button { min-width:0; padding:11px 4px 9px; display:grid; justify-items:center; gap:7px; border:1px solid var(--line); border-radius:12px; background:none; color:var(--muted); font:inherit; font-size:12px; cursor:pointer; }
   .keys button:hover { border-color:var(--line2); color:var(--text); } .keys button.on { background:var(--raised); border-color:#fafafa; color:var(--text); } .keys .lg { width:28px; height:28px; border-radius:8px; font-size:12.5px; } .keys button i { font-style:normal; font-size:11px; color:var(--faint); } .keys button i:empty { display:none; } .keys button.use i { color:var(--text); }
@@ -564,7 +565,7 @@
           <video id="pvVid" controls playsinline loop style="display:none;max-height:100%;max-width:100%;border-radius:12px"></video><hyperframes-player id="hfp" runtime-src="/player/runtime.js"></hyperframes-player><div class="busy" id="busy"><div><b id="busyT">Building…</b><small id="busyS">Starting</small><i><span id="busyBar"></span></i></div></div>
           <video id="outVid" controls playsinline style="display:none;max-height:100%;max-width:100%;border-radius:12px"></video></div>
         <div class="stageBar"><button class="ibtn play" id="playBtn" onclick="playPause()" title="Play or pause (Space)" aria-label="Play or pause"></button><button class="ibtn" id="muteBtn" onclick="mute()" title="Sound on or off" aria-label="Sound on or off"></button><button class="btn ghost sm" id="szBtn" onclick="toggleSZ()" title="Where Reels, TikTok and Shorts cover your video with their buttons and text">Safe zones</button><span class="meta" id="meta"></span>
-          <a class="btn sm" id="dl" download style="display:none">Download MP4</a></div>
+          <a class="btn sm" id="dl" download style="display:none">Download MP4</a><a class="btn sm" id="dlSrt" download style="display:none" title="The subtitles of this finished video, for YouTube, LinkedIn or another editor">Subtitles .srt</a></div>
         <div class="best" id="best" style="display:none">
           <div class="bhead"><b>Best clips</b><small id="bestSub">Tick the ones you want.</small><span class="sp"></span>
             <select id="bestN" title="How many clips to find" onchange="moreClips()"><option value="">Auto</option><option>3</option><option>5</option><option>10</option><option>15</option><option>20</option></select>
@@ -593,6 +594,9 @@
       <div class="field"><span>Format</span><div class="seg" id="fmtSeg"><button data-v="9:16" class="on">9:16</button><button data-v="4:5">4:5</button><button data-v="16:9">16:9</button></div></div>
       <div class="field"><span>Trim</span><div class="row2"><input type="number" id="start" step="0.1" placeholder="Start (s)"><input type="number" id="end" step="0.1" placeholder="End (s)"></div></div>
       <div class="field"><span>Caption language</span><select id="lang" onchange="setLang()"><option value="auto">Auto</option><option value="en">English</option><option value="hinglish">Hinglish (aaj main bataunga)</option><option value="hi">Hindi (आज मैं बताऊँगा)</option></select><div class="muted" id="langHint"></div></div>
+      <div class="field" id="srtField"><span>Subtitle file</span>
+        <div class="row2"><button class="btn" id="srtIn" disabled onclick="$('srtPick').click()" style="justify-content:center" title="Use your own captions: an .srt or .vtt made for this video">Import .srt</button><button class="btn" id="srtOut" disabled onclick="saveSrt()" style="justify-content:center" title="The subtitles of your original video, before any cuts">Save .srt</button></div>
+        <input type="file" id="srtPick" accept=".srt,.vtt" hidden><div class="muted" id="srtHint" role="status"></div></div>
       <div class="field"><span>Speech</span>
         <button class="btn" id="analyzeBtn" onclick="analyze()" style="width:100%;justify-content:center" disabled>Analyze speech</button>
         <div id="trBox" style="display:none;margin-top:8px"><div class="transcript" id="transcript"></div><div class="muted" id="brainHint"></div></div>
@@ -612,6 +616,7 @@
       <div class="toggles">
         <div class="toggle"><div><b>Captions</b><small>Word-by-word subtitles</small></div><div class="sw on" id="capSw"></div></div>
         <div class="toggle"><div><b>Smart SFX &amp; VFX</b><small>Sounds and overlays by meaning</small></div><div class="sw" id="smartSw"></div></div>
+        <div class="toggle"><div><b>Clean voice</b><small>Less room noise, same loudness throughout</small></div><div class="sw" id="voiceSw"></div></div>
         <div class="toggle"><div><b>Cut silences</b><small>For Captions &amp; Effects</small></div><div class="sw" id="cutSw"></div></div>
       </div>
       <div class="field"><span>On this video</span><div class="muted" id="baseCap" style="margin:0 0 6px">Captions: Bold karaoke</div><div class="seglist" id="seglist"></div></div>
@@ -940,7 +945,7 @@ async function liveTick() {
 }
 setInterval(liveTick, 500);
 document.querySelectorAll('#fmtSeg button').forEach(b => b.onclick = () => pickFormat(b.dataset.v));
-['capSw','smartSw','cutSw'].forEach(id => $(id).onclick = () => { $(id).classList.toggle('on'); drawTl(); });
+['capSw','smartSw','voiceSw','cutSw'].forEach(id => $(id).onclick = () => { $(id).classList.toggle('on'); drawTl(); });
 
 let FXPREV = new Set();
 const FXS = {};                                         // effect card key -> the segment it adds
@@ -1391,7 +1396,7 @@ function clearSel() { S.sel = null; drawTl(); }
   $('tlWrap').addEventListener('dragover', e => { if (!files(e)) return; $('tlWrap').classList.add('drop'); if (!dur() || !onlyPics(e)) return;
     const { r, hit } = landing({ type:'pic' }, e); box.style.display = 'block'; box.style.left = r[0] / dur() * 100 + '%'; box.style.width = (r[1] - r[0]) / dur() * 100 + '%'; box.textContent = 'Picture'; guide(r[0], r[0].toFixed(1) + 's', hit); });
   $('tlWrap').addEventListener('dragleave', (e) => { if ($('tlWrap').contains(e.relatedTarget)) return; $('tlWrap').classList.remove('drop'); noGuide(); });
-  $('tlWrap').addEventListener('drop', e => { $('tlWrap').classList.remove('drop'); if (files(e) && e.dataTransfer.files.length) { noGuide(); if (!S.project) return takeFiles(e.dataTransfer.files); const l = [...e.dataTransfer.files], pics = l.filter(isPic), vids = l.filter(f => !isPic(f)); if (pics.length) addInserts(pics, landing({ type:'pic' }, e).r); if (vids.length) addVideos(vids); } });
+  $('tlWrap').addEventListener('drop', e => { $('tlWrap').classList.remove('drop'); if (files(e) && e.dataTransfer.files.length) { noGuide(); if (!S.project) return takeFiles(e.dataTransfer.files); const subs = [...e.dataTransfer.files].find(isSrt); if (subs) importSrt(subs); const l = [...e.dataTransfer.files].filter(f => !isSrt(f)), pics = l.filter(isPic), vids = l.filter(f => !isPic(f)); if (pics.length) addInserts(pics, landing({ type:'pic' }, e).r); if (vids.length) addVideos(vids); } });
   sc.addEventListener('wheel', e => { if ((e.ctrlKey || e.metaKey) && dur()) { e.preventDefault(); setZoom(S.zoom * Math.exp(-e.deltaY / 150), e.clientX); } }, { passive:false });
   // the line above the timeline: drag it to make the timeline taller or shorter
   let tall = null; const setTall = (h) => { sc.style.height = h ? h + 'px' : ''; sc.style.maxHeight = h ? 'none' : ''; }, room = (h) => Math.round(Math.min(Math.max(h, 100), innerHeight * 0.62));
@@ -1486,7 +1491,7 @@ function closeVideo() {
   Object.assign(S, { project:null, tpl:null, rows:null, rowsOf:null, analyzed:false, analyzing:null, history:[], words:[], segs:[], sel:null, act:null, rw:null, cp:null, mine:{}, drop:[], keep:[], timed:[], pics:[], cards:[], fmtPick:null, best:[], full:[], allWords:[], cur:null });
   ['hook', 'card', 'start', 'end'].forEach(k => $(k).value = ''); document.querySelectorAll('.tcard').forEach(c => c.classList.remove('sel'));
   $('player').style.display = 'none'; $('empty').style.display = ''; $('trBox').style.display = 'none'; $('projName').textContent = 'New project'; $('meta').textContent = '';
-  ['addBtn', 'picBtn', 'clipsBtn', 'newBtn', 'dl'].forEach(k => $(k).style.display = 'none');
+  S.srt = null; srtHint(); ['addBtn', 'picBtn', 'clipsBtn', 'newBtn', 'dl', 'dlSrt'].forEach(k => $(k).style.display = 'none');
   ['rows', 'trk', 'tlNames', 'film', 'scale', 'tlNow'].forEach(k => $(k).innerHTML = ''); $('film').dataset.f = ''; $('tlZoom').style.display = 'none'; $('tl').style.height = ''; drawPick(); $('sel').style.display = 'none'; $('ph').style.left = '0'; $('amb').classList.remove('on'); S.zoomOf = null;
   renderSegs(); renderChips(); renderBest(); renderClips(); setStage('Ready', 0); refresh();
 }
@@ -1572,6 +1577,9 @@ async function addInserts(list, r) {                     // pictures on the time
   setStage(bad ? '⚠ ' + bad : 'Picture added. Drag it to another moment, or pick Small or Full screen above the timeline.', 0);
 }
 async function takeFiles(list) {
+  const subs = [...list].find(isSrt), vids = [...list].filter(f => !isSrt(f) && !isPic(f));
+  if (subs && !S.project && vids.length === 1 && !S.clips.length) S.withSrt = subs;      // a video and its subtitles together
+  else if (subs) importSrt(subs);
   const pics = [...list].filter(isPic); if (pics.length) addInserts(pics);
   const files = [...list].filter(f => f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name));
   if (!files.length) return;
@@ -1652,8 +1660,9 @@ function showVid(w) {
   $('playBtn').style.display = $('muteBtn').style.display = w === 'out' ? 'none' : '';
   [['src','vtSrc'],['pv','vtPv'],['out','vtOut']].forEach(([k, id]) => $(id).classList.toggle('on', k === w));
   if (w !== 'src') $('srcVid').pause(); if (w !== 'out') $('outVid').pause();
-  $('dl').style.display = w === 'out' ? '' : 'none';
+  $('dl').style.display = w === 'out' ? '' : 'none'; $('dlSrt').style.display = w === 'out' && $('dlSrt').getAttribute('href') ? '' : 'none';
 }
+const outSrt = (u) => u ? $('dlSrt').setAttribute('href', u) : $('dlSrt').removeAttribute('href');
 async function uploadFile(file) {
   const r = await reach('/api/upload?name=' + encodeURIComponent(file.name), { method:'POST', body:file });
   const j = await r.json().catch(() => ({ error:'bad response' })); if (!r.ok) throw new Error(j.error); return j;
@@ -1665,13 +1674,15 @@ async function upload(file) {
 function loadProject(j, name) {
   {
     dropLive(); noUndo(); ['addBtn', 'picBtn', 'newBtn'].forEach(k => $(k).style.display = ''); const np = (j.parts || []).length; $('clipsBtn').style.display = np > 1 ? '' : 'none'; $('clipsBtn').textContent = `Clips · ${np}`;
-    Object.assign(S, { rows:null, rowsOf:null, project:j, analyzed:false, analyzing:null, history:[], words:[], segs:[], sel:null, act:null, rw:null, cp:null, mine:{}, drop:[], keep:[], timed:[], pics:[], cards:[], fmtPick:null }); renderPics();
+    Object.assign(S, { rows:null, rowsOf:null, project:j, analyzed:false, analyzing:null, history:[], words:[], segs:[], sel:null, act:null, rw:null, cp:null, mine:{}, drop:[], keep:[], timed:[], pics:[], cards:[], fmtPick:null, srt:null }); srtHint(); renderPics();
     $('empty').style.display = 'none'; $('player').style.display = ''; $('vtabs').style.display = ''; $('vtPv').style.display = 'none'; $('vtOut').style.display = 'none'; showVid('src');
     $('srcVid').src = j.url; $('pvStrip').innerHTML = ''; setTimeout(fitFrame, 30); $('projName').textContent = name; $('meta').textContent = `${j.w}×${j.h} · ${j.duration.toFixed(1)}s`;
     $('trBox').style.display = 'none'; renderSegs(); renderChips(); setTimeout(drawTl, 30);
     setStage('Loaded. Analyze speech, pick a template, or add effects.', 0); refresh();
     $('start').value = ''; $('end').value = ''; S.best = []; S.full = []; S.allWords = []; S.cur = null; renderBest();
-    if (S.mode === 'ai' || j.source) S.analyzing = analyzeP().catch(() => {});   // AI mode or a link: listen right away (a long video gets its best clips)
+    const subs = S.withSrt; S.withSrt = null;
+    if (subs) importSrt(subs).then(() => { if (!S.srt && S.project === j && !S.job) S.analyzing = analyzeP().catch(() => {}); });
+    else if (S.mode === 'ai' || j.source) S.analyzing = analyzeP().catch(() => {});   // AI mode or a link: listen right away (a long video gets its best clips)
   }
 }
 
@@ -1747,7 +1758,7 @@ function useClip(k) {
   const mine = clipWords(c); S.allWords = allWords(); S.cur = c; S.words = mine; renderChips(); showVid('src'); $('srcVid').currentTime = c.start; renderBest();
   setStage(`Clip ${k + 1}: ${fmtT(c.start)}–${fmtT(c.end)}. Pick a template, then Export (or Export shorts for every ticked clip).`, 0);
 }
-function watchShort(k) { const v = S.best[k].video; $('outVid').src = v + '?t=' + Date.now(); $('dl').href = v; $('vtOut').style.display = ''; showVid('out'); }
+function watchShort(k) { const v = S.best[k].video; $('outVid').src = v + '?t=' + Date.now(); $('dl').href = v; outSrt(S.best[k].srt); $('vtOut').style.display = ''; showVid('out'); }
 async function exportShorts() {
   const ks = S.best.map((c, k) => k).filter(k => S.best[k].on); if (!ks.length || S.job || S.batch) return;
   const auto = $('bestTpl').value === 'auto';
@@ -1764,7 +1775,7 @@ async function exportShorts() {
     try {
       const { job } = await api('/api/render', asks[i]);
       const res = await watchP(job, `Short ${i + 1} of ${todo.length} · `);
-      Object.assign(c, S.made[madeKey(pid, c)] = { status:'done', video:res.video }); ok++; (res.skipped || []).forEach(n => skipped.add(n));
+      Object.assign(c, S.made[madeKey(pid, c)] = { status:'done', video:res.video, srt:res.srt }); ok++; (res.skipped || []).forEach(n => skipped.add(n));
     } catch (e) {
       Object.assign(c, { status:'error', err:e.message });
       if (S.stopAll || /cancel/i.test(e.message)) { todo.slice(i + 1).forEach(x => x.status = ''); break; }
@@ -1809,6 +1820,25 @@ function setWords(timed, whole) {                        // what is said: the tr
     s.onclick = () => { if (s.querySelector('input')) return; clearTimeout(s._t); s._t = setTimeout(() => toggleWord(s.textContent), 220); };
     s.ondblclick = () => { clearTimeout(s._t); editWord(s); }; });
 }
+// ---- subtitle files: your own captions in, and the video's captions out
+const isSrt = (f) => /\.(srt|vtt)$/i.test(f.name);
+function srtHint(bad) {
+  $('srtHint').innerHTML = bad ? '⚠ ' + esc(bad) : S.srt ? `Using ${S.srt.name ? '<b>' + esc(S.srt.name) + '</b>' : 'your file'}: ${S.srt.lines} line${S.srt.lines === 1 ? '' : 's'}. <button class="linkish" onclick="dropSrt()">Use what I say instead</button>` : '';
+}
+async function importSrt(f) {
+  if (!S.project) return setStage('Drop your video first, then its subtitle file.', 0);
+  if (S.job) return setStage('Wait until this is done, then add the subtitle file.', 0);
+  const id = S.project.id;
+  try {
+    const r = await reach(`/api/srt?id=${id}&name=${encodeURIComponent(f.name)}`, { method:'POST', body:f }), j = await r.json().catch(() => ({ error:'bad response' }));
+    if (!r.ok) throw new Error(j.error);
+    if (S.project && S.project.id === id) srtChanged({ lines:j.lines, name:f.name });
+  } catch (e) { srtHint(e.message); setStage('⚠ ' + e.message, 0); }
+}
+async function dropSrt() { try { await api('/api/srt/remove', { id:S.project.id }); srtChanged(null); } catch (e) { srtHint(e.message); } }
+function srtChanged(v) { S.srt = v; S.srtRev = (S.srtRev || 0) + 1; S.words = []; S.cards = []; srtHint(); renderChips(); S.analyzing = analyzeP().catch(() => {}); }
+function saveSrt() { const a = document.createElement('a'); a.href = '/api/srt?id=' + S.project.id; a.download = S.project.file.replace(/\.\w+$/, '') + '.srt'; a.click(); }
+$('srtPick').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importSrt(f); };
 async function analyze(done) {
   if (!S.project) return; $('leftErr').textContent = '';
   try {
@@ -1816,7 +1846,7 @@ async function analyze(done) {
     const { job } = await api('/api/analyze', { id:S.project.id, lang, ...part });
     watch(job, (res) => {
       if ($('lang').value !== lang) return analyze(done);     // another language was picked while it listened
-      S.analyzed = true; S.heard = res.lang; speech(); setWords((res.timed || []).map(w => ({ ...w, t0:w.t0 + (+part.start || 0), t1:w.t1 + (+part.start || 0) })), whole); $('trBox').style.display = '';
+      S.analyzed = true; S.heard = res.lang; speech(); S.srt = res.srt ? { lines:res.srt, name:S.srt && S.srt.name } : null; srtHint(); setWords((res.timed || []).map(w => ({ ...w, t0:w.t0 + (+part.start || 0), t1:w.t1 + (+part.start || 0) })), whole); $('trBox').style.display = '';
       if (whole) { S.cur = null; $('bestN').value = ''; setBest(res.clips); }
       const e = res.edl;
       if (!S.words.length && e.heroes) S.words = [...new Set(e.heroes.map(h => h.word))].slice(0, 4);
@@ -1858,7 +1888,7 @@ const analyzeP = () => new Promise((ok, no) => analyze((e) => e ? no(e) : ok()))
 function currentEdit() {
   return { template:S.tpl ? S.tpl.id : null, format:S.format, grade:$('grade').value, words:S.words, ...trim(),
     hook:$('hook').value || null, card:$('card').value || null, cards:S.cards, captions:$('capSw').classList.contains('on'), captions_style:S.baseCap,
-    smart:$('smartSw').classList.contains('on'), cut:$('cutSw').classList.contains('on'), effects:S.segs.filter(g => g.type !== 'pic').map(({label, ...g}) => g) };
+    smart:$('smartSw').classList.contains('on'), clean_voice:$('voiceSw').classList.contains('on'), cut:$('cutSw').classList.contains('on'), effects:S.segs.filter(g => g.type !== 'pic').map(({label, ...g}) => g) };
 }
 function fxLabel(g) {
   if (g.type === 'text') return (TEXT.find(t => t[0] === g.style) || [0, g.style])[1];
@@ -1873,7 +1903,7 @@ function applyPlan(s) {
   S.cur = null; S.words = [...new Set((s.words || []).map(norm))]; renderChips();
   $('start').value = s.start != null ? s.start : ''; $('end').value = s.end != null ? s.end : '';
   $('hook').value = s.hook || ''; $('card').value = s.card || '';
-  $('capSw').classList.toggle('on', s.captions !== false); $('smartSw').classList.toggle('on', !!s.smart); $('cutSw').classList.toggle('on', !!s.cut);
+  $('capSw').classList.toggle('on', s.captions !== false); $('smartSw').classList.toggle('on', !!s.smart); $('voiceSw').classList.toggle('on', !!s.clean_voice); $('cutSw').classList.toggle('on', !!s.cut);
   S.baseCap = s.captions_style || 'bold'; $('baseCap').textContent = 'Captions: ' + ((TEXT.find(t => t[0] === S.baseCap) || [0, S.baseCap])[1]);
   const out = new Set(s.remove_made || []), cut = S.segs.filter(g => g.type === 'made' && out.has(g.name)),       // (its own sounds go with it)
     own = S.segs.filter(g => g.type === 'pic' || (g.lib && !(g.pro && cut.some(c => g.t0 >= c.t0 - 0.3 && g.t0 < c.t1))) || (g.type === 'made' && !out.has(g.name)));                 // sounds and clips from your library: the AI does not know them, so it cannot drop them (what Pro made stays until you ask)
@@ -1939,7 +1969,7 @@ document.querySelectorAll('#ideas button').forEach(b => b.onclick = () => {     
   if (b.dataset.pro) setPro(1); if (S.project && !b.dataset.pro) return sendPrompt(b.dataset.q); $('prompt').value = b.dataset.q; $('prompt').focus(); });
 function exportBody() {
   return { id:S.project.id, template:S.tpl.id, format:S.format, lang:$('lang').value, grade:$('grade').value, words:S.words, ...trim(),
-    captions:$('capSw').classList.contains('on'), smart:$('smartSw').classList.contains('on'),
+    captions:$('capSw').classList.contains('on'), smart:$('smartSw').classList.contains('on'), clean_voice:$('voiceSw').classList.contains('on'), srt:S.srtRev || 0,
     hook:$('hook').value || null, card:$('card').value || null, palette:$('palette').value || null, music:$('music').value || null, cards:S.cards, images:S.pics.map(p => p.name),
     captions_style:S.baseCap, segments:S.segs.map(({label, ...g}) => g), ...(S.drop.length ? { drop:S.drop } : {}), ...(S.keep.length ? { keep:S.keep } : {}), ...(myRows('words').length || myRows('sounds').length ? { mine:S.mine[S.tpl.id] } : {}), cut:$('cutSw').classList.contains('on'), fixes:S.fixRev || 0 };
 }
@@ -1977,14 +2007,14 @@ async function exportVideo() {
     const { job } = await api('/api/render', body);
     watch(job, (res) => {
       if (res.rows && S.tpl && S.tpl.id === body.template) { S.rows = res.rows; S.rowsOf = body.template; drawTl(); }
-      $('outVid').src = res.video + '?t=' + Date.now(); $('dl').href = res.video; $('vtabs').style.display = ''; $('vtOut').style.display = ''; showVid('out');
+      $('outVid').src = res.video + '?t=' + Date.now(); $('dl').href = res.video; outSrt(res.srt); $('vtabs').style.display = ''; $('vtOut').style.display = ''; showVid('out');
       $('snapBox').style.display = (res.snapshots || []).length ? '' : 'none';
       $('snaps').innerHTML = (res.snapshots || []).map(s => `<img src="${s}">`).join('');
       setStage(['Done. Your edit is ready.', skipNote(res.skipped)].filter(Boolean).join(' '), 100);
     });
   } catch (e) { setStage('⚠ ' + e.message, 0); }
 }
-function refresh() { $('lang').disabled = !!S.job; $('linkBtn').disabled = !!S.job; if (S.best.length) $('bestBtn').disabled = !!S.job || !!S.batch || !S.best.some(c => c.on); $('exportBtn').disabled = !(S.project && S.tpl) || !!S.job; $('pvTopBtn').disabled = !(S.project && S.tpl) || !!S.job; $('analyzeBtn').disabled = !S.project || !!S.job; }
+function refresh() { $('lang').disabled = !!S.job; $('linkBtn').disabled = !!S.job; if (S.best.length) $('bestBtn').disabled = !!S.job || !!S.batch || !S.best.some(c => c.on); $('exportBtn').disabled = !(S.project && S.tpl) || !!S.job; $('pvTopBtn').disabled = !(S.project && S.tpl) || !!S.job; $('analyzeBtn').disabled = $('srtIn').disabled = !S.project || !!S.job; $('srtOut').disabled = !S.analyzed || !!S.job; }
 
 async function loadSettings() {
   S.ai = await api('/api/settings'); const p = S.ai.providers.find(x => x.id === S.ai.provider); if (S.clips) renderClips();

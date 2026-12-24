@@ -114,6 +114,9 @@ def main(argv=None):
         p.add_argument('--draft', action='store_true', help='fast draft-quality render')
         p.add_argument('--replan', action='store_true', help='regenerate the editable plan_*.json')
         p.add_argument('--grade', help='colour grade: cinematic | clean | warm | moody | film | none, or a HyperFrames preset (default: per look)')
+        p.add_argument('--srt', help='use your own captions: an .srt or .vtt file with the times of this video')
+        p.add_argument('--save-srt', action='store_true', help='also write the finished video\'s subtitles next to it, as .srt')
+        p.add_argument('--clean-voice', action='store_true', help='take the room noise out of the voice and even out its loudness (-14 LUFS)')
         p.add_argument('--smart', action='store_true', help='editor brain: cut fillers/retakes and add SFX + overlay VFX cues by meaning (build/edl.json)')
 
     c = sub.add_parser('clean', help='giant word behind the head + karaoke captions + punch-ins + SFX'); common(c)
@@ -249,6 +252,10 @@ def main(argv=None):
     s.add_argument('--from', dest='base', help='style to copy for `new` (default: cinematic)')
 
     pl = sub.add_parser('plan', help='editor brain: where to cut, hook, hero words, SFX/VFX cues, best look, best clips'); common(pl)
+
+    sr = sub.add_parser('srt', help='write the subtitles of a whole video as .srt (nothing is cut or rendered)')
+    sr.add_argument('input', help='video file, or a link'); sr.add_argument('-o', '--output', help='default: <input>.srt')
+    sr.add_argument('--lang', default='auto', choices=['auto', 'en', 'hinglish', 'hi'], help='language of the subtitles')
 
     li = sub.add_parser('library', help='asset folders the editor can use (your SFX / VFX)')
     li.add_argument('action', nargs='?', choices=['list', 'add'], default='list'); li.add_argument('path', nargs='?')
@@ -398,6 +405,15 @@ def main(argv=None):
         else:
             a.cmd = look
             a.theme = a.theme or st.get('theme', 'yellow')
+    if a.cmd == 'srt':
+        from . import prep, srt
+        prep.LANG['want'] = a.lang
+        base = os.path.splitext(os.path.abspath(a.input))[0]
+        r = prep.prepare(a.input, f'{base}.reelfx/plan', 'source', cut=False, cut_person=False, light=True)
+        if not r['src_words']:
+            sys.exit('reelfx srt: no speech found in the video')
+        out = os.path.abspath(a.output or (f'{os.path.basename(base)}.srt' if src_url else f'{base}.srt'))
+        print(srt.save(r['src_words'], out)); return
     look = a.cmd if a.cmd != 'fx' else a.effect
     base = os.path.splitext(os.path.abspath(a.input))[0]
     work = os.path.abspath(a.work or f'{base}.reelfx/{look}')
@@ -407,6 +423,11 @@ def main(argv=None):
 
     from . import prep, project
     prep.LANG['want'] = getattr(a, 'lang', None) or 'auto'
+    prep.VOICE['clean'] = bool(getattr(a, 'clean_voice', False))
+    project.SRT['save'] = bool(getattr(a, 'save_srt', False))
+    if getattr(a, 'srt', None):
+        prep.OWN['srt'] = os.path.abspath(a.srt)
+        prep.own_captions(a.input)                          # (a wrong file is said now, not after the transcription)
     try:
         prep.MINE.update({k: [tuple(map(float, s.split('-'))) for s in (getattr(a, k, None) or '').split(',') if s.strip()] for k in ('drop', 'keep')})
         assert all(len(s) == 2 and s[0] < s[1] for k in prep.MINE for s in prep.MINE[k])

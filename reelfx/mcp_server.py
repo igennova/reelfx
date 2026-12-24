@@ -73,7 +73,7 @@ def _sheet(path, width=1400):
 
 
 def _edit_args(video, template, work, words=None, format=None, grade=None, start=None, end=None, captions=True,
-               smart=False, hook=None, card=None, palette=None, captions_style=None, segments=None, cut_silence=False, lang='auto'):
+               smart=False, hook=None, card=None, palette=None, captions_style=None, segments=None, cut_silence=False, lang='auto', clean_voice=False, srt=None, save_srt=False):
     T = {t['id']: t for t in _templates()}
     if template not in T:
         raise ValueError(f'unknown template {template!r}; call templates()')
@@ -89,6 +89,12 @@ def _edit_args(video, template, work, words=None, format=None, grade=None, start
         a += ['--grade', grade]
     if smart:
         a.append('--smart')
+    if clean_voice:
+        a.append('--clean-voice')
+    if srt:
+        a += ['--srt', os.path.abspath(os.path.expanduser(srt))]
+    if save_srt:
+        a.append('--save-srt')
     if template == 'custom':
         off = float(start or 0)
         edits = dict(captions=(captions_style or 'bold') if captions else 'none',
@@ -197,14 +203,15 @@ def analyze(video: str, start: float | None = None, end: float | None = None, la
 
 
 @mcp.tool(description='Build the edit WITHOUT rendering (fast) and return a contact sheet of its frames so you can look at it. '
-                      'Same arguments as render. segments=[{type,t0,t1,...}] puts effects() on top; template="custom" also takes captions_style.')
+                      'Same arguments as render. segments=[{type,t0,t1,...}] puts effects() on top; template="custom" also takes captions_style. '
+                      'clean_voice takes room noise out of the voice and evens its loudness; srt is a path to the user\'s own .srt/.vtt captions.')
 def preview(video: str, template: str, words: list[str] | None = None, format: str | None = None, grade: str | None = None,
             start: float | None = None, end: float | None = None, captions: bool = True, smart: bool = False, hook: str | None = None,
             card: str | None = None, palette: str | None = None, captions_style: str | None = None, segments: list[dict] | None = None,
-            cut_silence: bool = False, lang: str = 'auto') -> list:
+            cut_silence: bool = False, lang: str = 'auto', clean_voice: bool = False, srt: str | None = None) -> list:
     v = _video(video)
     work = os.path.join(HOME, _clip_id(v), template)
-    a = _edit_args(v, template, work, words, format, grade, start, end, captions, smart, hook, card, palette, captions_style, segments, cut_silence, lang)
+    a = _edit_args(v, template, work, words, format, grade, start, end, captions, smart, hook, card, palette, captions_style, segments, cut_silence, lang, clean_voice, srt)
     _run(a + ['--no-render'])
     sheet = os.path.join(work, 'snapshots', 'contact-sheet.jpg')
     sz_sheet, sz_note = os.path.join(work, 'snapshots', 'safe-zones.jpg'), ''
@@ -223,15 +230,16 @@ def preview(video: str, template: str, words: list[str] | None = None, format: s
     return [note, _sheet(sheet)] if os.path.exists(sheet) else [note + ' (no contact sheet)']
 
 
-@mcp.tool(description='Render the final MP4 (minutes). Same arguments as preview. background=True returns a job id at once; poll job(id).')
+@mcp.tool(description='Render the final MP4 (minutes). Same arguments as preview, and save_srt=True also writes the subtitles as .srt next to it. background=True returns a job id at once; poll job(id).')
 def render(video: str, template: str, output: str | None = None, words: list[str] | None = None, format: str | None = None,
            grade: str | None = None, start: float | None = None, end: float | None = None, captions: bool = True, smart: bool = False,
            hook: str | None = None, card: str | None = None, palette: str | None = None, captions_style: str | None = None,
-           segments: list[dict] | None = None, cut_silence: bool = False, lang: str = 'auto', background: bool = False) -> str:
+           segments: list[dict] | None = None, cut_silence: bool = False, lang: str = 'auto', clean_voice: bool = False, srt: str | None = None,
+           save_srt: bool = False, background: bool = False) -> str:
     v = _video(video)
     work = os.path.join(HOME, _clip_id(v), template)
     out = os.path.abspath(os.path.expanduser(output)) if output else os.path.splitext(v)[0] + f'.{template}.mp4'
-    a = _edit_args(v, template, work, words, format, grade, start, end, captions, smart, hook, card, palette, captions_style, segments, cut_silence, lang) + ['-o', out]
+    a = _edit_args(v, template, work, words, format, grade, start, end, captions, smart, hook, card, palette, captions_style, segments, cut_silence, lang, clean_voice, srt, save_srt) + ['-o', out]
     if not background:
         _run(a)
         return f'rendered {out}'
