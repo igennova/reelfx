@@ -11,7 +11,11 @@ SELF = [sys.executable] + (['-X', 'utf8'] if WIN else []) + ['-m', 'reelfx.cli']
 
 
 def tool(name):
-    """A program's full path (on Windows `npx` is npx.cmd and `ffmpeg` is ffmpeg.exe), or the bare name."""
+    """A program's full path (on Windows `npx` is npx.cmd and `ffmpeg` is ffmpeg.exe), or the bare name.
+    npx comes with a Node that is new enough for HyperFrames (see node.py)."""
+    if name == 'npx':
+        from . import node
+        node.use()
     return shutil.which(name) or name
 
 

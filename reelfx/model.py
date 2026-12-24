@@ -160,7 +160,7 @@ ZIPS = {'x64': ('whisper-bin-x64.zip', 'ecca07b277d943e9b9f4712856a144b857271a6b
         'arm64': ('whisper-bin-win-cpu-arm64.zip', '4e522946827dcbc517d3cd7ee8d6cfe760e8143076924ac8513622694aa3ccfd')}
 
 
-def _fetch(url, sha):
+def _fetch(url, sha, what='the speech program (whisper.cpp)'):
     """A small file, checked -> its bytes."""
     why = ''
     for n in range(5):
@@ -176,7 +176,7 @@ def _fetch(url, sha):
             why = f'the server answered {e.code}'
         except (http.client.HTTPException, OSError) as e:
             why = str(getattr(e, 'reason', e)) or type(e).__name__
-    sys.exit(f'reelfx: the speech program (whisper.cpp) could not be downloaded ({why}). Check your internet and try again.')
+    sys.exit(f'reelfx: {what} could not be downloaded ({why}). Check your internet and try again.')
 
 
 def get_program():

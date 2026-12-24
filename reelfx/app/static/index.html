@@ -347,6 +347,8 @@
   .msg.ai ul { margin:8px 0 0; padding:0; list-style:none; color:var(--muted); font-size:12.5px; } .msg.ai li { margin:4px 0; padding-left:12px; border-left:2px solid var(--line2); }
   .msg.ai .sum { margin-top:9px; font-size:12px; color:var(--muted); }
   .msg.ai .acts { display:flex; gap:7px; margin-top:12px; }
+  .msg.bad { color:var(--muted); } .msg.ai.bad::before { background:var(--err); } .msg.bad b { display:block; color:var(--text); font-weight:600; margin-bottom:3px; } .msg.bad .acts { flex-wrap:wrap; }
+  .msg.bad details { margin-top:10px; font-size:12px; } .msg.bad summary { cursor:pointer; color:var(--faint); } .msg.bad pre { margin:6px 0 0; white-space:pre-wrap; word-break:break-word; font-size:11px; max-height:140px; overflow:auto; }
   .msg.err { color:var(--err); } .msg.ai.err::before { background:var(--err); }
   .prog { margin:2px 0 0; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
   .prog .h { display:flex; justify-content:space-between; font-weight:600; font-variant-numeric:tabular-nums; } .prog .h span { color:var(--muted); font-weight:400; }
@@ -731,7 +733,7 @@ function offline() {
 async function api(path, body) {
   const r = await reach(path, body === undefined ? {} : { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
   const j = await r.json().catch(() => ({ error:'bad response' }));
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { problem:j.problem });
   return j;
 }
 const fmtT = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -1728,7 +1730,7 @@ async function watch(jobId, onDone, onErr, prefix, onStep) {
     }
     setStage((prefix || '') + (j.stage || 'Working…'), j.progress || 2); if (onStep && j.status === 'running') onStep(j);
     if (j.status === 'done') { S.job = null; $('cancelBtn').style.display = 'none'; refresh(); onDone(j.result); return; }
-    if (j.status === 'error') { S.job = null; $('cancelBtn').style.display = 'none'; refresh(); setStage('⚠ ' + (j.error || 'failed'), 0); if (onErr) onErr(j.error || 'failed'); return; }
+    if (j.status === 'error') { S.job = null; $('cancelBtn').style.display = 'none'; refresh(); setStage('⚠ ' + (j.error || 'failed'), 0); if (onErr) onErr(j.error || 'failed', j.problem); return; }
   }
 }
 const watchP = (job, prefix) => new Promise((ok, no) => watch(job, ok, (e) => no(new Error(e)), prefix));
@@ -1950,7 +1952,7 @@ async function makePro(q, before, wait, body) {
   if (S.liveJob && S.liveJob !== true) { S.liveDrop = S.liveJob; try { await api(`/api/job/${S.liveJob}/cancel`, {}); } catch (e) {} }
   const pid = S.project.id, t0 = Date.now();
   const { job } = await api('/api/render', { ...body, pro:{ prompt:q, history:before } });
-  const r = await new Promise((ok, no) => watch(job, ok, e => no(new Error(e)), '', j => {
+  const r = await new Promise((ok, no) => watch(job, ok, (e, why) => no(Object.assign(new Error(e), { problem:why })), '', j => {
     const s = Math.round((Date.now() - t0) / 1000);
     const at = /^Writing/.test(j.stage) ? 1 : /^(Drawing|Fixing)/.test(j.stage) ? 2 : /^Checking/.test(j.stage) ? 3 : /^Done/.test(j.stage) ? 4 : 0;
     wait.innerHTML = `<div class="prog"><div class="h">${esc(j.stage || 'Working')}<span>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span></div><div class="b"><i style="width:${j.progress || 2}%"></i></div>
@@ -1963,8 +1965,24 @@ async function makePro(q, before, wait, body) {
   renderSegs(); drawTl(); loadMade(); setStage('', 0);
   return r;
 }
+// something went wrong: what it was, in plain words, and the button that gets you further
+function showProblem(el, e, again) {
+  const p = e.problem || { title:e.message.replace(/^reelfx: /, ''), text:'', retry:!!again };
+  el.className = 'msg ai bad'; el.setAttribute('role', 'alert');
+  el.innerHTML = `<b>${esc(p.title)}</b>${esc(p.text || '')}<div class="acts"></div>${p.detail ? `<details><summary>Details</summary><pre>${esc(p.detail)}</pre></details>` : ''}`;
+  const acts = el.querySelector('.acts'), add = (t, f, first) => { const b = document.createElement('button'); b.className = 'btn sm' + (first ? ' primary' : ''); b.textContent = t; b.onclick = f; acts.appendChild(b); };
+  const run = () => { acts.querySelectorAll('button').forEach(b => b.disabled = true); again(); };
+  if (p.connect) add('Connect again', openConnect, true);
+  if (p.use) add(again ? `Use ${p.use.name} and go on` : `Use ${p.use.name}`, async () => { if (await pickModel(p.use.id) && again) run(); }, !p.connect);
+  if (p.retry && again) add('Try again', run, !p.connect && !p.use);
+  if (p.link && /^https:/.test(p.link)) add('See your usage', () => window.open(p.link, '_blank', 'noopener'));
+  if (!acts.children.length) acts.remove();
+  $('chat').scrollTop = 1e9;
+}
+// can your plan use this model? Asked before the long work, not after it
+async function modelOk(model) { const { problem } = await api('/api/model/check', model === undefined ? {} : { model }); if (problem) throw Object.assign(new Error(problem.title), { problem }); }
 async function forget(b, text) { try { await api('/api/forget', { text }); b.parentNode.textContent = 'Forgotten.'; } catch (e) { b.textContent = e.message; } }
-async function sendPrompt(text) {
+async function sendPrompt(text, again) {
   const q = (text || $('prompt').value).trim(); if (!q) return;
   if (!S.ai || !S.ai.provider) { openConnect(); return; }
   if (!S.project && S.clips.length) {                       // several clips and no video yet: this is about the story
@@ -1975,21 +1993,30 @@ async function sendPrompt(text) {
     return;
   }
   if (!S.project) { chatAdd('ai err', 'Drop a video first, then tell me how to edit it.'); return; }
-  if (S.job) { chatAdd('ai err', 'Wait until this is finished, or press Stop.'); return; }
-  $('prompt').value = ''; chatAdd('me', esc(q)); $('sendBtn').disabled = true; const pro = S.pro;
-  const wait = chatAdd('ai' + (pro ? ' p' : ''), S.analyzed ? 'Reading your video…' : 'Listening to your video first…');
+  if ($('sendBtn').disabled) return;                        // one at a time
+  const hearing = () => !!(S.analyzing && !S.analyzed);     // still listening to a video you just dropped: that is waited for below
+  if (S.job && !hearing()) { chatAdd('ai err', 'Wait until this is finished, or press Stop.'); return; }
+  if (!again) { $('prompt').value = ''; chatAdd('me', esc(q)); } $('sendBtn').disabled = true; const pro = S.pro; let half = null;
+  const wait = chatAdd('ai' + (pro ? ' p' : ''), pro || !S.analyzed ? 'Checking your AI…' : 'Reading your video…');
   try {
+    if (pro || !S.analyzed) { await modelOk(); wait.textContent = S.analyzed ? 'Reading your video…' : 'Listening to your video first…'; }
     if (!S.analyzed) { await (S.analyzing || analyzeP()); if (!S.analyzed) await analyzeP(); wait.textContent = 'Reading your video…'; }
-    const s = await api('/api/ai', { id:S.project.id, prompt:q, current:S.tpl ? currentEdit() : null, history:S.history, pro });
-    const before = [...S.history]; S.history.push(q); applyPlan(s); let r = null;
+    let s, before;
+    if (again && again.s) ({ s, before } = again);          // the edit is there already: only the animations again
+    else { s = await api('/api/ai', { id:S.project.id, prompt:q, current:S.tpl ? currentEdit() : null, history:S.history, pro }); before = [...S.history]; S.history.push(q); applyPlan(s); }
+    let r = null;
     if (pro) { try { r = await makePro(q, before, wait, exportBody()); s.message = r.message; s.reasons = []; }
-      catch (e) { throw new Error(e.message === 'Cancelled' ? 'Stopped. The template and captions are set, without the new animations.' : `${e.message.replace(/^reelfx: /, '').replace(/[.\s]*$/, '.')} The template and captions are set, but the new animations are not.`); } }
+      catch (e) {
+        half = { s, before }; const p = e.problem, kept = ' Your template and captions are in the edit.';
+        if (e.message === 'Cancelled') e = Object.assign(new Error('Stopped'), { problem:{ title:'Stopped', text:'The new animations are not made.' + kept, retry:true } });
+        else e.problem = p && p.kind !== 'step' ? { ...p, text:p.text + kept } : { title:'The animations did not work', text:(p ? p.text : e.message.replace(/^reelfx: /, '').replace(/[.\s]*$/, '.')) + kept, detail:p && p.detail, retry:true };
+        throw e; } }
     const fx = S.segs.filter(g => g.type !== 'sfx').length;
     wait.innerHTML = `${esc(s.message || 'Done.')}${(s.reasons || []).length ? '<ul>' + s.reasons.map(r => `<li>${esc(r)}</li>`).join('') + '</ul>' : ''}
       <div class="sum">${esc(S.tpl ? S.tpl.name : s.template)} · ${s.format}${S.words.length ? ' · ' + esc(S.words.join(', ')) : ''}${fx ? ` · ${fx} effect${fx > 1 ? 's' : ''}` : ''} · ${esc(s.provider || '')}${s.model ? ' · ' + esc(s.model) : ''}${r && r.tokens ? ` · ${Math.round(r.tokens / 1000)}k tokens` : ''}</div>
       ${(s.remember || []).map(t => `<div class="sum">I’ll remember: ${esc(t)} <button class="btn sm" data-t="${esc(t)}" onclick="forget(this, this.dataset.t)">Forget</button></div>`).join('')}
       <div class="acts"><button class="btn sm" onclick="previewVideo()">▶ Preview</button><button class="btn sm primary" onclick="exportVideo()">Export</button></div>`;
-  } catch (e) { wait.className = 'msg ai err'; wait.textContent = e.message; }
+  } catch (e) { const pid = S.project && S.project.id; showProblem(wait, e, () => { if (!S.project || S.project.id !== pid || (S.job && !hearing())) return; wait.remove(); S.pro === pro || setPro(pro); sendPrompt(q, half || {}); }); }
   $('sendBtn').disabled = false; $('chat').scrollTop = 1e9;
 }
 setPro(localStorage.getItem('reelfx-pro') === '1');
@@ -2063,7 +2090,12 @@ async function loadModels(p) {
 }
 async function pickModel(v) {
   if (v === '?') { $('mdl').value = S.mdl; await openConnect(); $('modelIn').focus(); return; }
-  try { S.ai = await api('/api/settings', { provider:S.ai.provider, model:v }); $('mdl').value = S.mdl = v; } catch (e) { $('mdl').value = S.mdl; chatAdd('ai err', esc(e.message)); }
+  const sel = $('mdl'), o = sel.querySelector(`option[value="${CSS.escape(v)}"]`), was = o && o.textContent; sel.value = v; sel.disabled = true; if (o) o.textContent = 'Checking ' + was.split(' · ')[0] + '…';
+  try { await modelOk(v); S.ai = await api('/api/settings', { provider:S.ai.provider, model:v }); S.mdl = v; return true; }
+  catch (e) { const now = sel.querySelector(`option[value="${CSS.escape(S.mdl || '')}"]`), p = e.problem;
+    if (p) { e.problem = { ...p, use:p.use && p.use.id !== S.mdl ? p.use : null, text:p.text + (now ? ` Still using ${now.textContent.split(' · ')[0]}.` : '') }; }
+    showProblem(chatAdd('ai', ''), e); return false; }
+  finally { if (o) o.textContent = was; sel.value = S.mdl; sel.disabled = false; }
 }
 // Connect your AI. A plan (Claude, ChatGPT): the app installs the company's tool if needed and opens its login; this follows along. Or a key.
 const PLANS = { claude_code:{ name:'Claude', plan:'Pro or Max plan', tool:'Claude Code', by:'Anthropic' }, codex:{ name:'ChatGPT', mark:'GPT', plan:'ChatGPT plan', tool:'Codex', by:'OpenAI' } };
