@@ -143,7 +143,9 @@ def _cut_range(work, a, z, key):
                *(['--no-browser-gpu'] if project.software_gl(work) else []), heavy=True)
         small = f + '.small.mp4'                          # the matte is only a mask: half size is plenty, and four times as quick
         subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-i', f + '.mp4', '-an', '-vf', 'scale=iw/2:-2', '-crf', '16', small], check=True)
-        npx_hf('remove-background', small, '-o', f + '.part.webm', '--quality', 'balanced', heavy=True)
+        from . import hooks
+        if not hooks._mac(small, f + '.part.webm', hold=True):       # (the Mac's own finder is quicker, and does not take a poster for a person)
+            npx_hf('remove-background', small, '-o', f + '.part.webm', '--quality', 'balanced', heavy=True)
         os.replace(f + '.part.webm', f + '.webm')
         W, H = project._size(work)
         where = _where(f + '.webm', W, H)
@@ -198,7 +200,7 @@ def stamp(work):
 def _key(work, a, z):
     """What the person's place depends on: the template, and the zooms and shakes on top of it."""
     with open(f'{work}/build/template.key') as fh:
-        parts = [fh.read(), project._size(work), round(a, 2), round(z, 2)]
+        parts = [2, fh.read(), project._size(work), round(a, 2), round(z, 2)]
     if os.path.exists(f'{work}/over.json'):
         with open(f'{work}/over.json', encoding='utf-8') as fh:
             parts += [[s['type'], s.get('t0'), s.get('t1')] for s in json.load(fh).get('effects', []) if s.get('type') in ('zoom', 'shake')]
@@ -339,13 +341,14 @@ How an effect works
 What good looks like
 - Big and clear on a phone: strokes 6 px and up at 1080 wide, shapes 60 px and up. Rich, not flat: light, glow, shading, depth, trails, a few layers.
 - It enters with energy (0.2-0.5 s, strong ease) and leaves cleanly before t1, so nothing pops off. Never a dead second in between.
-- The eyes and mouth stay clear, except for a quick pass. Do not cover the captions. On 9:16 keep important things out of the top 10%, the bottom 20% and the right 12%.
+- The eyes and mouth stay clear, except for a quick pass. Do not cover the captions. Stay off big_words_of_the_template while they show (the pictures show where
+  they are): use another part of the frame, or start after they are gone. On 9:16 keep important things out of the top 10%, the bottom 20% and the right 12%.
 - One strong idea at a time. Normally 1.5-5 s for an effect; longer only if the request needs it. Together at most 40 s.
 - Sounds: 0-4, only where something really moves or lands, from the list, quiet under the voice. None on a sincere line. Never a record scratch or a vine boom."""
 
 LOOK = """The pictures show your effects on the finished edit, in time order, left to right and top to bottom, with the time printed on each. Look at them like a
-strict art director. Is it what the creator asked for, clearly visible, big enough, well placed round the person, good looking and finished? Is it off the eyes and mouth, off
-the captions, not cut off by the frame by accident, gone at the end? Does it show any number or claim they never said?
+strict art director. Is it what the creator asked for, clearly visible, big enough, well placed round the person, good looking and finished? If they asked for crazy: is it bold, and does it fill the frame at its peak, not a small thing in a corner? Is it off the
+eyes and mouth, off the captions and off the template's big words, not cut off by the frame by accident, gone at the end? Does it show any number or claim they never said?
 Answer {"ok": true, "message": "..."} if you would show it to a client. Otherwise fix it: {"ok": false, "wrong": "what is wrong, short", "message": "...", "effects": [the
 complete new version of each effect you change, with the same name], "sounds": [all the sounds again, if their times changed]}. To drop an effect that does not help, send
 it with "drop": true. In the message say only what is really in the video, and if something they asked for did not work, say that."""
@@ -385,6 +388,20 @@ def _sheet(cells, out, W, H, cols):
     fc.append(''.join(f'[z{k}]' for k in range(len(cells))) + (f'xstack=inputs={len(cells)}:layout={lay}:fill=black[x]' if len(cells) > 1 else 'null[x]'))
     subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', *args, '-filter_complex', ';'.join(fc), '-map', '[x]', '-frames:v', '1', '-q:v', '4', out], check=True)
     return out
+
+
+def _big(work, tl):
+    """The template's own big words -> [{text, t0, t1}] in seconds of the edit: your effects have to stay off them."""
+    from . import rows
+    out = []
+    try:
+        for f in sorted(os.listdir(f'{work}/build')):
+            if f.startswith('plan_') and f.endswith('.json'):
+                with open(f'{work}/build/{f}', encoding='utf-8') as fh:
+                    out += [dict(text=str(w[2])[:60], t0=round(w[0], 2), t1=round(min(w[1], tl['duration']), 2)) for w in rows._plan(json.load(fh), tl.get('words') or [], tl['duration'])[0] if w[3] in ('move', '', 'hook') and w[1] - w[0] < 8]
+    except (OSError, ValueError, KeyError, TypeError) as e:     # (only a hint: never worth failing the edit for)
+        log('pro: big words not read:', str(e)[:120])
+    return [w for w in out if w['t0'] < tl['duration']][:20]
 
 
 def _source(t, segs, off):
@@ -465,6 +482,9 @@ def run(job):
     last = round(dur - 0.05, 2)
     n = 8 if dur > 6 else 6
     times = [round(dur * (k + 0.5) / n, 2) for k in range(n)]
+    big = _big(work, tl)
+    if big:                                                # the AI has to see them to stay off them
+        times = sorted({*times, *(round(min((w['t0'] + w['t1']) / 2, last), 2) for w in big[:4])})
     shots = _shots(work, times, f'{tmp}/base')
     base = _sheet([(shots[t], None, 0, t) for t in times], f'{tmp}/base.jpg', W, H, 4)
     log('pro: writing')
@@ -477,7 +497,7 @@ def run(job):
     if dur <= 45:
         ahead.start()
     user = (f'<video>\n{W}x{H}, {dur:.1f} s\n</video>\n<template>\n{json.dumps(job.get("template") or {}, ensure_ascii=False)}\n</template>\n'
-            f'<already_in_the_edit>\n{json.dumps(job.get("plan") or {}, ensure_ascii=False)[:5000]}\n</already_in_the_edit>\n<transcript>\n{words}\n</transcript>\n'
+            f'<already_in_the_edit>\n{json.dumps(job.get("plan") or {}, ensure_ascii=False)[:5000]}\n</already_in_the_edit>\n<big_words_of_the_template>\n{json.dumps(big, ensure_ascii=False)}\n</big_words_of_the_template>\n<transcript>\n{words}\n</transcript>\n'
             f'<sound_list>\n{json.dumps(lib, ensure_ascii=False)}\n</sound_list>\n')
     if ai_editor.taste():
         user += '<what_this_creator_likes>\n' + '\n'.join(f'- {x}' for x in ai_editor.taste()) + '\n</what_this_creator_likes>\n'

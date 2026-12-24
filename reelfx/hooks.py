@@ -98,7 +98,19 @@ def _frames(cmd, shape):
         p.stdout.close(); p.kill(); p.wait()
 
 
-def _mac(cam, out):
+def _hold(d):
+    """A glitch or a flash can hide someone from the finder for some frames: those get the nearest good mask instead."""
+    fs = sorted(os.listdir(d))
+    raw = subprocess.run([tool('ffmpeg'), '-v', 'error', '-i', f'{d}/%05d.png', '-vf', 'scale=36:64:flags=area', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], capture_output=True, check=True).stdout
+    size = np.frombuffer(raw, np.uint8)[:len(raw) // 2304 * 2304].reshape(-1, 2304).mean(1)
+    if len(size) != len(fs):
+        return
+    good = [k for k in range(len(fs)) if size[k] >= 0.75 * np.median(size[max(k - 45, 0):k + 46])]
+    for k in sorted(set(range(len(fs))) - set(good)) if good else []:
+        shutil.copyfile(f'{d}/{fs[min(good, key=lambda g: abs(g - k))]}', f'{d}/{fs[k]}')
+
+
+def _mac(cam, out, hold=False):
     """The Mac's own person finder: nothing to install, quick, and it does not take a poster for a person. False when it does not run here."""
     if sys.platform != 'darwin' or os.environ.get('REELFX_NO_VISION') == '1':
         return False
@@ -109,6 +121,8 @@ def _mac(cam, out):
             subprocess.run(['osascript', '-l', 'JavaScript', f'{PKG}/fx/person.js', f'{tmp}/in', f'{tmp}/out'], check=True, capture_output=True, timeout=180)
             if len(os.listdir(f'{tmp}/out')) != len(os.listdir(f'{tmp}/in')):
                 return False
+            if hold:
+                _hold(f'{tmp}/out')
             i = probe(cam)
             subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-i', cam, '-framerate', str(FPS), '-i', f'{tmp}/out/%05d.png', '-filter_complex', f'[1:v]scale={i["w"]}:{i["h"]},format=gray[a];[0:v][a]alphamerge,format=yuva420p',
                             '-an', '-c:v', 'libvpx-vp9', '-crf', '20', '-b:v', '0', '-deadline', 'realtime', '-cpu-used', '6', '-row-mt', '1', '-auto-alt-ref', '0', out], check=True)
