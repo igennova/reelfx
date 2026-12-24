@@ -30,8 +30,9 @@ PROVIDERS = {   # id -> (name, default model, needs a key)
 }
 TEXT_STYLES = ['bold', 'cinema', 'creator', 'studio', 'signature', 'story', 'boxed', 'highlight', 'pop', 'bounce']
 OVERLAYS = ['light leak', 'speed lines']
-EFFECTS = ['text', 'title', 'glitch', 'flash', 'confetti', 'overlay', 'zoom', 'shake', 'bw', 'focus', 'bgcolor', 'outline', 'halftone', 'thermal', 'silver', 'paper', 'galaxy']
+EFFECTS = ['hook', 'text', 'title', 'glitch', 'flash', 'confetti', 'overlay', 'zoom', 'shake', 'bw', 'focus', 'bgcolor', 'outline', 'halftone', 'thermal', 'silver', 'paper', 'galaxy']
 
+HOOK_COLORS = ['red', 'orange', 'gold', 'green', 'blue', 'violet', 'pink']      # the same names as COLORS in hooks.py
 SHADER_COLORS = {'outline': ['lime', 'white', 'orange', 'violet', 'sky'], 'halftone': ['mix', 'blue', 'orange', 'yellow', 'green', 'pink'],
                  'thermal': ['heat', 'ice', 'acid'], 'silver': ['silver', 'gold', 'rose', 'steel'],
                  'paper': ['cream', 'kraft', 'blue', 'red', 'green'], 'galaxy': ['cosmic', 'blue', 'ember', 'aurora']}                      # the same names as COLORS in shaders.py (which needs numpy)
@@ -64,7 +65,7 @@ SCHEMA = {
         'smart': {'type': 'boolean', 'description': 'add sound effects and overlays by meaning'},
         'cut': {'type': 'boolean', 'description': 'cut silences (custom template)'},
         'clean_voice': {'type': 'boolean', 'description': 'take room noise (fan, hiss, hum) out of the voice and even out its loudness'},
-        'effects': {'type': 'array', 'description': 'effects on parts of the video; templates other than custom take only title, glitch, flash, confetti, overlay, zoom, shake and bw', 'items': {
+        'effects': {'type': 'array', 'description': 'effects on parts of the video; templates other than custom take only hook, title, glitch, flash, confetti, overlay, zoom, shake and bw', 'items': {
             'type': 'object',
             'properties': {
                 'type': {'type': 'string', 'enum': EFFECTS},
@@ -72,9 +73,9 @@ SCHEMA = {
                 't1': {'type': 'number'},
                 'style': {'type': ['string', 'null'], 'description': 'for type text: ' + ' | '.join(TEXT_STYLES) + '. For type title: glitch (the letters tear in red and cyan) or null. For type glitch: soft (less strong) or null (strong)'},
                 'query': {'type': ['string', 'null'], 'description': 'for type overlay: ' + ' | '.join(OVERLAYS)},
-                'text': {'type': ['string', 'null'], 'description': 'for type title: the title text, 2-6 words'},
+                'text': {'type': ['string', 'null'], 'description': 'for type title: the title text, 2-6 words. For type hook: its 1-4 big words, or null for the first strong words they say'},
                 'on': {'type': ['string', 'null'], 'description': 'for halftone, thermal, paper and galaxy: person | background | all (the whole picture); for silver: person | all; else null'},
-                'color': {'type': ['string', 'null'], 'description': 'for a shader, or null for its default. ' + '; '.join(f'{k}: {" | ".join(v)}' for k, v in SHADER_COLORS.items())},
+                'color': {'type': ['string', 'null'], 'description': 'for type hook: ' + ' | '.join(HOOK_COLORS) + '. For a shader, or null for its default. ' + '; '.join(f'{k}: {" | ".join(v)}' for k, v in SHADER_COLORS.items())},
             },
             'required': ['type', 't0', 't1', 'style', 'query', 'text', 'on', 'color'], 'additionalProperties': False}},
         'reasons': {'type': 'array', 'items': {'type': 'string'}, 'description': '2-6 short reasons, one per decision'},
@@ -94,13 +95,17 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
 
 - Pick exactly one template from the catalog. Match it to the delivery and the content (the catalog says what each is for).
 - Hero words: 0-4 words copied exactly from the transcript that carry the idea (nouns, contrasts, numbers), never filler.
-- Effects: title, glitch, flash, confetti, overlay, zoom, shake and bw (black-and-white) go on top of any template. Other templates have their own effects
+- Effects: hook, title, glitch, flash, confetti, overlay, zoom, shake and bw (black-and-white) go on top of any template. Other templates have their own effects
   already, so add these there only when the user asks, and keep the ones in the current edit. Text styles on a part, focus blur,
   colour room and shaders only render with the "custom" template (Captions & Effects): pick it if the user asks for those.
   Effect times are source seconds inside the video; 1.5-3 s each.
 - "glitch" tears the whole picture into sideways slices with red and blue split apart, and has its own sound: 0.6-1.8 s, on the first
   second or on one strong word. "flash" is one white flash (give it 0.5 s). "confetti" shoots from both bottom corners (3 s).
-- A hook, on any template: a title of 2-6 strong words from t0 0 to about 2.5 s. A "glitch hook" is that title with style "glitch" plus a
+- "hook" is a ready-made opening, on any template: the person burns into their own dark, empty room and their first strong words land round them in 3D
+  metal, with sound; then the template carries on. t0 0 (or start), t1 2.2 s later, one per video, and no title, glitch or flash in the same seconds.
+  Use it when they ask for a hook, a crazy opening or "appear", and when you choose the edit yourself and one person starts talking at once.
+  Not for a sincere or sad talk, and not when they asked for a simple, clean or light edit. Leave text null when what they say first is strong.
+- Another kind of hook, when they ask for a title or a glitch hook: a title of 2-6 strong words from t0 0 to about 2.5 s. A "glitch hook" is that title with style "glitch" plus a
   glitch from 0 to about 1.5 s; for "crazy" or "strong" add a shake over the same time and a flash where the glitch ends. The hook field
   is only for the creator template. If the template shows its own big words in those seconds, still do what the user asked.
 - Say in the message only what is really in your plan.
@@ -646,6 +651,10 @@ def _clean(out, catalog, edl, duration):
             if not (e.get('text') or '').strip():
                 continue
             g['text'] = textwrap.shorten(e['text'], 40, placeholder='') or e['text'].strip()[:40]
+        if t == 'hook':
+            if any(x['type'] == 'hook' for x in fx):
+                continue
+            g.update(style='appear', color=e.get('color') if e.get('color') in HOOK_COLORS else 'red', text=re.sub(r'\s+', ' ', str(e.get('text') or '')).strip()[:40])
         if t in SHADER_COLORS:
             g['on'] = e.get('on') if t != 'outline' and e.get('on') in ('person', 'background', 'all') else None
             g['color'] = e.get('color') if e.get('color') in SHADER_COLORS[t] else None

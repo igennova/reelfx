@@ -423,7 +423,7 @@
   .btn.primary { background:linear-gradient(180deg,#fff,#dcdce0); border-color:transparent; box-shadow:0 6px 20px #0006,inset 0 1px 0 #fff; } .btn.primary:hover:not(:disabled) { background:#fff; box-shadow:0 8px 28px #ffffff2e; } .btn.ghost { background:none; box-shadow:none; }
   :is(button,a,input,select,textarea):focus-visible { outline:2px solid #ffffffb0; outline-offset:2px; } input:focus, select:focus { border-color:#ffffff80; box-shadow:0 0 0 4px #ffffff14; }
   .seg { background:var(--field); border-color:var(--line); border-radius:99px; padding:4px; box-shadow:inset 0 1px 3px #0006; } .seg button { border-radius:99px; white-space:nowrap; transition:color .15s, background .15s; } .seg button:hover { color:var(--text); } .seg button.on { background:linear-gradient(180deg,#ffffff2b,#ffffff17); box-shadow:var(--shine),0 2px 8px #0006; }
-  .lhead { border:0; padding:14px 14px 4px; } .lttl { padding:20px 18px 6px; } .lttl b, .ttl { font-size:19px; } .lttl small { font-size:12.5px; margin-top:4px; }
+  .lhead { border:0; padding:14px 14px 4px; } .lhead .seg button { flex:auto; padding:0 5px; font-size:12px; } .lttl { padding:20px 18px 6px; } .lttl b, .ttl { font-size:19px; } .lttl small { font-size:12.5px; margin-top:4px; }
   .filters { padding:12px 16px 4px; gap:6px; } .filters button { height:30px; padding:0 13px; background:var(--raised); } .filters button.on { background:#f4f4f5; color:#000; border-color:transparent; }
   .sechead { padding:18px 18px 0; } .sechead b { font-size:13.5px; } .sechead small { font-size:12px; } .tgrid { padding:14px 16px; gap:18px 12px; } .fxsec { padding:4px 16px 18px; } .ins { padding:14px 18px 26px; }
   .tthumb, .fxc .th { background:#ffffff0a; border:0; box-shadow:0 0 0 1px var(--line),0 10px 26px #0005; transition:transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s; } .fxc .th { border-radius:14px; }
@@ -586,7 +586,7 @@
   </main>
 
   <aside class="pane r">
-    <div class="lhead"><div class="seg"><button class="on" id="libEdit" onclick="libTab('edit')">Edit</button><button id="libFx" onclick="libTab('fx')">Effects</button><button id="libShade" onclick="libTab('shade')">Shaders</button><button id="libSfx" onclick="libTab('sfx')">Sounds</button><button id="libVfx" onclick="libTab('vfx')">VFX</button></div></div>
+    <div class="lhead"><div class="seg"><button class="on" id="libEdit" onclick="libTab('edit')">Edit</button><button id="libHook" onclick="libTab('hook')">Hooks</button><button id="libFx" onclick="libTab('fx')">Effects</button><button id="libShade" onclick="libTab('shade')">Shaders</button><button id="libSfx" onclick="libTab('sfx')">Sounds</button><button id="libVfx" onclick="libTab('vfx')">VFX</button></div></div>
     <div class="scroll ins" id="paneEdit">
       <div class="ttl" id="tplName">No template selected</div>
       <div class="desc" id="tplDesc">Pick one from the templates, or ask the AI.</div>
@@ -631,6 +631,16 @@
         <div class="label">Drawn around you <small style="text-transform:none;letter-spacing:0;font-weight:500">· behind and in front, slower</small></div><div class="fxg" id="fxMade"></div>
         <div class="label">Motion &amp; look</div><div class="fxg" id="fxMotion"></div>
         <div class="label">Title</div><div class="inl"><input type="text" id="titleIn" placeholder="e.g. DAY 1"><select id="titleSt" aria-label="Title style" style="width:auto;flex:none"><option value="">Plain</option><option value="glitch">Glitch</option></select><button class="btn" onclick="addTitle()">Add</button></div>
+      </div>
+    </div>
+    <div id="paneHook" class="scroll" style="display:none">
+      <div class="target">A hook opens your video, then the template carries on. <b>Click one, or drag it onto the timeline.</b> It always goes to the start.</div>
+      <div class="fxsec">
+        <div class="label">Hooks</div><div class="shgrid" id="hookList"></div>
+        <div class="label">Big words</div><input type="text" id="hookText" maxlength="40" placeholder="Empty: the first strong words you say" onchange="setHook({ text:this.value.replace(/\s+/g, ' ').trim() })">
+        <div class="label">Colour</div><div class="dots" id="hookDots" role="group" aria-label="Hook colour"></div>
+        <div class="label">Sound</div><div class="seg" id="hookSound"></div>
+        <div class="muted">Best when you start talking at once and the camera stands still. The first preview takes about half a minute.</div>
       </div>
     </div>
     <div id="paneShade" class="scroll" style="display:none">
@@ -697,6 +707,8 @@ const SHADERS = [['outline','Outline Echo','lines spread from your body',['backg
   ['galaxy','Galaxy','filled with stars and nebula',['person','background','all'],{cosmic:'linear-gradient(135deg,#2a1590,#b02bd6 45%,#62b8ff)',blue:'linear-gradient(135deg,#020818,#1f7bff 55%,#8fe3ff)',ember:'linear-gradient(135deg,#5a1240,#e2452f 50%,#ffc069)',aurora:'linear-gradient(135deg,#0b4a52,#1fc98a 50%,#7c6bff)'}]];
 const OVER = [['light leak','Light leak'],['speed lines','Speed lines']];
 const HITS = [['glitch','Glitch','picture tears apart',1.5],['flash','Flash','one white flash',0.5],['confetti','Confetti','from both corners',3]];   // drawn by reelfx, on any template; last: seconds
+// hooks: the first two seconds, on any template (reelfx/hooks.py has the same names)
+const HOOKS = [['appear','Appear','you burn into a dark room',2.2]], HOOK_COLORS = {red:'#ff1f1a',orange:'#ff7a14',gold:'#ffbe28',green:'#28e15a',blue:'#1e82ff',violet:'#8a46ff',pink:'#ff3296'}, HOOK_SOUNDS = [['glitch','Glitch'],['whoosh','Whoosh'],['boom','Boom'],['none','Off']];
 const MOTION = [['zoom','Punch zoom','push in'],['shake','Shake','impact'],['bw','Black & white','mood']];
 const COL = new Proxy({}, { get: () => '#e5e5e5' });   // monochrome UI: every effect tag is the same light grey
 const ICON = { hype:'✸', keynote:'◐', doodle:'✎', glass:'◈', papercut:'✂', custom:'✦', studio:'◆', grid:'▦', float:'◇', spiral:'꩜', phonk:'☠', gallery:'▥', room:'◳', scenes:'▣', story:'▤', creator:'⚡', signature:'■', punchy:'●' };
@@ -725,7 +737,7 @@ async function api(path, body) {
 const fmtT = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 function libTab(t) {
-  for (const [k, pane, btn] of [['edit','paneEdit','libEdit'],['fx','paneFx','libFx'],['shade','paneShade','libShade'],['sfx','paneSfx','libSfx'],['vfx','paneVfx','libVfx']]) {
+  for (const [k, pane, btn] of [['edit','paneEdit','libEdit'],['hook','paneHook','libHook'],['fx','paneFx','libFx'],['shade','paneShade','libShade'],['sfx','paneSfx','libSfx'],['vfx','paneVfx','libVfx']]) {
     $(pane).style.display = t === k ? '' : 'none'; $(btn).classList.toggle('on', t === k); }
   if (t === 'sfx' && !LIB.sfx) loadLib('sfx'); if (t === 'vfx' && !LIB.vfx) loadLib('vfx');
 }
@@ -959,7 +971,7 @@ async function renderFx() {
   $('fxText').innerHTML = TEXT.map(([id, nm, d]) => fxBtn(nm, d, 'text_' + id, `addText('${id}')`, {type:'text', style:id, label:nm})).join('');
   $('fxGlow').innerHTML = GLOW.map(([id, nm, d]) => fxBtn(nm, d, id, `addSeg({type:'${id}', label:'${nm}'})`, {type:id, label:nm})).join('');
   $('fxOver').innerHTML = HITS.map(([id, nm, d, len]) => fxBtn(nm, d, id, `addHit('${id}')`, {type:id, label:nm, len})).join('') + OVER.map(([q, nm]) => fxBtn(nm, '', 'overlay_' + q.replace(/ /g, '-'), `addSeg({type:'overlay', query:'${q}', label:'${nm}'})`, {type:'overlay', query:q, label:nm})).join('');
-  renderShaders(); loadMade();
+  renderShaders(); renderHooks(); loadMade();
   $('fxMotion').innerHTML = MOTION.map(([id, nm, d]) => fxBtn(nm, d, id, `addSeg({type:'${id}', label:'${nm}'})`, {type:id, label:nm})).join('');
 }
 S.shade = { on:'person', outline:'lime', halftone:'mix', thermal:'heat', silver:'silver', paper:'cream', galaxy:'cosmic' };
@@ -967,6 +979,20 @@ function shadeSpec(id) { const [, nm, , ons] = SHADERS.find(x => x[0] === id), o
 function renderShaders() {
   $('shadeList').innerHTML = SHADERS.map(([id, nm, d, ons, cols]) => `<div class="shc">${fxBtn(nm, d, id, `addShader('${id}')`, shadeSpec(id))}
     <div class="dots" role="group" aria-label="${nm} colour">${Object.entries(cols).map(([c, css]) => `<button class="${S.shade[id] === c ? 'on' : ''}" title="${c}" aria-label="${c}" aria-pressed="${S.shade[id] === c}" style="background:${css}" onclick="S.shade.${id}='${c}';renderShaders()"></button>`).join('')}</div></div>`).join('');
+}
+S.hook = { color:'red', sound:'glitch', text:'' };        // for the next hook; with one on the timeline, its own
+const theHook = () => S.segs.find(g => g.type === 'hook');
+function renderHooks() {
+  const h = { ...S.hook, ...theHook() };
+  $('hookList').innerHTML = HOOKS.map(([id, nm, d, len]) => fxBtn(nm, d, 'hook_' + id, `addHook('${id}')`, { type:'hook', style:id, color:h.color, sound:h.sound, text:h.text, label:'Hook: ' + nm, len })).join('');
+  $('hookDots').innerHTML = Object.entries(HOOK_COLORS).map(([c, css]) => `<button class="${h.color === c ? 'on' : ''}" title="${c}" aria-label="${c}" aria-pressed="${h.color === c}" style="background:${css}" onclick="setHook({ color:'${c}' })"></button>`).join('');
+  $('hookSound').innerHTML = HOOK_SOUNDS.map(([v, nm]) => `<button class="${h.sound === v ? 'on' : ''}" aria-pressed="${h.sound === v}" onclick="setHook({ sound:'${v}' })">${nm}</button>`).join('');
+  if (document.activeElement !== $('hookText')) $('hookText').value = h.text || '';
+}
+function setHook(o) { const g = theHook(); Object.assign(S.hook, o); if (g) { snap(); Object.assign(g, o); S.focusT = g.t0; setStage('Changed. The preview updates with it.'); renderSegs(); drawTl(); } else renderHooks(); }
+function addHook(id) { if (!S.project) return; const { len, ...g } = FXS['hook_' + id]; addSeg(g, [0, len]); }
+function pinHook() {                                     // the hook sits where the edit starts, also after you trim
+  const g = theHook(); if (!g) return; const lo = vidEnds()[0], len = Math.min(Math.max(g.t1 - g.t0, 1.4), 3.5, dur()); g.t0 = +lo.toFixed(2); g.t1 = +(lo + len).toFixed(2);
 }
 // Drawn around you: ready-made ones, and every effect the AI made for you in Pro. They need no AI to use again
 async function loadMade(list) {
@@ -981,7 +1007,7 @@ document.querySelectorAll('#shadeOn button').forEach(b => b.onclick = () => { S.
 const dur = () => S.project ? S.project.duration : 0;
 const range = () => S.sel ? S.sel : [0, dur()];
 // These go on top of any template (reelfx/over.py). The others repaint you or the captions, so only Captions & Effects can do them.
-const TOP = new Set(['zoom','shake','bw','title','sfx','overlay','glitch','flash','confetti','made','pic']);
+const TOP = new Set(['hook','zoom','shake','bw','title','sfx','overlay','glitch','flash','confetti','made','pic']);
 const fits = (type) => !!S.tpl && (S.tpl.id === 'custom' || TOP.has(type));
 function withFx(type, label, go) {                       // never drop somebody's template without asking
   if (!S.tpl) selectTpl('custom');
@@ -1003,9 +1029,10 @@ function addText(style) {
 }
 function addTitle() { const v = $('titleIn').value.trim(); if (!v || !S.project) return; addSeg({type:'title', text:v, ...($('titleSt').value ? { style:$('titleSt').value } : {}), label:'“' + v + '”'}, S.sel || [0, Math.min(2.5, dur())]); $('titleIn').value = ''; }
 function addSeg(seg, r) { if (!S.project) return; const [a, b] = r || range();
-  withFx(seg.type, seg.label, () => { snap(); S.segs.push({...seg, t0:+a.toFixed(2), t1:+b.toFixed(2)}); S.act = S.segs.length - 1; S.rw = null; S.focusT = +a; renderSegs(); drawTl(); }); }
+  withFx(seg.type, seg.label, () => { snap(); if (seg.type === 'hook') S.segs = S.segs.filter(g => g.type !== 'hook'); S.segs.push({...seg, t0:+a.toFixed(2), t1:+b.toFixed(2)}); S.act = S.segs.length - 1; S.rw = null; S.focusT = +a; renderSegs(); drawTl(); }); }
 function delSeg(i) { snap(); S.segs.splice(i, 1); S.act = null; renderSegs(); drawTl(); }
 function renderSegs() {
+  pinHook(); renderHooks();
   $('seglist').innerHTML = S.segs.map((g, i) => `<div class="it"><i style="background:${COL[g.type]}"></i><span><b>${esc(g.label)}</b> · ${g.t0.toFixed(1)}–${g.t1.toFixed(1)}s</span><button onclick="delSeg(${i})">✕</button></div>`).join('')
     || '<div class="muted">No effects yet. Open the Effects tab.</div>';
 }
@@ -1144,17 +1171,17 @@ function picked() {                                      // -> {key, name, row o
     if (r) return { key:r.id, k, r, name:k === 'words' ? (r.can === 'hook' ? 'Hook title' : 'Word') : '♪ ' + r.t, ...(k === 'words' ? { text:r.t } : { vol:r.vol }), del:r.can !== 'hook' }; }
   const g = S.act != null && S.segs[S.act];
   if (!g) { const c = S.cp != null && capLines().find(x => S.cp >= x.i && S.cp < x.i + x.n); return c ? { key:`cap${c.i}+${c.n}`, r:c, cap:c, name:'Caption', text:c.t } : null; }
-  return { key:'fx' + S.act + g.type, g, i:S.act, place:g.type === 'pic' ? g.place || 'card' : null, name:g.type === 'title' ? 'Text' : g.label, ...(g.type === 'title' ? { text:g.text } : g.type === 'sfx' ? { vol:g.vol ?? 1 } : {}), del:true };
+  return { key:'fx' + S.act + g.type, g, i:S.act, place:g.type === 'pic' ? g.place || 'card' : null, name:g.type === 'title' ? 'Text' : g.label, ...(g.type === 'title' || g.type === 'hook' ? { text:g.text || '' } : g.type === 'sfx' ? { vol:g.vol ?? 1 } : {}), del:true };
 }
 function drawPick() {
   const p = S.project && picked(), box = $('pickBar'); box.classList.toggle('on', !!p); $('selHint').style.display = p ? 'none' : '';
   if (!p) { box.dataset.k = ''; box.innerHTML = ''; return; }
   if (box.dataset.k !== p.key) {
     box.dataset.k = p.key;
-    box.innerHTML = `<b title="${esc(p.name)}">${esc(p.name)}</b>${p.place ? `<div class="seg places">${PLACES.map(([k, n, tip]) => `<button data-p="${k}" title="${tip}">${n}</button>`).join('')}</div>` : ''}${p.text != null ? '<input type="text" maxlength="' + (p.cap ? 240 : 60) + '" class="' + (p.cap ? 'long' : '') + '" aria-label="Text" title="Type the new text, then Enter">' : ''}${p.vol != null ? '<input type="range" min="0" max="2" step="0.05" aria-label="Volume" title="Volume of this sound"><output></output>' : ''}<small></small><span class="sp"></span>${p.del ? '<button class="btn ghost sm" title="Take it out (Delete)">Delete</button>' : ''}`;
+    box.innerHTML = `<b title="${esc(p.name)}">${esc(p.name)}</b>${p.place ? `<div class="seg places">${PLACES.map(([k, n, tip]) => `<button data-p="${k}" title="${tip}">${n}</button>`).join('')}</div>` : ''}${p.text != null ? '<input type="text" maxlength="' + (p.cap ? 240 : 60) + '" class="' + (p.cap ? 'long' : '') + '" aria-label="Text" title="Type the new text, then Enter"' + (p.g && p.g.type === 'hook' ? ' placeholder="The first strong words you say"' : '') + '>' : ''}${p.vol != null ? '<input type="range" min="0" max="2" step="0.05" aria-label="Volume" title="Volume of this sound"><output></output>' : ''}<small></small><span class="sp"></span>${p.del ? '<button class="btn ghost sm" title="Take it out (Delete)">Delete</button>' : ''}`;
     const t = box.querySelector('input[type=text]'), v = box.querySelector('input[type=range]'), d = box.querySelector('button.ghost');
     box.querySelectorAll('.places button').forEach(b => b.onclick = () => { const q = picked(); if (!q || !q.g || (q.g.place || 'card') === b.dataset.p) return; snap(); q.g.place = b.dataset.p; S.focusT = q.g.t0 + 0.4; drawTl(); });
-    if (t) { const go = () => { const w = t.value.replace(/\s+/g, ' ').trim(), q = t._p; if (!w) { t.value = q.text; return; } if (q.cap) saveCap(q.cap, w); else if (q.r) saveWord(q.r, w); else if (w !== q.g.text) { snap(); Object.assign(q.g, { text:w, label:'“' + w + '”' }); S.focusT = q.g.t0; setStage('Changed. The preview updates with it.'); renderSegs(); drawTl(); } };
+    if (t) { const go = () => { const w = t.value.replace(/\s+/g, ' ').trim(), q = t._p; if (q.g && q.g.type === 'hook') { if (w !== (q.g.text || '')) setHook({ text:w.slice(0, 40) }); return; } if (!w) { t.value = q.text; return; } if (q.cap) saveCap(q.cap, w); else if (q.r) saveWord(q.r, w); else if (w !== q.g.text) { snap(); Object.assign(q.g, { text:w, label:'“' + w + '”' }); S.focusT = q.g.t0; setStage('Changed. The preview updates with it.'); renderSegs(); drawTl(); } };
       t.onchange = go; t.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') t.blur(); if (e.key === 'Escape') { t.value = t._p.text; t.blur(); } }; }
     if (v) { v.oninput = () => { v._busy = true; v.nextSibling.textContent = pct(+v.value); };
       v.onchange = () => { const q = v._p, n = +v.value; v._busy = false; v.blur(); if (n === q.vol) return; snap(); if (q.r) { setRow('sounds', q.r.o, { vol:n }); S.focusT = q.r.a; } else { q.g.vol = n; S.focusT = q.g.t0; }
@@ -1215,7 +1242,7 @@ function setZoom(z, x) {                                 // x: the spot on the s
 }
 const HINT = 'Drag blocks to move them, their ends to resize. Drag across the video to select a part.';
 function drawTl() {
-  const d = dur(); if (!d) return;
+  const d = dur(); if (!d) return; pinHook();
   $('tlZoom').style.display = ''; if (S.zoomOf !== S.project.id) { S.zoomOf = S.project.id; $('amb').style.backgroundImage = `url(/api/film/${S.project.id})`; $('amb').classList.add('on'); S.zoom = 1; $('tlScroll').style.setProperty('--z', 1); $('film').dataset.f = ''; drawRuler(); }
   else if (!$('film').innerHTML) drawRuler();
   $('zOut').disabled = $('zFit').disabled = S.zoom <= 1;
@@ -1347,6 +1374,7 @@ function clearSel() { S.sel = null; drawTl(); }
   const overTl = (e) => { const r = $('tlWrap').getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 14; };
   const landing = (spec, e) => {                         // where it goes if you let go here -> {r:[from, to], hit}
     const t = at(e), d = dur(); if (S.sel && t >= S.sel[0] && t <= S.sel[1] && S.sel[1] - S.sel[0] > MIN) return { r:S.sel, hit:true };
+    if (spec.type === 'hook') { const [lo] = vidEnds(); return { r:[lo, Math.min(lo + spec.len, d)], hit:true }; }
     const len = Math.min(spec.len || (spec.type === 'text' ? 3 : spec.type === 'sfx' ? 2 : 2.5), d), s = snapTo(t, e), a = Math.max(0, Math.min(s.t, d - len)); return { r:[a, a + len], hit:s.hit };
   };
   document.addEventListener('pointerdown', e => {
@@ -1895,6 +1923,7 @@ function fxLabel(g) {
   if (g.type === 'overlay') return (OVER.find(o => o[0] === g.query) || [0, g.query])[1];
   if (g.type === 'made' || (g.type === 'sfx' && g.name)) return g.name;
   if (g.type === 'title') return '“' + g.text + '”';
+  if (g.type === 'hook') return 'Hook: ' + (HOOKS.find(h => h[0] === g.style) || HOOKS[0])[1];
   return ([...HITS, ...GLOW, ...MOTION, ...SHADERS].find(x => x[0] === g.type) || [0, g.type])[1];
 }
 function applyPlan(s) {
@@ -1907,7 +1936,8 @@ function applyPlan(s) {
   S.baseCap = s.captions_style || 'bold'; $('baseCap').textContent = 'Captions: ' + ((TEXT.find(t => t[0] === S.baseCap) || [0, S.baseCap])[1]);
   const out = new Set(s.remove_made || []), cut = S.segs.filter(g => g.type === 'made' && out.has(g.name)),       // (its own sounds go with it)
     own = S.segs.filter(g => g.type === 'pic' || (g.lib && !(g.pro && cut.some(c => g.t0 >= c.t0 - 0.3 && g.t0 < c.t1))) || (g.type === 'made' && !out.has(g.name)));                 // sounds and clips from your library: the AI does not know them, so it cannot drop them (what Pro made stays until you ask)
-  S.segs = (s.effects || []).map(g => ({...g, label:fxLabel(g)})).concat(own); S.act = null; renderSegs(); drawTl();
+  const had = theHook();                                 // (the AI does not choose the hook's sound)
+  S.segs = (s.effects || []).map(g => ({...(g.type === 'hook' ? { sound:(had || S.hook).sound } : {}), ...g, label:fxLabel(g)})).concat(own); S.act = null; renderSegs(); drawTl();
 }
 // Quick: the AI picks from reelfx's effects, in seconds. Pro: it also writes its own, looks at them on your video and fixes them
 function setPro(on) {
