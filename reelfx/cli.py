@@ -300,6 +300,7 @@ def main(argv=None):
     d = sub.add_parser('doctor', help='check ffmpeg, node, whisper, model, HyperFrames')
     d.add_argument('--fix', action='store_true', help='download a Whisper model if none is found')
 
+    rf = sub.add_parser('reference'); rf.add_argument('out'); rf.add_argument('src')       # (the app's chat: see reference.py)
     pr = sub.add_parser('pro'); pr.add_argument('job')       # (the app's Pro chat: see maker.run)
     ex = sub.add_parser('export', help='export an edit from the new editor (its timeline, with captions) as an MP4')
     ex.add_argument('edit', nargs='?', default='latest', help='the edit\'s id or name (default: the newest edit)')
@@ -311,6 +312,9 @@ def main(argv=None):
     up.add_argument('--check', action='store_true', help='only say what is new')
 
     a = ap.parse_args(argv)
+    if a.cmd == 'reference':
+        from . import reference
+        reference.main(a.out, a.src); return
     if a.cmd == 'pro':
         from . import maker
         maker.main(a.job); return

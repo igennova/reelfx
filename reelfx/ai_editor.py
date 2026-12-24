@@ -81,11 +81,12 @@ SCHEMA = {
         'reasons': {'type': 'array', 'items': {'type': 'string'}, 'description': '2-6 short reasons, one per decision'},
         'remove_made': {'type': 'array', 'items': {'type': 'string'}, 'description': 'names of effects of type "made" in the current edit that the user wants gone; else []'},
         'needs_pro': {'type': 'boolean', 'description': 'true when the request asks for animations, motion graphics, drawings or objects made for this video, even when your list has something close; else false'},
+        'own_idea': {'type': ['string', 'null'], 'description': 'one or two small animations of your own to be drawn for this video: what, and on which spoken words; else null'},
         'remember': {'type': 'array', 'items': {'type': 'string'}, 'description': 'only a lasting taste the user states for all their videos ("never yellow captions", "I always want few sounds"), '
                      'one short sentence each; a wish for this video is not one; almost always []'},
     },
     'required': ['message', 'template', 'format', 'grade', 'words', 'start', 'end', 'hook', 'card', 'cards', 'captions', 'captions_style',
-                 'smart', 'cut', 'clean_voice', 'effects', 'reasons', 'remove_made', 'needs_pro', 'remember'],
+                 'smart', 'cut', 'clean_voice', 'effects', 'reasons', 'remove_made', 'needs_pro', 'own_idea', 'remember'],
     'additionalProperties': False,
 }
 
@@ -113,6 +114,14 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
 - Say in the message only what is really in your plan.
 - You can only use this list. If they ask for something it cannot draw (balls round them, lasers, a chart, a character, their own animation), do not
   fake it with another effect: do the rest, and say that Pro can make it (a button for it appears under your message).
+- own_idea: use your own head, do not only pick from the list. When the talk has a moment that a drawn thing would show better than words (a tool, a step, a number they say,
+  a before and after, an object), describe one or two small animations for it, each 1.5-3.5 s, and on which words. A designer draws them after you.
+  Do it when they did not name a template and left the edit to you, and whenever they ask for animations, motion graphics or something the list cannot draw. It is null for a
+  simple, clean, light or captions-only edit, when they only name a template, for a follow-up that just changes something, on a sincere or sad talk, and when nothing
+  concrete is said. It costs them a few minutes, so a weak idea is worse than null. Do not mention it in the message.
+- reference_style, when it is there, is how a video they like is edited. Follow it, before your own taste: the closest template, captions on or off and their style, the grade, the
+  amount of zooms and effects, the kind of opening. Their request still wins. If its graphics are drawn things, put one in its manner in own_idea. Copy only the style:
+  nothing of its content. Say in the message, in a few words, what you took from it.
 - Shaders are effects too: "outline" (striped lines spread out from the body over the background), "halftone" (black ink dots like a
   pop-art print, on a flat colour), "thermal" (heat-camera colours), "silver" (the person turns to
   polished metal), "paper" (the person becomes a torn paper cutout in their own room, stop motion), "galaxy" (the person is filled with
@@ -737,7 +746,7 @@ def _clean(out, catalog, edl, duration):
             cards.append(dict(word=str(c['word']).strip()[:30], icon=c.get('icon') if c.get('icon') in ICON_NAMES else None,
                               text=str(c.get('text') or '')[:6] or None, label=str(c.get('label') or c['word']).strip()[:12]))
     out['cards'] = cards[:18]
-    for k in ('message', 'hook', 'card'):
+    for k in ('message', 'hook', 'card', 'own_idea'):
         out[k] = out.get(k) or (None if k != 'message' else '')
     for k in ('captions', 'smart', 'cut', 'clean_voice', 'needs_pro'):
         out[k] = bool(out.get(k, k == 'captions'))
@@ -771,7 +780,7 @@ def remember(new=(), forget=None):
     return fresh
 
 
-def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=None, history=None, pictures=0, pro=False):
+def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=None, history=None, pictures=0, pro=False, reference=None):
     """-> dict matching SCHEMA. catalog: [{id, name, description}]; words_src: source-time words."""
     p = provider()
     if not p:
@@ -788,12 +797,17 @@ def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=
     user = f'<brief>\n{json.dumps(brief)}\n</brief>\n<transcript>\n{transcript}\n</transcript>'
     if current:
         user += f'\n<current_edit>\n{json.dumps(current)}\n</current_edit>'
+    if reference:
+        from .reference import told
+        user += '\n' + told(reference)
     if taste():
         user += '\n<what_this_creator_likes>\n' + '\n'.join(f'- {x}' for x in taste()) + '\n</what_this_creator_likes>'
     if history:
         user += '\n<earlier_requests>\n' + '\n'.join(f'- {h}' for h in history[-6:]) + '\n</earlier_requests>'
     user += f'\n<request>\n{prompt.strip() if prompt and prompt.strip() else "(no request: make the best edit)"}\n</request>'
     out = _clean(_plainly(_call, p, SYSTEM + (PRO if pro else ''), user), catalog, edl, duration)
+    if pro:
+        out['own_idea'] = None                             # (all of that is Pro's job)
     out['remember'] = remember(out['remember'])
     out['provider'] = PROVIDERS[p][0]
     out['model'] = model_name(p, chosen(p))

@@ -344,9 +344,9 @@ def put(work, page, effects, words, W, H, dur, snd):
         return m[0] if VOICE.search(m[0]) or not a or float(a[1]) >= L - 0.1 else ''
     page = EFFECT_SOUND.sub(quiet, page)
     full = f'position:absolute;left:0;top:0;width:{W}px;height:{H}px;pointer-events:none'
-    body = [f'      <video id="hook" class="clip" src="{html.escape(src)}" data-start="0" data-media-start="0" data-duration="{L:.3f}" data-track-index="130" muted playsinline data-layout-allow-overlap style="{full};object-fit:cover;z-index:120"></video>',
-            f'      <div id="hookOut" class="clip" data-start="{L:.3f}" data-duration="0.3" data-track-index="131" data-layout-allow-overlap style="{full};z-index:121"><div id="hookFl" style="position:absolute;inset:0;background:#fff"></div></div>']
-    js = [f'tl.fromTo("#hookFl", {{opacity:0.75}}, {{opacity:0, duration:0.26, ease:"power2.out", immediateRender:false}}, {L:.3f});']
+    body = [f'      <video id="ovHook" class="clip" src="{html.escape(src)}" data-start="0" data-media-start="0" data-duration="{L:.3f}" data-track-index="130" muted playsinline data-layout-allow-overlap style="{full};object-fit:cover;z-index:120"></video>',
+            f'      <div id="ovHookOut" class="clip" data-start="{L:.3f}" data-duration="0.3" data-track-index="131" data-layout-allow-overlap style="{full};z-index:121"><div id="ovHookFl" style="position:absolute;inset:0;background:#fff"></div></div>']
+    js = [f'tl.fromTo("#ovHookFl", {{opacity:0.75}}, {{opacity:0, duration:0.26, ease:"power2.out", immediateRender:false}}, {L:.3f});']
     if h['sound'] == 'none':
         return page, body, js, []
     hit = 'assets/sfx/cinematic-impact.mp3'
