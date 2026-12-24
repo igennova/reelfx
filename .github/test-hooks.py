@@ -40,4 +40,13 @@ read = lambda f: open(f, encoding='utf-8').read()
 names = set(re.findall(r'id="(\w+)"', read(f'{root}/hooks.py').split('def apply')[-1]))
 looks = ''.join(read(f) for f in glob.glob(f'{root}/looks/**/*.py', recursive=True))
 assert 'ovHook' in names and not [n for n in names if re.search(rf'#{n}\b|id="{n}"', looks)], names
+# a hook that cannot be drawn is said in the app, and a video without sound still gets an edit
+import tempfile
+from reelfx import prep
+from reelfx.app import server
+with tempfile.TemporaryDirectory() as tmp:
+    with open(f'{tmp}/log', 'w') as fh:
+        fh.write('[reelfx] hook: drawing it\n[reelfx] effects: left out the hook: it could not be drawn (no internet)\n')
+    assert server.left_out(f'{tmp}/log') == ['the hook: it could not be drawn (no internet)'] and not server.skipped(f'{tmp}/log')
+assert prep.sound([(1, 3)], silent=True) == ['anullsrc=r=48000:cl=stereo,atrim=0:2.000[a0]']
 print('ok: hook words, length, head and empty room')
