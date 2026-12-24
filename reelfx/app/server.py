@@ -191,9 +191,25 @@ def _run(j, args, log, after, env):
         except Exception as e:
             j.update(status='error', error=str(e))
     else:
-        tail = open(log, errors='ignore').read()[-1500:]
-        err = next((l for l in reversed(tail.splitlines()) if 'reelfx:' in l or 'Error' in l), tail.splitlines()[-1] if tail else 'failed')
-        j.update(status='error', error=err[-300:])
+        err, why = reason(open(log, errors='ignore').read()[-6000:])
+        j.update(status='error', error=err, problem=why)
+
+
+def reason(txt):
+    """The log of a job that failed -> (one sentence for a person, what the page draws)."""
+    lines = [l.strip() for l in txt.splitlines() if l.strip()]
+    told = next((l for l in reversed(lines) if l.startswith('[reelfx] problem: ')), None)
+    if told:
+        try:
+            why = json.loads(told[18:]); return f'{why["title"]}. {why["text"]}', why
+        except (ValueError, KeyError):
+            pass
+    own = next((l[l.index('reelfx: ') + 8:] for l in reversed(lines) if l.startswith('reelfx: ')), None)
+    body = [l for l in lines[:next((i for i, l in enumerate(lines) if l.startswith('Traceback')), len(lines))] if not l.startswith(('[reelfx] $', 'reelfx: '))]
+    said = next((l for l in reversed(body) if not l.startswith('[reelfx]') and re.search(r'requires|error|cannot|could not|not found|no space|denied|failed|killed', l, re.I)), '')      # what the tool itself said
+    last = next((l for l in reversed(lines) if 'Error' in l), lines[-1] if lines else '')
+    err = own or ('A step of this edit stopped before it was done.' if 'CalledProcessError' in last or not last else last[-300:])
+    return err, dict(kind='step', title='This edit could not be finished', text=err, detail='\n'.join(x for x in dict.fromkeys([said, *lines[-6:]]) if x)[-900:], retry=True)
 
 
 def skipped(log):
@@ -241,6 +257,8 @@ def update(j, log):
         snd = size.endswith('(sound)')
         j['progress'] = round(80 + pct * 0.12) if snd else round(5 + pct * 0.75)
         j['stage'] = f'Downloading the {"sound" if snd else "video"} · {pct}% of {size.replace("(sound)", "").strip()}'
+    if txt.rstrip().endswith('node: getting it (50 MB, only this once)'):
+        j['stage'] = 'Getting Node.js, which draws the video, only this once'
     sm = re.findall(r'speech model: (\d+)% of ([\d.]+ GB)', txt)
     if txt.rstrip().endswith('speech program: downloading it (9 MB, only this once)'):
         j['stage'] = 'Getting the speech program, only this once'
@@ -988,8 +1006,11 @@ class H(BaseHTTPRequestHandler):
                     s = ai_editor.suggest([dict(id=t['id'], name=t['name'], description=t['desc']) for t in TEMPLATES], ws, edl, dur, clips,
                                           prompt=o.get('prompt'), current=o.get('current'), history=o.get('history'), pictures=len(images(pid)), pro=bool(o.get('pro')))
                 except Exception as e:
-                    return self.send_json({'error': str(e)}, 502)
+                    return self.send_json({'error': str(e), 'problem': getattr(e, 'problem', None)}, 502)
                 return self.send_json(s)
+            if p == '/api/model/check':                             # before any long work: does this account have the model?
+                from .. import ai_editor
+                return self.send_json({'problem': ai_editor.check(self.body().get('model'))})
             if p == '/api/made/remove':
                 from .. import maker
                 maker.hide(self.body()['id'])

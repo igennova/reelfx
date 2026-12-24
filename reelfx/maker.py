@@ -551,10 +551,15 @@ def run(job):
 
 
 def main(f):
+    from . import ai_editor
     try:
         with open(f, encoding='utf-8') as fh:
             run(json.load(fh))
     except subprocess.CalledProcessError as e:
-        raise SystemExit(f'reelfx: a step of this edit failed ({" ".join(map(str, e.cmd))[:120]})')
+        what = 'take pictures of your edit' if 'snapshot' in e.cmd else 'draw the animations' if 'render' in e.cmd else 'finish a step'
+        raise SystemExit(f'reelfx: The program that draws the video could not {what}.')
+    except ai_editor.Problem as e:
+        log('problem:', json.dumps(e.problem, ensure_ascii=False))
+        raise SystemExit(f'reelfx: {e}')
     except Exception as e:                                # (what the AI's company answers: no credit, a wrong key, no internet)
         raise SystemExit(f'reelfx: {str(e) or type(e).__name__}')
