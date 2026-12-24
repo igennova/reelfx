@@ -2016,6 +2016,10 @@ async function sendPrompt(text, again) {
       <div class="sum">${esc(S.tpl ? S.tpl.name : s.template)} · ${s.format}${S.words.length ? ' · ' + esc(S.words.join(', ')) : ''}${fx ? ` · ${fx} effect${fx > 1 ? 's' : ''}` : ''} · ${esc(s.provider || '')}${s.model ? ' · ' + esc(s.model) : ''}${r && r.tokens ? ` · ${Math.round(r.tokens / 1000)}k tokens` : ''}</div>
       ${(s.remember || []).map(t => `<div class="sum">I’ll remember: ${esc(t)} <button class="btn sm" data-t="${esc(t)}" onclick="forget(this, this.dataset.t)">Forget</button></div>`).join('')}
       <div class="acts"><button class="btn sm" onclick="previewVideo()">▶ Preview</button><button class="btn sm primary" onclick="exportVideo()">Export</button></div>`;
+    if (s.needs_pro && !pro) {                              // Quick cannot draw it: one click makes it in Pro
+      const b = document.createElement('button'); b.className = 'btn sm primary'; b.textContent = '✦ Make it with Pro'; b.title = 'Draws its own animations. Takes minutes, uses more of your plan or key.';
+      b.onclick = () => { if (S.job || $('sendBtn').disabled) return; b.remove(); setPro(1); sendPrompt(q, {}); }; const a = wait.querySelector('.acts'); a.querySelector('.primary').classList.remove('primary'); a.prepend(b);
+    }
   } catch (e) { const pid = S.project && S.project.id; showProblem(wait, e, () => { if (!S.project || S.project.id !== pid || (S.job && !hearing())) return; wait.remove(); S.pro === pro || setPro(pro); sendPrompt(q, half || {}); }); }
   $('sendBtn').disabled = false; $('chat').scrollTop = 1e9;
 }
