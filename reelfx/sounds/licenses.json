@@ -37,9 +37,9 @@
  },
  "glitch.mp3": {
   "license": "CC0 1.0",
-  "author": "syn2x-v0",
-  "url": "https://freesound.org/people/syn2x-v0/sounds/2314/",
-  "title": "glitch096.wav"
+  "author": "reelfx",
+  "url": "https://github.com/igennova/reelfx/blob/main/reelfx/sfx.py",
+  "title": "made by glitch() in reelfx/sfx.py"
  },
  "marker-scribble.mp3": {
   "license": "CC0 1.0",

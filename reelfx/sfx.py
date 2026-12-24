@@ -123,15 +123,23 @@ def stamp(d=0.09):
     return _norm(np.tanh(tap + 0.6 * flick), 0.7)
 
 
-def glitch(d=0.5):
-    """A digital stutter: noise and a square buzz chopped into short, uneven pieces."""
-    t = _t(d); g = np.random.default_rng(13); x = np.zeros_like(t); k = 0
-    while k < len(t):
-        n = int(SR * g.uniform(0.015, 0.06)); j = min(k + n, len(t))
-        if g.random() < 0.7:
-            x[k:j] = np.sign(np.sin(2 * np.pi * g.choice([90, 220, 740, 1500]) * t[k:j])) * 0.5 + g.standard_normal(j - k) * 0.35
-        k = j
-    return _norm(_lp(x, 6000) * np.exp(-t * 3), 0.6)
+GLITCH = [(0, .08, 1), (.16, .28, 1), (.28, .68, .74), (.80, .90, .62), (.96, 1.18, .62), (1.27, 1.33, .5), (1.40, 1.62, .45)]      # from, to, how loud
+
+
+def glitch(d=1.65):
+    """Digital static, bright and sharp, cut in and out: two hits, a long tear, then smaller ones. Every 20 ms it is another noise."""
+    t = _t(d); g = np.random.default_rng(29); x = np.zeros_like(t); n = int(SR * .02)
+    for k in range(0, len(t), n):
+        m = min(n, len(t) - k); u = t[k:k + m]
+        held = np.repeat(g.standard_normal(m // 2 + 1), int(g.choice([2, 3, 4, 7])))[:m]                        # broken samples
+        tone = np.sign(np.sin(2 * np.pi * g.choice([1350, 2450, 3700, 4900, 5100, 8300, 10400]) * u)) * g.choice([0, .5, .9])
+        y = held + tone * g.uniform(.4, 1, m) + np.diff(g.standard_normal(m + 1)) * g.uniform(.2, .8)
+        F = np.fft.rfft(y); f = np.fft.rfftfreq(m, 1 / SR); F *= np.clip(f / 1500, 0, 1) ** 1.5; y = np.fft.irfft(F, m)      # no hum below
+        x[k:k + m] = y / (np.sqrt((y ** 2).mean()) + 1e-9) * g.uniform(.8, 1.15)
+    gate = np.zeros_like(t)
+    for a, z, v in GLITCH:
+        gate = np.maximum(gate, v * np.clip(np.minimum((t - a) / .002, (z - t) / .004), 0, 1))
+    return np.tanh(x * gate * .42) * .9
 
 
 ALL = dict(glitch=glitch, whoosh=whoosh, pop=pop, punch=punch, riser=riser, boom=boom, shimmer=shimmer, click=click, tick=tick, snip=snip, paper=paper, stamp=stamp)
@@ -149,10 +157,11 @@ def write_all(assets):
     d = os.path.join(assets, 'sfx'); os.makedirs(d, exist_ok=True)
     out = {}
     for name, fn in ALL.items():
-        real = os.path.join(SOUNDS_DIR, BUNDLED.get(name, '-'))
-        if os.environ.get('REELFX_SYNTH_SFX') != '1' and os.path.exists(real):
+        mine = os.path.join(os.path.expanduser('~/.reelfx/sounds'), f'{name}.mp3')          # your own version of a built-in sound
+        real = mine if os.path.exists(mine) else os.path.join(SOUNDS_DIR, BUNDLED.get(name, '-'))
+        if (os.environ.get('REELFX_SYNTH_SFX') != '1' or real == mine) and os.path.exists(real):
             p = os.path.join(d, f'{name}.mp3')
-            if not os.path.exists(p):
+            if not os.path.exists(p) or os.path.getsize(p) != os.path.getsize(real):       # (changed since this edit was first built)
                 shutil.copy(real, p)
             out[name] = f'assets/sfx/{name}.mp3'
             continue
