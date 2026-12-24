@@ -186,6 +186,8 @@ def _run(j, args, log, after, env):
                 res = after()
                 if isinstance(res, dict) and skipped(log):
                     res['skipped'] = skipped(log)
+                if isinstance(res, dict) and left_out(log):
+                    res['left'] = left_out(log)
                 j['result'] = res                          # before 'done': the page reads the result as soon as it sees that
             j.update(status='done', progress=100, stage='Done')
         except Exception as e:
@@ -200,6 +202,12 @@ def skipped(log):
     """The overlays a finished build left out because the library has none (over.from_library logs them): ['glitch', ...]."""
     with open(log, encoding='utf-8', errors='ignore') as f:
         return list(dict.fromkeys(re.findall(r"effects: no overlay for (?:'|\")(.+?)(?:'|\") in the library", f.read())))
+
+
+def left_out(log):
+    """Your own effects a finished build could not draw, with the reason: ['the hook: ...', ...]."""
+    with open(log, encoding='utf-8', errors='ignore') as f:
+        return list(dict.fromkeys(x.strip()[:220] for x in re.findall(r'effects: left out (.+)', f.read())))
 
 
 def ffprobe_broken():

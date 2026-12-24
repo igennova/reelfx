@@ -634,9 +634,10 @@
       </div>
     </div>
     <div id="paneHook" class="scroll" style="display:none">
-      <div class="target">A hook opens your video, then the template carries on. <b>Click one, or drag it onto the timeline.</b> It always goes to the start.</div>
+      <div class="target">A hook opens your video, then your video or template carries on. <b>Click one, or drag it onto the timeline.</b> It always goes to the start.</div>
       <div class="fxsec">
         <div class="label">Hooks</div><div class="shgrid" id="hookList"></div>
+        <div id="hookAfter" style="display:none"><div class="label">After the hook</div><div class="seg" id="hookRest"></div></div>
         <div class="label">Big words</div><input type="text" id="hookText" maxlength="40" placeholder="Empty: the first strong words you say" onchange="setHook({ text:this.value.replace(/\s+/g, ' ').trim() })">
         <div class="label">Colour</div><div class="dots" id="hookDots" role="group" aria-label="Hook colour"></div>
         <div class="label">Sound</div><div class="seg" id="hookSound"></div>
@@ -786,6 +787,7 @@ function renderCats() {
 function setCat(c) { S.cat = c; renderCats(); }
 function selectTpl(id) {
   S.tpl = S.templates.find(t => t.id === id); if (!S.tpl) return;
+  if (S.hookOnly) { S.hookOnly = false; $('capSw').classList.add('on'); }      // the captions were only off for a hook on its own
   document.querySelectorAll('.tcard').forEach(c => c.classList.toggle('sel', c.dataset.id === id));
   $('tplName').textContent = S.tpl.name; $('tplDesc').textContent = S.tpl.desc;
   $('optWords').style.display = S.tpl.opts.includes('words') ? '' : 'none';
@@ -796,7 +798,7 @@ function selectTpl(id) {
   $('optPalette').style.display = S.tpl.opts.includes('palette') ? '' : 'none';
   if (S.tpl.palettes) $('palette').innerHTML = '<option value="">Auto</option>' + S.tpl.palettes.map(p => `<option>${p}</option>`).join('');
   if (S.rowsOf !== id) S.rows = null;
-  drawTl(); setFormat(S.fmtPick || S.tpl.fmt); if (!S.autoTpl && $('bestTpl').value !== id) $('bestTpl').value = id; refresh();
+  drawTl(); setFormat(S.fmtPick || S.tpl.fmt); if (!S.autoTpl && $('bestTpl').value !== id) $('bestTpl').value = id; refresh(); renderHooks();
 }
 function setFormat(v) { S.format = v; document.querySelectorAll('#fmtSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); fitFrame(); }
 function pickFormat(v) {                                 // your choice: it stays when you change the template
@@ -850,7 +852,8 @@ const TOPS = { bold:.72, cinema:.86, creator:.78, studio:.80, signature:.70, sto
 function drawLive() {
   const live = $('live'); if (!live || !S.project) return;
   const showCaps = $('capSw').classList.contains('on') && S.timed.length && (!S.tpl || S.tpl.id === 'custom');
-  $('liveHint').style.display = S.timed.length ? 'none' : '';
+  const hk = !!theHook(), say = hk ? 'Press Preview to see the hook' : 'Live preview · captions appear after Analyze speech';
+  $('liveHint').style.display = S.timed.length && !hk ? 'none' : ''; if ($('liveHint').textContent !== say) $('liveHint').textContent = say;
   if (!showCaps) { live.innerHTML = ''; return; }
   if (LGkey !== S.timed.length) { LG = liveGroups(); LGkey = S.timed.length; }
   const t = $('srcVid').currentTime;
@@ -900,6 +903,7 @@ loadLib('sfx'); loadLib('vfx');                    // so dropped sounds and over
 (function tick() { drawLive(); drawFx(); requestAnimationFrame(tick); })();
 async function previewVideo() {                    // the live edit: built in the background as you change things, played right here
   if (!S.project || !S.tpl) return;
+  if (S.liveLeft) { S.liveSig = null; S.liveLeft = false; }      // something could not be drawn: Preview tries it again
   if (S.liveReady && S.liveSig === liveSig()) { showVid('pv'); return; }
   S.liveAt = 0; S.liveShow = true; liveTick();
 }
@@ -914,31 +918,40 @@ window.addEventListener('resize', () => { if ($('hfp').style.display === 'block'
 function liveLabel(t, busy) { $('vtPvL').textContent = t; $('vtPv').classList.toggle('busy', !!busy); $('vtabs').style.display = ''; $('vtPv').style.display = ''; }
 // a warning from the live preview: it goes away when the next build starts, so it never looks like that one's
 function liveWarn(t) { S.liveSaid = t; setStage(t, 0); }
+const isLong = () => (S.best.length || S.project.duration > 150) && !$('start').value && !$('end').value;
+// the building message over the preview. A new hook gets it at once: the old preview has no hook, and looks like it was not added
+const hookKey = () => { try { const g = exportBody().segments.find(x => x.type === 'hook'); if (!g) return ''; const { t0, t1, ...o } = g; return JSON.stringify([o, (t1 - t0).toFixed(2)]); } catch (e) { return ''; } };
+function cover(name, stage, pct) {
+  S.cover = !!name; $('busy').classList.toggle('on', S.cover && $('hfp').style.display === 'block'); if (!name) return;
+  $('busyT').textContent = 'Building ' + name + '…'; $('busyS').textContent = stage || 'Starting'; $('busyBar').style.width = (pct || 2) + '%';
+}
+function hookWait() { if (!theHook() || !S.tpl || isLong() || hookKey() === S.hookSeen) return; $('vtabs').style.display = ''; $('vtPv').style.display = ''; showVid('pv'); cover('your hook', S.job ? 'Starts when the other job is done' : ''); }
 async function liveTick() {
   if (!S.project || !S.tpl || S.job || S.liveJob) return;
-  if (!S.liveShow && (S.best.length || S.project.duration > 150) && !$('start').value && !$('end').value) return;   // long video: build a clip, not all of it
-  const sig = liveSig(); if (!sig || sig === S.liveSig) return;
+  if (!S.liveShow && isLong()) return;   // long video: build a clip, not all of it
+  const sig = liveSig(); if (!sig) return;
+  if (sig === S.liveSig) { if (S.cover) cover(); return; }      // (you took the hook back before it was built)
   if (sig !== S.livePend) { S.livePend = sig; S.liveAt = Date.now(); if (!S.liveShow) return; }
   if (Date.now() - S.liveAt < 1200 && !S.liveShow) return;   // wait until you stop changing things
   S.liveJob = true; const first = !S.liveReady;
   if (S.liveSaid && $('stage').textContent === S.liveSaid) setStage('', 0); S.liveSaid = null;
   const newShape = !!S.liveSig && JSON.parse(S.liveSig).format !== S.format;
-  const tplName = S.tpl.name + (S.format === S.tpl.fmt && !newShape ? '' : ' in ' + S.format), newTpl = S.liveTpl !== S.tpl.id || newShape;
+  const hook = hookKey(), newHook = !!hook && hook !== S.hookSeen;
+  const tplName = newHook && (S.hookOnly || S.liveTpl === S.tpl.id) ? 'your hook' : S.tpl.name + (S.format === S.tpl.fmt && !newShape ? '' : ' in ' + S.format), newTpl = S.liveTpl !== S.tpl.id || newShape, wait = newTpl || newHook;
   liveLabel(first ? 'Building…' : 'Updating…', true);
-  const busy = (on, stage, pct) => { $('busy').classList.toggle('on', on); if (on) { $('busyT').textContent = 'Building ' + tplName + '…';
-    $('busyS').textContent = stage || 'Starting'; $('busyBar').style.width = (pct || 2) + '%'; } };
-  if (newTpl) { showVid('pv'); busy(true); }
+  const busy = (on, stage, pct) => on ? cover(tplName, stage, pct) : cover();
+  if (wait) { showVid('pv'); busy(true); }
   try {
     const { job } = await api('/api/render', { ...JSON.parse(sig), live:true }); S.liveJob = job;
     if (S.format !== JSON.parse(sig).format) { S.liveDrop = job; api(`/api/job/${job}/cancel`, {}).catch(() => {}); }
     while (true) {
       await new Promise(r => setTimeout(r, 700));
       const j = await api('/api/job/' + job);
-      if (j.status === 'running') { liveLabel(`${j.stage || 'Building'} ${j.progress || 0}%`, true); if (newTpl) busy(true, j.stage, j.progress); continue; }
+      if (j.status === 'running') { liveLabel(`${j.stage || 'Building'} ${j.progress || 0}%`, true); if (wait) busy(true, j.stage, j.progress); continue; }
       if (!S.project || S.project.id !== JSON.parse(sig).id) { if (S.liveDrop === job) S.liveDrop = null; break; }      // another video is open now
       busy(false);
       if (j.status === 'done') {
-        S.liveSig = sig; S.liveReady = true; S.liveTpl = JSON.parse(sig).template; S.rows = j.result.rows; S.rowsOf = S.liveTpl; drawTl(); $('hfp').setAttribute('src', j.result.page); liveLabel('Preview', false); setTimeout(() => { sayLost(); const s = skipNote(j.result.skipped); if (s) liveWarn(s); }, 0);
+        S.liveSig = sig; S.hookSeen = hook; S.liveReady = true; S.liveTpl = JSON.parse(sig).template; S.rows = j.result.rows; S.rowsOf = S.liveTpl; drawTl(); $('hfp').setAttribute('src', j.result.page); liveLabel('Preview', false); setTimeout(() => { sayLost(); const s = notIn(j.result); if (s) liveWarn(s); }, 0); S.liveLeft = !!(j.result.left || []).length;
         if (newTpl && S.focusT == null) S.focusT = 0.6;          // a new template: play it from the start
         if (first || S.liveShow || S.focusT != null) {
           showVid('pv'); setStage('Live preview ready. Change anything and it updates; Export renders the MP4.', 0);
@@ -957,7 +970,7 @@ async function liveTick() {
 }
 setInterval(liveTick, 500);
 document.querySelectorAll('#fmtSeg button').forEach(b => b.onclick = () => pickFormat(b.dataset.v));
-['capSw','smartSw','voiceSw','cutSw'].forEach(id => $(id).onclick = () => { $(id).classList.toggle('on'); drawTl(); });
+['capSw','smartSw','voiceSw','cutSw'].forEach(id => $(id).onclick = () => { $(id).classList.toggle('on'); if (id === 'capSw') { S.hookOnly = false; renderHooks(); } drawTl(); });
 
 let FXPREV = new Set();
 const FXS = {};                                         // effect card key -> the segment it adds
@@ -988,8 +1001,17 @@ function renderHooks() {
   $('hookDots').innerHTML = Object.entries(HOOK_COLORS).map(([c, css]) => `<button class="${h.color === c ? 'on' : ''}" title="${c}" aria-label="${c}" aria-pressed="${h.color === c}" style="background:${css}" onclick="setHook({ color:'${c}' })"></button>`).join('');
   $('hookSound').innerHTML = HOOK_SOUNDS.map(([v, nm]) => `<button class="${h.sound === v ? 'on' : ''}" aria-pressed="${h.sound === v}" onclick="setHook({ sound:'${v}' })">${nm}</button>`).join('');
   if (document.activeElement !== $('hookText')) $('hookText').value = h.text || '';
+  const alone = !!S.tpl && S.tpl.id === 'custom' && !$('capSw').classList.contains('on'), was = alone ? S.templates.find(t => t.id === S.hookWas) : S.tpl;
+  $('hookAfter').style.display = theHook() && S.tpl ? '' : 'none';
+  $('hookRest').innerHTML = [[true, 'Just my video'], [false, was && was.id !== 'custom' ? was.name : 'Captions']].map(([v, nm]) => `<button class="${alone === v ? 'on' : ''}" aria-pressed="${alone === v}" onclick="hookAlone(${v})">${esc(nm)}</button>`).join('');
 }
-function setHook(o) { const g = theHook(); Object.assign(S.hook, o); if (g) { snap(); Object.assign(g, o); S.focusT = g.t0; setStage('Changed. The preview updates with it.'); renderSegs(); drawTl(); } else renderHooks(); }
+// what comes after the hook: your video as it is, or the template (and captions) you had
+function hookAlone(on) {
+  if (on) { if (S.tpl && S.tpl.id !== 'custom') S.hookWas = S.tpl.id; selectTpl('custom'); $('capSw').classList.remove('on'); S.hookOnly = true; }
+  else { selectTpl(S.hookWas || 'custom'); $('capSw').classList.add('on'); S.hookWas = null; }
+  renderHooks(); drawTl();
+}
+function setHook(o) { const g = theHook(); Object.assign(S.hook, o); if (g) { snap(); Object.assign(g, o); S.focusT = g.t0; setStage('Changed. The preview updates with it.'); renderSegs(); drawTl(); hookWait(); } else renderHooks(); }
 function addHook(id) { if (!S.project) return; const { len, ...g } = FXS['hook_' + id]; addSeg(g, [0, len]); }
 function pinHook() {                                     // the hook sits where the edit starts, also after you trim
   const g = theHook(); if (!g) return; const lo = vidEnds()[0], len = Math.min(Math.max(g.t1 - g.t0, 1.4), 3.5, dur()); g.t0 = +lo.toFixed(2); g.t1 = +(lo + len).toFixed(2);
@@ -1010,7 +1032,7 @@ const range = () => S.sel ? S.sel : [0, dur()];
 const TOP = new Set(['hook','zoom','shake','bw','title','sfx','overlay','glitch','flash','confetti','made','pic']);
 const fits = (type) => !!S.tpl && (S.tpl.id === 'custom' || TOP.has(type));
 function withFx(type, label, go) {                       // never drop somebody's template without asking
-  if (!S.tpl) selectTpl('custom');
+  if (!S.tpl) type === 'hook' ? hookAlone(true) : selectTpl('custom');      // a hook on its own is only the hook: no captions you did not ask for
   if (fits(type)) { go(); return; }
   const nm = S.tpl.name;
   $('swT').textContent = `${label} does not work with ${nm}`;
@@ -1023,13 +1045,15 @@ function addText(style) {
   if (!S.project) return;
   const nm = TEXT.find(t => t[0] === style)[1];
   withFx('text', nm + ' captions', () => {
-  if (!S.sel) { S.baseCap = style; $('baseCap').textContent = 'Captions: ' + nm; }
+  if (!S.sel) { S.baseCap = style; $('baseCap').textContent = 'Captions: ' + nm; $('capSw').classList.add('on'); S.hookOnly = false; renderHooks(); }
   else addSeg({type:'text', style, label:nm});
   drawTl(); });
 }
 function addTitle() { const v = $('titleIn').value.trim(); if (!v || !S.project) return; addSeg({type:'title', text:v, ...($('titleSt').value ? { style:$('titleSt').value } : {}), label:'“' + v + '”'}, S.sel || [0, Math.min(2.5, dur())]); $('titleIn').value = ''; }
 function addSeg(seg, r) { if (!S.project) return; const [a, b] = r || range();
-  withFx(seg.type, seg.label, () => { snap(); if (seg.type === 'hook') S.segs = S.segs.filter(g => g.type !== 'hook'); S.segs.push({...seg, t0:+a.toFixed(2), t1:+b.toFixed(2)}); S.act = S.segs.length - 1; S.rw = null; S.focusT = +a; renderSegs(); drawTl(); }); }
+  withFx(seg.type, seg.label, () => { snap(); if (seg.type === 'hook') S.segs = S.segs.filter(g => g.type !== 'hook'); S.segs.push({...seg, t0:+a.toFixed(2), t1:+b.toFixed(2)}); S.act = S.segs.length - 1; S.rw = null; S.focusT = +a; renderSegs(); drawTl();
+    if (seg.type === 'hook') hookWait();
+    if (seg.type === 'hook' && isLong()) setStage('Hook added. Your video is long, so it does not preview by itself: press Preview, or trim it first.', 0); }); }
 function delSeg(i) { snap(); S.segs.splice(i, 1); S.act = null; renderSegs(); drawTl(); }
 function renderSegs() {
   pinHook(); renderHooks();
@@ -1117,6 +1141,8 @@ function placeRow(k, r, a, b) {                          // where it can land: n
 }
 // overlays the build left out, because the library has none: they are on your timeline, but not in the video
 const skipNote = (names) => names && names.length ? `⚠ Not in the video: ${names.join(', ')} (no such overlay in your library). To download one: ${names.map(n => `reelfx assets fetch "${n}" --kind vfx`).join('; ')}` : '';
+// your own effects that could not be drawn (the hook, or one the AI made), and why; then the overlays above
+const notIn = (r) => [...(r.left || []).map(x => `⚠ Not in the video: ${x.replace(/[.:\s]+$/, '')}. Check your internet, then press Preview to try again.`), skipNote(r.skipped)].filter(Boolean).join(' ');
 function sayLost() {                                     // after a trim a template can pick other words: say so when one you changed went with it
   const l = S.rows ? myRows('words').filter(e => !e.gone && !(S.rows.words || []).some(r => r[4] && sameRow(e, r[4]))).map(e => e.text || e.was) : [], k = l.join(', ');
   if (k && k !== S.lost) setStage(`${S.tpl.name} no longer uses ${k} in this cut.` + (S.undo.length ? ' Undo brings it back.' : ''), 0); S.lost = k;
@@ -1512,7 +1538,7 @@ function newVideo() {
 }
 function dropLive() {                                    // a preview still being made is for a video that is no longer open
   if (S.liveJob && S.liveJob !== true) { S.liveDrop = S.liveJob; api(`/api/job/${S.liveJob}/cancel`, {}).catch(() => {}); }
-  Object.assign(S, { liveReady:false, liveTpl:null, liveSig:null, livePend:null, focusT:null }); $('busy').classList.remove('on');
+  Object.assign(S, { liveReady:false, liveTpl:null, liveSig:null, livePend:null, focusT:null, hookSeen:'' }); cover();
 }
 function closeVideo() {
   dropLive(); noUndo(); showVid('src'); $('srcVid').pause(); $('srcVid').removeAttribute('src'); $('srcVid').load();
@@ -1684,7 +1710,7 @@ async function joinClips() {
 }
 function showVid(w) {
   $('frame').style.display = w === 'src' ? '' : 'none'; $('pvVid').style.display = 'none'; $('outVid').style.display = w === 'out' ? '' : 'none';
-  $('hfp').style.display = w === 'pv' ? 'block' : 'none'; if (w === 'pv') fitPlayer(); else try { $('hfp').pause(); } catch (e) {}
+  $('hfp').style.display = w === 'pv' ? 'block' : 'none'; $('busy').classList.toggle('on', w === 'pv' && !!S.cover); if (w === 'pv') fitPlayer(); else try { $('hfp').pause(); } catch (e) {}
   $('playBtn').style.display = $('muteBtn').style.display = w === 'out' ? 'none' : '';
   [['src','vtSrc'],['pv','vtPv'],['out','vtOut']].forEach(([k, id]) => $(id).classList.toggle('on', k === w));
   if (w !== 'src') $('srcVid').pause(); if (w !== 'out') $('outVid').pause();
@@ -1701,7 +1727,8 @@ async function upload(file) {
 }
 function loadProject(j, name) {
   {
-    dropLive(); noUndo(); ['addBtn', 'picBtn', 'newBtn'].forEach(k => $(k).style.display = ''); const np = (j.parts || []).length; $('clipsBtn').style.display = np > 1 ? '' : 'none'; $('clipsBtn').textContent = `Clips · ${np}`;
+    if (S.hookOnly) { S.hookOnly = false; S.tpl = null; $('capSw').classList.add('on'); document.querySelectorAll('.tcard').forEach(c => c.classList.remove('sel')); }
+    S.hookWas = null; S.liveLeft = false; dropLive(); noUndo(); ['addBtn', 'picBtn', 'newBtn'].forEach(k => $(k).style.display = ''); const np = (j.parts || []).length; $('clipsBtn').style.display = np > 1 ? '' : 'none'; $('clipsBtn').textContent = `Clips · ${np}`;
     Object.assign(S, { rows:null, rowsOf:null, project:j, analyzed:false, analyzing:null, history:[], words:[], segs:[], sel:null, act:null, rw:null, cp:null, mine:{}, drop:[], keep:[], timed:[], pics:[], cards:[], fmtPick:null, srt:null }); srtHint(); renderPics();
     $('empty').style.display = 'none'; $('player').style.display = ''; $('vtabs').style.display = ''; $('vtPv').style.display = 'none'; $('vtOut').style.display = 'none'; showVid('src');
     $('srcVid').src = j.url; $('pvStrip').innerHTML = ''; setTimeout(fitFrame, 30); $('projName').textContent = name; $('meta').textContent = `${j.w}×${j.h} · ${j.duration.toFixed(1)}s`;
@@ -1795,7 +1822,7 @@ async function exportShorts() {
   if (S.liveJob && S.liveJob !== true) { S.liveDrop = S.liveJob; try { await api(`/api/job/${S.liveJob}/cancel`, {}); } catch (e) {} }
   const todo = ks.map(k => S.best[k]), pid = S.project.id;  // these clips of this video with these settings, whatever is opened meanwhile
   const asks = todo.map((c, i) => ({ ...exportBody(), start:c.start, end:c.end, clip:ks[i] + 1, words:clipWords(c), segments:clipSegs(c),
-    ...(auto ? { mine:S.mine[c.template] || null, template:c.template, hook:null, card:null, palette:null } : {}) }));
+    ...(auto ? { mine:S.mine[c.template] || null, template:c.template, hook:null, card:null, palette:null, ...(S.hookOnly ? { captions:true } : {}) } : {}) }));
   S.batch = true; S.stopAll = false; let ok = 0; const skipped = new Set();
   todo.forEach(c => Object.assign(c, { status:'Waiting…', video:null })); renderBest();
   for (const [i, c] of todo.entries()) {
@@ -2001,7 +2028,7 @@ function exportBody() {
   return { id:S.project.id, template:S.tpl.id, format:S.format, lang:$('lang').value, grade:$('grade').value, words:S.words, ...trim(),
     captions:$('capSw').classList.contains('on'), smart:$('smartSw').classList.contains('on'), clean_voice:$('voiceSw').classList.contains('on'), srt:S.srtRev || 0,
     hook:$('hook').value || null, card:$('card').value || null, palette:$('palette').value || null, music:$('music').value || null, cards:S.cards, images:S.pics.map(p => p.name),
-    captions_style:S.baseCap, segments:S.segs.map(({label, ...g}) => g), ...(S.drop.length ? { drop:S.drop } : {}), ...(S.keep.length ? { keep:S.keep } : {}), ...(myRows('words').length || myRows('sounds').length ? { mine:S.mine[S.tpl.id] } : {}), cut:$('cutSw').classList.contains('on'), fixes:S.fixRev || 0 };
+    captions_style:S.baseCap, segments:S.segs.map(({label, ...g}) => g.type === 'hook' && !$('capSw').classList.contains('on') ? { ...g, captions:false } : g), ...(S.drop.length ? { drop:S.drop } : {}), ...(S.keep.length ? { keep:S.keep } : {}), ...(myRows('words').length || myRows('sounds').length ? { mine:S.mine[S.tpl.id] } : {}), cut:$('cutSw').classList.contains('on'), fixes:S.fixRev || 0 };
 }
 // ---- your pictures (Gallery: behind you, Room: on the tiles): kept in this project
 function renderPics() {
@@ -2040,7 +2067,7 @@ async function exportVideo() {
       $('outVid').src = res.video + '?t=' + Date.now(); $('dl').href = res.video; outSrt(res.srt); $('vtabs').style.display = ''; $('vtOut').style.display = ''; showVid('out');
       $('snapBox').style.display = (res.snapshots || []).length ? '' : 'none';
       $('snaps').innerHTML = (res.snapshots || []).map(s => `<img src="${s}">`).join('');
-      setStage(['Done. Your edit is ready.', skipNote(res.skipped)].filter(Boolean).join(' '), 100);
+      setStage(['Done. Your edit is ready.', notIn(res)].filter(Boolean).join(' '), 100); if ((res.left || []).length) S.liveLeft = true;
     });
   } catch (e) { setStage('⚠ ' + e.message, 0); }
 }
