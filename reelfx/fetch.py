@@ -22,7 +22,7 @@ def is_url(s):
 
 
 OWN = os.path.expanduser('~/.reelfx/yt-dlp')               # reelfx's own copy, one folder per version it fetched
-HOPELESS = re.compile(r'(?i)private video|video unavailable|has been removed|unsupported url|not a valid url|failed to establish|sign in(?!.*bot)|log ?in|members-only|no such file|404')
+HOPELESS = re.compile(r'(?i)private video|video unavailable|has been removed|unsupported url|not a valid url|failed to establish|sign in(?!.*bot)|log ?in|members-only|no such file|404|does not pass filter')
 
 
 def own_copy():
@@ -85,11 +85,11 @@ def _mb(n):
     return f'{n / 1e6:.0f} MB' if n >= 1e6 else f'{n / 1e3:.0f} KB'
 
 
-def _attempt(cmd, url, dest):
+def _attempt(cmd, url, dest, res=1080, longest=None):
     """Run yt-dlp once -> (path, title, replay graph). RuntimeError with its reason when it fails."""
     # --print makes yt-dlp quiet; --progress keeps the progress lines
     args = cmd + ['--no-playlist', '--newline', '--progress', '--no-colors', '--restrict-filenames', '--no-mtime',
-                  '-f', 'bv*+ba/b', '-S', 'res:1080,ext:mp4:m4a,vcodec:h264', '--merge-output-format', 'mp4',
+                  '-f', 'bv*+ba/b', '-S', f'res:{res},ext:mp4:m4a,vcodec:h264', *(['--match-filters', f'duration<?{longest}'] if longest else []), '--merge-output-format', 'mp4',
                   '-o', os.path.join(dest.replace('%', '%%'), '%(title).60B-%(id)s.%(ext)s'),
                   '--progress-template', 'download:[fetch] %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s',
                   '--print', 'after_move:[path] %(filepath)s', '--print', 'before_dl:[title] %(title)s',
@@ -129,7 +129,7 @@ def _attempt(cmd, url, dest):
     return path, title, heat
 
 
-def download(url, dest):
+def download(url, dest, res=1080, longest=None):
     """Download one link into the folder dest -> the MP4's path. Progress goes to stderr as `fetch: ...` lines."""
     if not is_url(url):
         raise SystemExit(f'reelfx fetch: not an http(s) link: {url!r}')
@@ -138,13 +138,13 @@ def download(url, dest):
     os.makedirs(dest, exist_ok=True)
     log(f'fetch: looking up {url}')
     try:
-        path, title, heat = _attempt(cmd, url, dest)
+        path, title, heat = _attempt(cmd, url, dest, res, longest)
     except RuntimeError as e:
         if HOPELESS.search(str(e)) or not can_refresh():
             raise SystemExit(f'reelfx fetch: could not download that link ({e})')
         log(f'fetch: that did not work ({e}); trying again with the newest downloader')
         try:
-            path, title, heat = _attempt(setup(), url, dest)
+            path, title, heat = _attempt(setup(), url, dest, res, longest)
         except RuntimeError as e2:
             raise SystemExit(f'reelfx fetch: could not download that link ({e2})')
     try:
