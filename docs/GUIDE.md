@@ -53,6 +53,7 @@ The effects:
 **Hooks tab:** a ready-made opening for the first two seconds, on any template. Click it or drag it onto the timeline: it always goes to the start, and the template carries on after it.
 - **Appear:** your own room, dark and empty. A glow starts at your face and burns outwards until you are there. The first strong words you say land behind your head and in front of you in 3D metal; the rest of the line is said small below.
 - Change the big words, the colour and the sound (Glitch, Whoosh, Boom or Off) in the tab. Drag the end of its block to make it 1.4 to 3.5 seconds long.
+- Want another glitch? Save yours as `~/.reelfx/sounds/glitch.mp3` and every glitch in reelfx uses it.
 - It works best when you start talking at once, alone in the picture, with a camera that stands still. With nobody in the picture, the whole picture burns in.
 - In a terminal: `reelfx float clip.mp4 --hook-style appear --hook-words "CRAZY HOOKS" --hook-color blue --hook-sound none`. In `over.json` or `edits.json`: `{"type": "hook", "style": "appear", "t0": 0, "t1": 2.2, "text": "", "color": "red", "sound": "glitch"}`.
 

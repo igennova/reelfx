@@ -1,8 +1,10 @@
 # Bundled sounds
 
-Every file here is **CC0 1.0** (public domain) from [Freesound](https://freesound.org), so it can ship with reelfx.
+Every file here is **CC0 1.0** (public domain) from [Freesound](https://freesound.org) or made by reelfx, so it can ship with reelfx.
 They are trimmed and loudness-matched. They are the fallback: sounds in your own library (`reelfx library add DIR`) are used first,
 and the synthesised sounds in `reelfx/sfx.py` only when nothing here fits.
+
+To use your own version of a built-in sound everywhere, save it as `~/.reelfx/sounds/<name>.mp3` (glitch, whoosh, pop, punch, riser, boom, shimmer, click, tick, snip, paper, stamp).
 
 | file | use | source |
 |---|---|---|
@@ -12,7 +14,7 @@ and the synthesised sounds in `reelfx/sfx.py` only when nothing here fits.
 | cinematic-impact.mp3 | cinematic impact hit big reveal | [Big impact.wav](https://freesound.org/people/AudioPapkin/sounds/430977/) by AudioPapkin, CC0 |
 | coin-drop.mp3 | coin drop money | [Real Coin Drop](https://freesound.org/people/Rocotilos/sounds/343462/) by Rocotilos, CC0 |
 | glass-break.mp3 | glass break shatter | [Breaking Glass #1.wav](https://freesound.org/people/abstraktgeneriert/sounds/233607/) by abstraktgeneriert, CC0 |
-| glitch.mp3 | glitch digital error | [glitch096.wav](https://freesound.org/people/syn2x-v0/sounds/2314/) by syn2x-v0, CC0 |
+| glitch.mp3 | glitch digital error static | made by reelfx (`glitch()` in `reelfx/sfx.py`), CC0 |
 | marker-scribble.mp3 | marker scribble pen draw | [Scribble](https://freesound.org/people/Tomoyo%20Ichijouji/sounds/211247/) by Tomoyo Ichijouji, CC0 |
 | mouse-click.mp3 | mouse click | [Normal click](https://freesound.org/people/Breviceps/sounds/448086/) by Breviceps, CC0 |
 | paper-slide.mp3 | paper slide flip | [PaperSlide.wav](https://freesound.org/people/eyesonlegs/sounds/464302/) by eyesonlegs, CC0 |
