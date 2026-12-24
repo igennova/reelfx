@@ -123,23 +123,24 @@ def stamp(d=0.09):
     return _norm(np.tanh(tap + 0.6 * flick), 0.7)
 
 
-GLITCH = [(0, .08, 1), (.16, .28, 1), (.28, .68, .74), (.80, .90, .62), (.96, 1.18, .62), (1.27, 1.33, .5), (1.40, 1.62, .45)]      # from, to, how loud
+GLITCH = [(0, .084, 1), (.12, .156, .8), (.19, .325, 1), (.35, .40, .8), (.42, .505, .9), (.54, .565, .7), (.59, .745, .75),
+          (.88, .98, .5), (1.04, 1.20, .5), (1.32, 1.37, .4), (1.42, 1.60, .4)]      # from, to, how loud
 
 
 def glitch(d=1.65):
-    """Digital static, bright and sharp, cut in and out: two hits, a long tear, then smaller ones. Every 20 ms it is another noise."""
-    t = _t(d); g = np.random.default_rng(29); x = np.zeros_like(t); n = int(SR * .02)
+    """A machine breaking up: buzz, broken samples and static cut in and out, with a low drop under it. Every 36 ms it is another tone."""
+    t = _t(d); g = np.random.default_rng(5); x = np.zeros_like(t); n = int(SR * .036)
     for k in range(0, len(t), n):
-        m = min(n, len(t) - k); u = t[k:k + m]
-        held = np.repeat(g.standard_normal(m // 2 + 1), int(g.choice([2, 3, 4, 7])))[:m]                        # broken samples
-        tone = np.sign(np.sin(2 * np.pi * g.choice([1350, 2450, 3700, 4900, 5100, 8300, 10400]) * u)) * g.choice([0, .5, .9])
-        y = held + tone * g.uniform(.4, 1, m) + np.diff(g.standard_normal(m + 1)) * g.uniform(.2, .8)
-        F = np.fft.rfft(y); f = np.fft.rfftfreq(m, 1 / SR); F *= np.clip(f / 1500, 0, 1) ** 1.5; y = np.fft.irfft(F, m)      # no hum below
-        x[k:k + m] = y / (np.sqrt((y ** 2).mean()) + 1e-9) * g.uniform(.8, 1.15)
+        u = t[k:k + n]; f, r = g.choice([82, 110, 110, 165]), int(g.choice([3, 5, 8, 12]))
+        ring = np.sin(2 * np.pi * f * u) * np.sign(np.sin(2 * np.pi * g.choice([620, 930, 1400, 2100, 3100]) * u))
+        x[k:k + n] = (2 * (u * f % 1) - 1) * .6 + ring * g.uniform(.4, .9) + np.repeat(g.standard_normal(len(u) // r + 1), r)[:len(u)] * g.uniform(.25, .6)
+    F = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR)
+    x = np.fft.irfft(F / np.sqrt((1 + (60 / np.maximum(f, 1)) ** 4) * (1 + (f / 9000) ** 4)), len(x))
     gate = np.zeros_like(t)
     for a, z, v in GLITCH:
-        gate = np.maximum(gate, v * np.clip(np.minimum((t - a) / .002, (z - t) / .004), 0, 1))
-    return np.tanh(x * gate * .42) * .9
+        gate = np.maximum(gate, v * np.clip(np.minimum((t - a) / .002, (z - t) / .008), 0, 1))
+    drop = np.sin(2 * np.pi * np.cumsum(120 * np.exp(-t * 4) + 38) / SR) * np.clip(t / .01, 0, 1) * np.exp(-t * 2.6) * .35
+    return np.tanh(x * 1.3) * gate * .42 + drop
 
 
 ALL = dict(glitch=glitch, whoosh=whoosh, pop=pop, punch=punch, riser=riser, boom=boom, shimmer=shimmer, click=click, tick=tick, snip=snip, paper=paper, stamp=stamp)
