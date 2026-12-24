@@ -338,6 +338,6 @@ def put(work, page, effects, words, W, H, dur, snd):
     hit = 'assets/sfx/cinematic-impact.mp3'
     if not os.path.exists(f'{work}/{hit}'):
         os.makedirs(f'{work}/assets/sfx', exist_ok=True); shutil.copy(f'{PKG}/sounds/cinematic-impact.mp3', f'{work}/{hit}')
-    loud = dict(glitch=2.2, whoosh=2.0, boom=1.2)[h['sound']]      # measured: about 5 dB under a normal voice, or nobody hears them
-    sounds = [(0.06, snd[h['sound']], 0.78, loud)] + [(t + .1, hit, 1.2, 0.8) for t in lands[-1:]]
+    loud = dict(glitch=2.2, whoosh=2.0, boom=1.2)[h['sound']]      # measured: well under a normal voice, or nobody hears them
+    sounds = [(0.06, snd[h['sound']], 0.68, loud)] + [(t + .1, hit, 1.2, 0.6) for t in lands[-1:]]
     return page, body, js, sounds

@@ -123,13 +123,13 @@ def stamp(d=0.09):
     return _norm(np.tanh(tap + 0.6 * flick), 0.7)
 
 
-GLITCH = [(0, .084, 1), (.12, .156, .8), (.19, .325, 1), (.35, .40, .8), (.42, .505, .9), (.54, .565, .7), (.59, .745, .75),
+GLITCH = [(0, .07, 1), (.10, .13, .8), (.16, .27, 1), (.29, .33, .8), (.35, .42, .9), (.45, .47, .7), (.49, .62, .75),
           (.88, .98, .5), (1.04, 1.20, .5), (1.32, 1.37, .4), (1.42, 1.60, .4)]      # from, to, how loud
 
 
 def glitch(d=1.65):
-    """A machine breaking up: buzz, broken samples and static cut in and out, with a low drop under it. Every 36 ms it is another tone."""
-    t = _t(d); g = np.random.default_rng(5); x = np.zeros_like(t); n = int(SR * .036)
+    """A machine breaking up: buzz, broken samples and static cut in and out, with a low drop under it. Every 30 ms it is another tone."""
+    t = _t(d); g = np.random.default_rng(5); x = np.zeros_like(t); n = int(SR * .03)
     for k in range(0, len(t), n):
         u = t[k:k + n]; f, r = g.choice([82, 110, 110, 165]), int(g.choice([3, 5, 8, 12]))
         ring = np.sin(2 * np.pi * f * u) * np.sign(np.sin(2 * np.pi * g.choice([620, 930, 1400, 2100, 3100]) * u))
@@ -139,8 +139,8 @@ def glitch(d=1.65):
     gate = np.zeros_like(t)
     for a, z, v in GLITCH:
         gate = np.maximum(gate, v * np.clip(np.minimum((t - a) / .002, (z - t) / .008), 0, 1))
-    drop = np.sin(2 * np.pi * np.cumsum(120 * np.exp(-t * 4) + 38) / SR) * np.clip(t / .01, 0, 1) * np.exp(-t * 2.6) * .35
-    return np.tanh(x * 1.3) * gate * .42 + drop
+    drop = np.sin(2 * np.pi * np.cumsum(120 * np.exp(-t * 5) + 38) / SR) * np.clip(t / .01, 0, 1) * np.exp(-t * 3) * .35
+    return (np.tanh(x * 1.3) * gate * .42 + drop) * .55
 
 
 ALL = dict(glitch=glitch, whoosh=whoosh, pop=pop, punch=punch, riser=riser, boom=boom, shimmer=shimmer, click=click, tick=tick, snip=snip, paper=paper, stamp=stamp)
@@ -154,7 +154,7 @@ SOUNDS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sounds')
 
 def write_all(assets):
     """-> {name: path inside the project}. A bundled CC0 recording when there is one, else the synthesised sound."""
-    import shutil
+    import filecmp, shutil
     d = os.path.join(assets, 'sfx'); os.makedirs(d, exist_ok=True)
     out = {}
     for name, fn in ALL.items():
@@ -162,7 +162,7 @@ def write_all(assets):
         real = mine if os.path.exists(mine) else os.path.join(SOUNDS_DIR, BUNDLED.get(name, '-'))
         if (os.environ.get('REELFX_SYNTH_SFX') != '1' or real == mine) and os.path.exists(real):
             p = os.path.join(d, f'{name}.mp3')
-            if not os.path.exists(p) or os.path.getsize(p) != os.path.getsize(real):       # (changed since this edit was first built)
+            if not os.path.exists(p) or not filecmp.cmp(p, real, shallow=False):       # (changed since this edit was first built)
                 shutil.copy(real, p)
             out[name] = f'assets/sfx/{name}.mp3'
             continue
