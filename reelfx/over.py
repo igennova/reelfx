@@ -9,7 +9,7 @@ import hashlib, html, json, os, random, re, shutil, subprocess, unicodedata
 from . import project, sfx as SFX, library
 from .util import log
 
-TOP = ('zoom', 'shake', 'bw', 'title', 'sfx', 'overlay', 'glitch', 'flash', 'confetti', 'made', 'pic')
+TOP = ('zoom', 'shake', 'bw', 'title', 'sfx', 'overlay', 'glitch', 'flash', 'confetti', 'made', 'pic', 'hook')
 DRAWN = ('glitch', 'flash', 'confetti', 'leak', 'lines', 'pic')          # drawn by code, over the finished page
 CONFETTI = ['#ff3b5c', '#ffc531', '#2ec4ff', '#3ddc84', '#a56bff', '#ffffff']
 ROOT = re.compile(r'(<div id="root"[^>]*>\n)')
@@ -225,6 +225,9 @@ def from_library(segs):
 
 def save(work, effects):
     """Write the effects for the next build of `work` (none: takes the file away)."""
+    from .hooks import WANT
+    if WANT:
+        effects = [e for e in effects if e.get('type') != 'hook'] + [dict(WANT, type='hook')]
     f = os.path.join(work, 'over.json')
     if effects:
         os.makedirs(work, exist_ok=True)
@@ -257,6 +260,8 @@ def apply(work):
     W, H = project._size(work) if project._size(work)[0] else (W, H)          # (some templates frame the clip in another shape)
     segs = []
     for e in effects:
+        if e['type'] == 'hook':                                  # it opens the edit, whatever the times say
+            continue
         a, z = to_cut(float(e.get('t0', 0)), m, dur), to_cut(float(e.get('t1', 1e9)), m, dur)
         if e['type'] == 'pic':
             e = dict(e, file=picture(e.get('src'), work))
@@ -278,6 +283,9 @@ def apply(work):
         page = ROOT.sub(lambda x: x[1] + glitch_filter(W, H) + f'\n    <div id="glitch" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;isolation:isolate">\n', page, count=1)
         body.append('      </div>')
         js.insert(0, 'tl.set("#glitch", {filter:"none", x:0}, 0);')
+    from . import hooks
+    page, hb, hj, hs = hooks.put(work, page, effects, tl.get('words') or [], W, H, dur, snd)
+    body += hb; js += hj; sounds += hs
     block = '\n      <!-- data-reelfx-over: your effects, from over.json -->\n' + '\n'.join(body) + '\n      ' + project.audio_tags(sounds, dur, track0=90, prefix='over')
     page = page.replace(cues.MARK, block + cues.MARK, 1).replace('    </style>', css(W, H, (80, 90)) + '\n    </style>', 1)
     page = page.replace(cues.TL_MARK, ''.join('      ' + j + '\n' for j in js) + cues.TL_MARK, 1)
@@ -288,5 +296,6 @@ def apply(work):
         edl['vfx'] = maker.clips(work, segs) + edl['vfx']
     if edl['vfx'] or edl['sfx']:
         cues.inject(work, W, H, dur, edl, own=True)
-    log(f'effects: {len(segs)} of yours on top ({", ".join(sorted({s["type"] for s in segs}))})')
-    return len(segs)
+    n = len(segs) + bool(hb)
+    log(f'effects: {n} of yours on top ({", ".join(sorted({s["type"] for s in segs} | ({"hook"} if hb else set())))})')
+    return n

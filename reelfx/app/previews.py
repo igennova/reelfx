@@ -55,6 +55,12 @@ def build(video):
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{a + 0.05:.2f}', '-t', f'{b - a - 0.1:.2f}', '-i', out, '-an',
                             '-vf', 'scale=270:-2', '-c:v', 'libx264', '-crf', '28', '-preset', 'fast', '-movflags', '+faststart',
                             os.path.join(OUT, key + '.mp4')], check=True)
+    from ..hooks import STYLES as HOOKS
+    for h in HOOKS:
+        out = os.path.join(work, f'hook_{h}.mp4')
+        print(f'[previews] rendering the {h} hook', flush=True)
+        subprocess.run(SELF + ['float', video, '--work', os.path.join(work, 'hook'), '--end', '4', '--hook-style', h, '-o', out, '--draft'], check=True, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-t', '2.7', '-i', out, '-an', '-vf', 'scale=270:-2', '-c:v', 'libx264', '-crf', '28', '-preset', 'fast', '-movflags', '+faststart', os.path.join(OUT, f'hook_{h}.mp4')], check=True)
     print(f'[previews] done -> {OUT}', flush=True)
 
 

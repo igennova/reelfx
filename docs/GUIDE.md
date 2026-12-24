@@ -50,6 +50,12 @@ The effects:
 - **Motion and look:** punch zoom, shake, black-and-white
 - **Title:** your own text
 
+**Hooks tab:** a ready-made opening for the first two seconds, on any template. Click it or drag it onto the timeline: it always goes to the start, and the template carries on after it.
+- **Appear:** your own room, dark and empty. A glow starts at your face and burns outwards until you are there. The first strong words you say land behind your head and in front of you in 3D metal; the rest of the line is said small below.
+- Change the big words, the colour and the sound (Glitch, Whoosh, Boom or Off) in the tab. Drag the end of its block to make it 1.4 to 3.5 seconds long.
+- It works best when you start talking at once, alone in the picture, with a camera that stands still. With nobody in the picture, the whole picture burns in.
+- In a terminal: `reelfx float clip.mp4 --hook-style appear --hook-words "CRAZY HOOKS" --hook-color blue --hook-sound none`. In `over.json` or `edits.json`: `{"type": "hook", "style": "appear", "t0": 0, "t1": 2.2, "text": "", "color": "red", "sound": "glitch"}`.
+
 **Shaders tab:** a look painted on you, on your background or on the whole picture, for a part of the timeline.
 
 | Shader | What it does | Paints | Colours |
@@ -65,7 +71,7 @@ They are loud: 2 to 3 seconds on a hook or a strong word works best (20 seconds 
 
 **Sounds and VFX tabs:** browse your own sound and overlay library (every folder you added with `reelfx library add`), listen or watch, then click to add one at the playhead or drag it onto the timeline.
 
-**On top of any template:** Punch zoom, Shake, Black & white, Title, Sounds and VFX go over the template you picked, and the template stays as it is. Text styles, Focus blur, Colour room and Shaders change you or the captions, so they need **Captions & Effects**; the app asks before it switches.
+**On top of any template:** Hooks, Punch zoom, Shake, Black & white, Title, Sounds and VFX go over the template you picked, and the template stays as it is. Text styles, Focus blur, Colour room and Shaders change you or the captions, so they need **Captions & Effects**; the app asks before it switches.
 
 **The timeline** shows the whole edit: your video with the cut parts striped, then the template's words, moves and sounds, then your own effects. Click anything to jump there.
 

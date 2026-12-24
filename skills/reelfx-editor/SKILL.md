@@ -55,6 +55,7 @@ The plan is a draft, not an order. Delete cues that fight the tone and add ones 
 **VFX** (overlays from the library; screen-blend on black, or alpha .webm)
 - Reveal or idea: light-leak flash. Speed: speed lines. AI or tech: HUD / glitch. Money: falling bills / coins.
 - Built in, on any template, nothing to download: `glitch` (0.6-1.8 s, with its sound), `flash` (0.5 s), `confetti` (3 s), and titles with style `glitch`.
+  The strongest opening is the ready-made hook, on any template: `{"type": "hook", "style": "appear", "t0": 0, "t1": 2.2}` (or `--hook-style appear`). They burn into their own dark, empty room and their first strong words land in 3D metal. Not for sincere talks; no title or glitch in the same seconds.
   A glitch hook = a glitch title of 2-6 words from 0 to 2.5 s + `glitch` from 0 to 1.5 s, plus `shake` over it when it should be crazy.
 - Drawn around the person, on any template: `{"type": "made", "id": "orbit"}` (balls that fly behind and in front of them) and `"laser"` (a scan with beams), 2-5 s.
   For anything else, write your own: `~/.reelfx/made/<id>.json` with `name`, `back`, `front`, `css`, `js` (rules: `RULES` in `reelfx/maker.py`; example: `reelfx/made/orbit.json`),

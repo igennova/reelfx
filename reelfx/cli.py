@@ -117,6 +117,10 @@ def main(argv=None):
         p.add_argument('--srt', help='use your own captions: an .srt or .vtt file with the times of this video')
         p.add_argument('--save-srt', action='store_true', help='also write the finished video\'s subtitles next to it, as .srt')
         p.add_argument('--clean-voice', action='store_true', help='take the room noise out of the voice and even out its loudness (-14 LUFS)')
+        p.add_argument('--hook-style', choices=['appear'], help='open with a hook, on any look. appear: you burn into your own dark, empty room with 3D words')
+        p.add_argument('--hook-words', help='with --hook-style: its big words (default: the first strong words you say)')
+        p.add_argument('--hook-color', default='red', choices=['red', 'orange', 'gold', 'green', 'blue', 'violet', 'pink'], help='with --hook-style: the glow and the second word')
+        p.add_argument('--hook-sound', default='glitch', choices=['glitch', 'whoosh', 'boom', 'none'], help='with --hook-style')
         p.add_argument('--smart', action='store_true', help='editor brain: cut fillers/retakes and add SFX + overlay VFX cues by meaning (build/edl.json)')
 
     c = sub.add_parser('clean', help='giant word behind the head + karaoke captions + punch-ins + SFX'); common(c)
@@ -425,6 +429,15 @@ def main(argv=None):
     prep.LANG['want'] = getattr(a, 'lang', None) or 'auto'
     prep.VOICE['clean'] = bool(getattr(a, 'clean_voice', False))
     project.SRT['save'] = bool(getattr(a, 'save_srt', False))
+    if getattr(a, 'hook_style', None):
+        import json
+        from . import hooks, over
+        hooks.WANT.update(style=a.hook_style, text=a.hook_words or '', color=a.hook_color, sound=a.hook_sound)
+        had = []
+        if os.path.exists(f'{work}/over.json'):            # the effects you already put on top stay
+            with open(f'{work}/over.json', encoding='utf-8') as fh:
+                had = json.load(fh).get('effects', [])
+        over.save(work, had)
     if getattr(a, 'srt', None):
         prep.OWN['srt'] = os.path.abspath(a.srt)
         prep.own_captions(a.input)                          # (a wrong file is said now, not after the transcription)

@@ -1,0 +1,36 @@
+"""The hook at the start of an edit: its words, its length and the pieces it is drawn from. Usage: test-hooks.py"""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import numpy as np
+from reelfx import hooks
+
+W = lambda s, step=.3: [dict(w=w, t0=i * step + .1, t1=i * step + .1 + step * .9) for i, w in enumerate(s.split())]
+say = 'crazy hooks are not difficult if you know how'
+big, small = hooks.script(hooks.tidy({}), W(say), 2.2)
+assert [b['text'] for b in big] == ['crazy', 'hooks'] and [w for line in small for w, _ in line] == ['are', 'not', 'difficult', 'if', 'you'], (big, small)
+big, small = hooks.script(hooks.tidy({'text': '  stop   scrolling now '}), W(say), 2.2)
+assert [b['text'] for b in big] == ['stop', 'scrolling now'] or [b['text'] for b in big] == ['stop scrolling', 'now'], big
+big, small = hooks.script(hooks.tidy({'text': 'crazy hooks'}), W(say), 2.2)
+assert small[0][0][0] == 'are', 'words of the title are said twice'
+assert [b['text'] for b in hooks.script(hooks.tidy({}), W('one of the big machines', .25), 2.2)[0]] == ['big', 'machines']
+big, _ = hooks.script(hooks.tidy({'text': 'watch this'}), W('difficult if you need this'), 2.2)
+assert big[1]['t'] < .7, 'typed words that are not said must not wait'
+assert hooks.script(hooks.tidy({}), [], 2.2) == ([], [])
+assert hooks.script(hooks.tidy({}), W('is it the'), 2.2)[0], 'only small words: one of them has to do'
+for n in range(1, 30):                                    # every big word lands inside the hook, in order
+    for L in (1.4, 2.2, 3.5):
+        big, _ = hooks.script(hooks.tidy({}), W(say, n / 10), L)
+        assert all(.25 < b['t'] < L for b in big) and [b['t'] for b in big] == sorted(b['t'] for b in big), (n, L, big)
+        end = hooks.length(L, W(say, n / 10), 20)
+        assert hooks.SHORTEST <= end <= hooks.LONGEST + .45 and not any(w['t0'] + .06 < end < w['t1'] - .02 for w in W(say, n / 10) if w['t1'] - w['t0'] < .8), (n, L, end)
+assert hooks.length(2.2, [], 1.0) == 1.0
+t = hooks.tidy({'color': 'nope', 'sound': 7, 'text': None, 't0': 0, 't1': 0, 'style': 'x'})
+assert (t['color'], t['sound'], t['text'], t['len'], t['style']) == ('red', 'glitch', '', hooks.USUAL, 'appear')
+
+a = np.zeros((160, 90)); a[40:80, 35:55] = 1; a[76:, 10:80] = 1
+x, top, neck = hooks._head(a)
+assert abs(x - .5) < .03 and abs(top - .25) < .02 and .42 < neck < .56, (x, top, neck)
+assert hooks._head(np.zeros((160, 90))) is None
+v = np.full((64, 48, 3), 80, np.float32); m = np.ones((64, 48), np.float32); m[20:, 12:36] = 0
+assert np.abs(hooks._fill(v * m[..., None], m) - 80).max() < 1, 'an even wall has to stay even behind the person'
+print('ok: hook words, length, head and empty room')
