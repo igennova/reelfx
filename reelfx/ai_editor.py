@@ -80,11 +80,12 @@ SCHEMA = {
             'required': ['type', 't0', 't1', 'style', 'query', 'text', 'on', 'color'], 'additionalProperties': False}},
         'reasons': {'type': 'array', 'items': {'type': 'string'}, 'description': '2-6 short reasons, one per decision'},
         'remove_made': {'type': 'array', 'items': {'type': 'string'}, 'description': 'names of effects of type "made" in the current edit that the user wants gone; else []'},
+        'needs_pro': {'type': 'boolean', 'description': 'true when the request asks for animations, motion graphics, drawings or objects made for this video, even when your list has something close; else false'},
         'remember': {'type': 'array', 'items': {'type': 'string'}, 'description': 'only a lasting taste the user states for all their videos ("never yellow captions", "I always want few sounds"), '
                      'one short sentence each; a wish for this video is not one; almost always []'},
     },
     'required': ['message', 'template', 'format', 'grade', 'words', 'start', 'end', 'hook', 'card', 'cards', 'captions', 'captions_style',
-                 'smart', 'cut', 'clean_voice', 'effects', 'reasons', 'remove_made', 'remember'],
+                 'smart', 'cut', 'clean_voice', 'effects', 'reasons', 'remove_made', 'needs_pro', 'remember'],
     'additionalProperties': False,
 }
 
@@ -93,7 +94,8 @@ SYSTEM = """You are the editor inside reelfx, a video-editing app for creators. 
 If the user wrote a request, do what it asks; otherwise make the best edit yourself. When a current edit is given, keep
 everything the request doesn't change (a follow-up like "remove the confetti" changes only that).
 
-- Pick exactly one template from the catalog. Match it to the delivery and the content (the catalog says what each is for).
+- Pick exactly one template from the catalog. When the request names one, even inside a sentence ("crazy studio effects" is Studio), use that one. Otherwise match it
+  to the delivery and the content (the catalog says what each is for).
 - Hero words: 0-4 words copied exactly from the transcript that carry the idea (nouns, contrasts, numbers), never filler.
 - Effects: hook, title, glitch, flash, confetti, overlay, zoom, shake and bw (black-and-white) go on top of any template. Other templates have their own effects
   already, so add these there only when the user asks, and keep the ones in the current edit. Text styles on a part, focus blur,
@@ -110,7 +112,7 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
   is only for the creator template. If the template shows its own big words in those seconds, still do what the user asked.
 - Say in the message only what is really in your plan.
 - You can only use this list. If they ask for something it cannot draw (balls round them, lasers, a chart, a character, their own animation), do not
-  fake it with another effect: do the rest, and say that Pro, the switch next to the model, can make it.
+  fake it with another effect: do the rest, and say that Pro can make it (a button for it appears under your message).
 - Shaders are effects too: "outline" (striped lines spread out from the body over the background), "halftone" (black ink dots like a
   pop-art print, on a flat colour), "thermal" (heat-camera colours), "silver" (the person turns to
   polished metal), "paper" (the person becomes a torn paper cutout in their own room, stop motion), "galaxy" (the person is filled with
@@ -737,7 +739,7 @@ def _clean(out, catalog, edl, duration):
     out['cards'] = cards[:18]
     for k in ('message', 'hook', 'card'):
         out[k] = out.get(k) or (None if k != 'message' else '')
-    for k in ('captions', 'smart', 'cut', 'clean_voice'):
+    for k in ('captions', 'smart', 'cut', 'clean_voice', 'needs_pro'):
         out[k] = bool(out.get(k, k == 'captions'))
     for k in ('remove_made', 'remember'):
         out[k] = [str(x) for x in out.get(k) or []] if isinstance(out.get(k) or [], list) else []
@@ -747,9 +749,13 @@ def _clean(out, catalog, edl, duration):
 
 PRO = """
 
-This time you are only the first step. After you, a motion designer writes custom animations in code for this video, with their own sounds. You set up the
-edit underneath: template, format, words, captions, trim, and only simple effects from your list that the user clearly asked for. Do not imitate a custom
-thing (balls, lasers, drawings, charts, characters) with your effects, and do not say it is impossible or that you left it out."""
+This time you are only the first step. After you, a motion designer writes custom animations in code for this video, with their own sounds. Those are the
+star; the template is only the base under them: its captions, type, colours and camera moves. You set up that base: template, format, words, captions, trim.
+- If they name a template or a style, use that one. Otherwise pick one that fits the talk and leaves room for the animations, with at most 2 hero words.
+- When they ask for a hook, or for something crazy, wild or high-energy, open with the "hook" effect (their own words win: no hook if they do not want one).
+- When they ask for crazy, wild or high-energy, also give the picture energy on 2-4 of the strongest words, after the hook and well apart: a zoom, a shake, a flash or a glitch.
+- Otherwise use only simple effects from your list that they clearly asked for.
+Do not imitate a custom thing (balls, lasers, drawings, charts, characters) with your effects, and do not say it is impossible or that you left it out."""
 
 
 def taste():
