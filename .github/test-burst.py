@@ -43,4 +43,13 @@ with tempfile.TemporaryDirectory() as d:                    # red clip, then blu
 from reelfx import ai_editor                                 # the AI is told when things are said, or its effects land on the wrong word
 said = [dict(w=w, t0=t, t1=t + .1) for w, t in zip('Crazy hooks are not difficult. If you need this type'.split(), (.2, .8, 1.1, 1.6, 1.8, 3.2, 3.3, 3.4, 3.5, 3.9))]
 assert '[3.2] If you' in ai_editor.timed(said) and ai_editor.timed([]) == '', ai_editor.timed(said)
+# the ready-made effects drawn around you: allowed by the same rules as the AI's own, and the AI can ask for the cards
+from reelfx import ai_editor, maker
+for f in ('orbit', 'laser', 'cards'):
+    e = maker.load(f)
+    assert e and not maker.problem(e) and maker.needs_person(e), (f, maker.problem(e) if e else 'gone')
+    assert os.path.exists(os.path.join(maker.PKG, 'assets', 'previews', 'fx', f'made_{f}.mp4')), f'{f} has no preview'
+ask = dict(message='', template='studio', effects=[dict(type='cards', t0=1, t1=4), dict(type='cards', t0=5, t1=7)])
+got = ai_editor._clean(ask, [dict(id='studio', opts=[])], {}, 9)['effects']
+assert got == [dict(type='made', t0=1.0, t1=4.0, id='cards', name='Glowing cards')], got
 print('ok: transitions')

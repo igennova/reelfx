@@ -30,7 +30,7 @@ PROVIDERS = {   # id -> (name, default model, needs a key)
 }
 TEXT_STYLES = ['bold', 'cinema', 'creator', 'studio', 'signature', 'story', 'boxed', 'highlight', 'pop', 'bounce']
 OVERLAYS = ['light leak', 'speed lines']
-EFFECTS = ['hook', 'text', 'title', 'glitch', 'flash', 'confetti', 'brush', 'blocks', 'overlay', 'zoom', 'shake', 'bw', 'focus', 'bgcolor', 'outline', 'halftone', 'thermal', 'silver', 'paper', 'galaxy']
+EFFECTS = ['hook', 'text', 'title', 'glitch', 'flash', 'confetti', 'brush', 'blocks', 'cards', 'overlay', 'zoom', 'shake', 'bw', 'focus', 'bgcolor', 'outline', 'halftone', 'thermal', 'silver', 'paper', 'galaxy']
 
 HOOK_STYLES = ['appear', 'invisible', 'flash']                                   # and as STYLES there
 HOOK_COLORS = ['red', 'orange', 'gold', 'green', 'blue', 'violet', 'pink']      # the same names as COLORS in hooks.py
@@ -66,7 +66,7 @@ SCHEMA = {
         'smart': {'type': 'boolean', 'description': 'add sound effects and overlays by meaning'},
         'cut': {'type': 'boolean', 'description': 'cut silences (custom template)'},
         'clean_voice': {'type': 'boolean', 'description': 'take room noise (fan, hiss, hum) out of the voice and even out its loudness'},
-        'effects': {'type': 'array', 'description': 'effects on parts of the video; templates other than custom take only hook, title, glitch, flash, confetti, brush, blocks, overlay, zoom, shake and bw', 'items': {
+        'effects': {'type': 'array', 'description': 'effects on parts of the video; templates other than custom take only hook, title, glitch, flash, confetti, brush, blocks, cards, overlay, zoom, shake and bw', 'items': {
             'type': 'object',
             'properties': {
                 'type': {'type': 'string', 'enum': EFFECTS},
@@ -99,7 +99,7 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
 - Pick exactly one template from the catalog. When the request names one, even inside a sentence ("crazy studio effects" is Studio), use that one. Otherwise match it
   to the delivery and the content (the catalog says what each is for).
 - Hero words: 0-4 words copied exactly from the transcript that carry the idea (nouns, contrasts, numbers), never filler.
-- Effects: hook, title, glitch, flash, confetti, brush, blocks, overlay, zoom, shake and bw (black-and-white) go on top of any template. Other templates have their own effects
+- Effects: hook, title, glitch, flash, confetti, brush, blocks, cards, overlay, zoom, shake and bw (black-and-white) go on top of any template. Other templates have their own effects
   already, so add these there only when the user asks, and keep the ones in the current edit. Text styles on a part, focus blur,
   colour room and shaders only render with the "custom" template (Captions & Effects): pick it if the user asks for those.
   Effect times are source seconds inside the video; 1.5-3 s each.
@@ -109,6 +109,8 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
   and a closer shot of them is behind it; at t1 it breaks back again. blocks: white boxes flash open on the closer shot, tidy and techy. Where two clips
   meet, they go from one clip to the other instead (put t0 on that moment). 2-4 s from t0 to t1, starting on a new thought; one or two in a video,
   never in the same seconds as a hook, glitch or flash. Use them when they ask for transitions, particles or a cinematic, crazy or high-energy edit.
+- "cards", on any template: the room turns dark blue and a ring of tall glowing cards turns round the person, white ones behind them, clear glass in front. 2.5-4 s, once in a
+  video, on a list, tools, choices or a big claim; never in the same seconds as a hook or transition. When they ask for cards round them, and in a crazy or techy edit.
 - "hook" is a ready-made opening, on any template: strong words land round the person in 3D metal, with sound; then the template carries on. Its style:
   appear (they burn into their own dark, empty room; the usual one), invisible (the room is empty while the voice already talks, a glass shape of them moves
   in it, then they fill in; for secrets, magic, "nobody sees this", or when they ask for it) or flash (a pure white shape of them flashes twice in the dark, then it is them; for
@@ -729,6 +731,10 @@ def _clean(out, catalog, edl, duration):
             g['style'] = e['style']
         if (t, e.get('style')) in (('title', 'glitch'), ('glitch', 'soft')):
             g['style'] = e['style']
+        if t == 'cards':                                  # one of the ready-made drawn effects (made/cards.json)
+            if any(x.get('id') == 'cards' for x in fx):
+                continue
+            t = 'made'; g.update(type=t, id='cards', name='Glowing cards')
         if t in ('brush', 'blocks'):
             g['look'] = e['style'] if e.get('style') in ('dark', 'close', 'mono') else 'dark'
         if t == 'overlay' and e.get('query') in ('confetti', 'glitch'):      # their old name, from an edit made before they were effects of their own
