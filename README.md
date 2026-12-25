@@ -68,7 +68,7 @@ reelfx app
   - **Pro** makes its own: ask for *"balls flying around me and a laser"* and the AI writes the animation for your video, picks the sounds, looks at the result and fixes it. It takes minutes and uses more of your plan or key. What it makes stays in your effects list, to use again without AI. The code it writes runs apart from the app, with no internet access.
 - **Manual:** pick a template on the left, drag effects from the right onto the timeline, and export. No AI needed.
 - **Live preview:** what you pick plays live in the Preview tab and updates as you change things; Export is the only render.
-- **Hooks:** drag *Appear* onto your video and you burn into your own dark room while your first words land around you in 3D metal. It works in front of any template.
+- **Hooks:** drag *Appear* onto your video and you burn into your own dark room while your first words land around you in 3D metal. With *Invisible* your voice talks in an empty room before you show up; with *White flash* a white shape of you flashes in the dark. They work in front of any template.
 - **Subtitles in and out:** save the captions as `.srt` for YouTube or LinkedIn, or drop in your own `.srt` / `.vtt` and every template uses it.
 - **Clean voice:** one switch takes fan noise and hiss out of your voice and evens out its loudness.
 - **Several clips?** Drop them together, put them in order, press **Join clips**, then edit them as one video.
