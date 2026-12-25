@@ -654,8 +654,10 @@ def voiced(src, b, info):
     return out
 
 
-def sound(segs, k=0):
-    """The kept parts of input k's sound, joined -> [a]."""
+def sound(segs, k=0, silent=False):
+    """The kept parts of input k's sound, joined -> [a]. silent: the video has no sound, so quiet instead (the rest of the edit counts on a sound track)."""
+    if silent:
+        return [f'anullsrc=r=48000:cl=stereo,atrim=0:{z - a:.3f}[a{i}]' for i, (a, z) in enumerate(segs)]
     return [f'[{k}:a]atrim={a}:{z},asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st={max(z - a - 0.015, 0):.3f}:d=0.015[a{i}]' for i, (a, z) in enumerate(segs)]
 
 
@@ -709,7 +711,7 @@ def render_cam(src, b, assets, info, segs, W, H, cx):
     for i, (a, bb) in enumerate(segs):
         fc.append(f'[0:v]trim={a}:{bb},setpts=PTS-STARTPTS[v{i}]')
         cat += f'[v{i}][a{i}]'
-    fc += sound(segs, 1 if wav else 0)
+    fc += sound(segs, 1 if wav else 0, silent=not info['audio'])
     fc.append(f'{cat}concat=n={len(segs)}:v=1:a=1[vc][a]')
     if pre:
         fc.append(f'[vc]{pre}{geo},setsar=1,format=yuv420p[v]')
