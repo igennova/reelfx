@@ -33,13 +33,6 @@ assert abs(x - .5) < .03 and abs(top - .25) < .02 and .42 < neck < .56, (x, top,
 assert hooks._head(np.zeros((160, 90))) is None
 v = np.full((64, 48, 3), 80, np.float32); m = np.ones((64, 48), np.float32); m[20:, 12:36] = 0
 assert np.abs(hooks._fill(v * m[..., None], m) - 80).max() < 1, 'an even wall has to stay even behind the person'
-# a template that styles the same name would bend the hook to its own place (Creator did: a squashed strip that never left)
-import glob, re
-root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'reelfx')
-read = lambda f: open(f, encoding='utf-8').read()
-names = set(re.findall(r'id="(\w+)"', read(f'{root}/hooks.py').split('def apply')[-1]))
-looks = ''.join(read(f) for f in glob.glob(f'{root}/looks/**/*.py', recursive=True))
-assert 'ovHook' in names and not [n for n in names if re.search(rf'#{n}\b|id="{n}"', looks)], names
 # a hook that cannot be drawn is said in the app, and a video without sound still gets an edit
 import tempfile
 from reelfx import prep
@@ -49,4 +42,11 @@ with tempfile.TemporaryDirectory() as tmp:
         fh.write('[reelfx] hook: drawing it\n[reelfx] effects: left out the hook: it could not be drawn (no internet)\n')
     assert server.left_out(f'{tmp}/log') == ['the hook: it could not be drawn (no internet)'] and not server.skipped(f'{tmp}/log')
 assert prep.sound([(1, 3)], silent=True) == ['anullsrc=r=48000:cl=stereo,atrim=0:2.000[a0]']
+# a template that styles the same name would bend the hook to its own place (Creator did: a squashed strip that never left)
+import glob, re
+root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'reelfx')
+read = lambda f: open(f, encoding='utf-8').read()
+names = set(re.findall(r'id="(\w+)"', read(f'{root}/hooks.py').split('def apply')[-1]))
+looks = ''.join(read(f) for f in glob.glob(f'{root}/looks/**/*.py', recursive=True))
+assert 'ovHook' in names and not [n for n in names if re.search(rf'#{n}\b|id="{n}"', looks)], names
 print('ok: hook words, length, head and empty room')

@@ -799,7 +799,7 @@ function renderCats() {
 }
 function setCat(c) { S.cat = c; renderCats(); }
 function selectTpl(id) {
-  S.tpl = S.templates.find(t => t.id === id); if (!S.tpl) return; S.own = null;      // (from here the chat is about this template again)
+  S.tpl = S.templates.find(t => t.id === id); if (!S.tpl) return; S.own = null; S.hookWas = null;      // (from here the chat is about this template again)
   if (S.hookOnly) { S.hookOnly = false; $('capSw').classList.add('on'); }      // the captions were only off for a hook on its own
   document.querySelectorAll('.tcard').forEach(c => c.classList.toggle('sel', c.dataset.id === id));
   $('tplName').textContent = S.tpl.name; $('tplDesc').textContent = S.tpl.desc;
@@ -954,6 +954,7 @@ async function liveTick() {
   liveLabel(first ? 'Building…' : 'Updating…', true);
   const busy = (on, stage, pct) => on ? cover(tplName, stage, pct) : cover();
   if (wait) { showVid('pv'); busy(true); }
+  let old = false;                                       // you changed the hook while this one was drawn: wait for the new one
   try {
     const { job } = await api('/api/render', { ...JSON.parse(sig), live:true }); S.liveJob = job;
     if (S.format !== JSON.parse(sig).format) { S.liveDrop = job; api(`/api/job/${job}/cancel`, {}).catch(() => {}); }
@@ -962,6 +963,7 @@ async function liveTick() {
       const j = await api('/api/job/' + job);
       if (j.status === 'running') { liveLabel(`${j.stage || 'Building'} ${j.progress || 0}%`, true); if (wait) busy(true, j.stage, j.progress); continue; }
       if (!S.project || S.project.id !== JSON.parse(sig).id) { if (S.liveDrop === job) S.liveDrop = null; break; }      // another video is open now
+      old = !!hookKey() && hookKey() !== hook && S.liveDrop !== job && !isLong(); if (old) { hookWait(); break; }
       busy(false);
       if (j.status === 'done') {
         S.liveSig = sig; S.hookSeen = hook; S.liveReady = true; S.liveTpl = JSON.parse(sig).template; S.rows = j.result.rows; S.rowsOf = S.liveTpl; drawTl(); $('hfp').setAttribute('src', j.result.page); liveLabel('Preview', false); setTimeout(() => { sayLost(); const s = notIn(j.result); if (s) liveWarn(s); }, 0); S.liveLeft = !!(j.result.left || []).length;
@@ -979,7 +981,7 @@ async function liveTick() {
       break;
     }
   } catch (e) { liveLabel('Preview ⚠', false); liveWarn('⚠ ' + e.message); S.liveSig = sig; }
-  busy(false); S.liveJob = null; S.liveShow = false;
+  if (!old) busy(false); S.liveJob = null; S.liveShow = false;
 }
 setInterval(liveTick, 500);
 document.querySelectorAll('#fmtSeg button').forEach(b => b.onclick = () => pickFormat(b.dataset.v));
@@ -1020,8 +1022,9 @@ function renderHooks() {
 }
 // what comes after the hook: your video as it is, or the template (and captions) you had
 function hookAlone(on) {
-  if (on) { if (S.tpl && S.tpl.id !== 'custom') S.hookWas = S.tpl.id; selectTpl('custom'); $('capSw').classList.remove('on'); S.hookOnly = true; }
-  else { selectTpl(S.hookWas || 'custom'); $('capSw').classList.add('on'); S.hookWas = null; }
+  const was = S.tpl && S.tpl.id !== 'custom' ? S.tpl.id : S.hookWas;      // (picking a template forgets it)
+  if (on) { selectTpl('custom'); S.hookWas = was; $('capSw').classList.remove('on'); S.hookOnly = true; }
+  else { selectTpl(was || 'custom'); $('capSw').classList.add('on'); }
   renderHooks(); drawTl();
 }
 function setHook(o) { const g = theHook(); Object.assign(S.hook, o); if (g) { snap(); Object.assign(g, o); S.focusT = g.t0; setStage('Changed. The preview updates with it.'); renderSegs(); drawTl(); hookWait(); } else renderHooks(); }
@@ -1796,7 +1799,8 @@ function allWords() {
   const here = saidIn(S.cur); return [...new Set([...S.allWords.filter(w => !here.has(norm(w))), ...S.words])];
 }
 function clipWords(c) { if (c === S.cur) return S.words; const said = saidIn(c); return allWords().filter(w => said.has(norm(w))); }
-function clipSegs(c) { return S.segs.filter(g => g.t1 > c.start && g.t0 < c.end).map(({label, ...g}) => ({...g, t0:Math.max(g.t0, c.start), t1:Math.min(g.t1, c.end)})); }
+const plainSeg = ({label, ...g}, caps) => g.type === 'hook' && !caps ? { ...g, captions:false } : g;      // no captions: none in the hook either
+function clipSegs(c, caps) { return S.segs.filter(g => g.t1 > c.start && g.t0 < c.end).map(g => ({...plainSeg(g, caps), t0:Math.max(g.t0, c.start), t1:Math.min(g.t1, c.end)})); }
 async function moreClips() {
   try {
     const id = S.project.id, ask = S.ask = (S.ask || 0) + 1, r = await api('/api/clips', { id, n:+$('bestN').value || null });
@@ -1834,7 +1838,7 @@ async function exportShorts() {
   if (!S.tpl) { S.autoTpl = true; selectTpl('float'); S.autoTpl = false; }
   if (S.liveJob && S.liveJob !== true) { S.liveDrop = S.liveJob; try { await api(`/api/job/${S.liveJob}/cancel`, {}); } catch (e) {} }
   const todo = ks.map(k => S.best[k]), pid = S.project.id;  // these clips of this video with these settings, whatever is opened meanwhile
-  const asks = todo.map((c, i) => ({ ...exportBody(), start:c.start, end:c.end, clip:ks[i] + 1, words:clipWords(c), segments:clipSegs(c),
+  const asks = todo.map((c, i) => ({ ...exportBody(), start:c.start, end:c.end, clip:ks[i] + 1, words:clipWords(c), segments:clipSegs(c, $('capSw').classList.contains('on') || (auto && S.hookOnly)),
     ...(auto ? { mine:S.mine[c.template] || null, template:c.template, hook:null, card:null, palette:null, ...(S.hookOnly ? { captions:true } : {}) } : {}) }));
   S.batch = true; S.stopAll = false; let ok = 0; const skipped = new Set();
   todo.forEach(c => Object.assign(c, { status:'Waiting…', video:null })); renderBest();
@@ -1977,7 +1981,9 @@ function applyPlan(s) {
   const out = new Set(s.remove_made || []), cut = S.segs.filter(g => g.type === 'made' && out.has(g.name)),       // (its own sounds go with it)
     own = S.segs.filter(g => g.type === 'pic' || (g.lib && !(g.pro && cut.some(c => g.t0 >= c.t0 - 0.3 && g.t0 < c.t1))) || (g.type === 'made' && !out.has(g.name)));                 // sounds and clips from your library: the AI does not know them, so it cannot drop them (what Pro made stays until you ask)
   const had = theHook();                                 // (the AI does not choose the hook's sound)
-  S.segs = (s.effects || []).map(g => ({...(g.type === 'hook' ? { sound:(had || S.hook).sound } : {}), ...g, label:fxLabel(g)})).concat(own); S.act = null; renderSegs(); drawTl();
+  S.segs = (s.effects || []).map(g => ({...(g.type === 'hook' ? { sound:(had || S.hook).sound } : {}), ...g, label:fxLabel(g)})).concat(own); S.act = null;
+  S.hookOnly = s.template === 'custom' && s.captions === false && !!theHook();      // a hook on its own, as if you had picked it
+  renderSegs(); drawTl();
 }
 // a video whose editing you like: a link or a file. The AI looks at it once, when you send, and your edit follows its style
 function drawRef(open) {
@@ -2153,7 +2159,7 @@ function exportBody() {
   return { id:S.project.id, template:S.tpl.id, format:S.format, lang:$('lang').value, grade:$('grade').value, words:S.words, ...trim(),
     captions:$('capSw').classList.contains('on'), smart:$('smartSw').classList.contains('on'), clean_voice:$('voiceSw').classList.contains('on'), srt:S.srtRev || 0,
     hook:$('hook').value || null, card:$('card').value || null, palette:$('palette').value || null, music:$('music').value || null, cards:S.cards, images:S.pics.map(p => p.name),
-    captions_style:S.baseCap, segments:S.segs.map(({label, ...g}) => g.type === 'hook' && !$('capSw').classList.contains('on') ? { ...g, captions:false } : g), ...(S.drop.length ? { drop:S.drop } : {}), ...(S.keep.length ? { keep:S.keep } : {}), ...(myRows('words').length || myRows('sounds').length ? { mine:S.mine[S.tpl.id] } : {}), cut:$('cutSw').classList.contains('on'), fixes:S.fixRev || 0 };
+    captions_style:S.baseCap, segments:S.segs.map(g => plainSeg(g, $('capSw').classList.contains('on'))), ...(S.drop.length ? { drop:S.drop } : {}), ...(S.keep.length ? { keep:S.keep } : {}), ...(myRows('words').length || myRows('sounds').length ? { mine:S.mine[S.tpl.id] } : {}), cut:$('cutSw').classList.contains('on'), fixes:S.fixRev || 0 };
 }
 // ---- your pictures (Gallery: behind you, Room: on the tiles): kept in this project
 function renderPics() {
