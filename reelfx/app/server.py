@@ -254,6 +254,13 @@ def update(j, log):
         j['progress'] = max(was, {'': min(j['progress'], 18), 'writing': 20, 'drawing': 15 + 25 * k, 'checking': 28 + 25 * k, 'done': 99}[what])
         j['stage'] = {'': 'Building the edit', 'writing': 'Writing your effects', 'drawing': 'Drawing them' if k == 1 else f'Fixing them, try {k}',
                       'checking': 'Checking how it looks', 'done': 'Done'}[what]
+    own = re.findall(r'own: (cutting|finding|writing|drawing|checking|rendering|done)(?:.*?, try (\d))?', txt)
+    if j['kind'] == 'own':                                             # a whole edit of the AI's own (own.py)
+        what, k = own[-1] if own else ('', '')
+        k = int(k or 1)
+        j['progress'] = max(was, {'': min(j['progress'], 8), 'cutting': 10, 'finding': 15, 'writing': 18, 'drawing': 34 + 12 * k, 'checking': 40 + 12 * k, 'rendering': 92, 'done': 99}[what])
+        j['stage'] = {'': 'Cutting the pauses', 'cutting': 'Cutting you out of the background', 'finding': 'Finding pictures', 'writing': 'Making the edit', 'drawing': 'Drawing it' if k == 1 else f'Fixing it, round {k}',
+                      'checking': 'Looking at every scene', 'rendering': 'Rendering the video', 'done': 'Done'}[what]
     if (j.get('stage') or '').startswith('Listening to your voice'):   # a long video: whisper's own percentage
         heard = re.findall(r'progress =\s*(\d+)%', txt[max(txt.rfind('-np -pp'), 0):])
         if heard:
@@ -909,6 +916,45 @@ class H(BaseHTTPRequestHandler):
                 json.dump(sorted(fixes, key=lambda x: x['t0']), open(ff, 'w'), indent=1, ensure_ascii=False)
                 json.dump(ws, open(ws_f, 'w'), indent=0)
                 return self.send_json({'ok': True, 'w': w, 'timed': [dict(w=x['w'].strip(), t0=round(x['t0'], 2), t1=round(x['t1'], 2)) for x in ws][:60000]} if line else {'ok': True, 'w': w})
+            if p == '/api/ideas':                                   # Pro: three ideas for a whole edit, or {kind: 'part'} when one thing was asked for
+                from .. import own, reference
+                o = self.body(); pid = o['id']; inp, meta = input_file(pid); wf = os.path.join(project_dir(pid), 'plan', 'build', 'words_src.json')
+                a, z = float(o.get('start') or 0), min(float(o.get('end') or meta['duration']), meta['duration'])
+                if z - a > own.LONGEST:
+                    return self.send_json({'kind': 'part', 'long': own.LONGEST})
+                if not os.path.exists(wf):
+                    return self.send_json({'error': 'Analyze the video first.'}, 400)
+                with open(wf, encoding='utf-8') as f:
+                    ws = json.load(f)
+                if a and ws and ws[-1]['t1'] > z - a + 1:            # (words of the whole video, and this is a part of it)
+                    ws = [dict(w, t0=w['t0'] - a, t1=w['t1'] - a) for w in ws if a - .05 <= w['t0'] and w['t1'] <= z + .05]
+                ref = reference.load(os.path.join(project_dir(pid), 'ref')) if o.get('ref') else None
+                mine = [os.path.join(images_dir(pid), x['name']) for x in images(pid) if not x['clip']]
+                try:
+                    return self.send_json(own.ideas(inp, ws, a, z, str(o.get('prompt') or '')[:4000], os.path.join(project_dir(pid), 'ideas.jpg'), [str(x)[:300] for x in o.get('not_these') or []][:12], o.get('history') or [], ref, mine))
+                except subprocess.CalledProcessError:
+                    return self.send_json({'error': 'reelfx could not take pictures of your video.'}, 500)
+                except Exception as e:
+                    return self.send_json({'error': str(e), 'problem': getattr(e, 'problem', None)}, 502)
+            if p == '/api/own':                                     # build the idea you picked as a whole edit, or change the one that is there
+                from .. import own
+                o = self.body(); pid = o['id']; inp, meta = input_file(pid); d = project_dir(pid); work = os.path.join(d, 'work_own')
+                idea = (own.tidy_ideas({'ideas': [o['idea']]}).get('ideas') or [None])[0] if o.get('idea') else None
+                if not idea and not os.path.exists(os.path.join(work, 'own.json')):
+                    return self.send_json({'error': 'Pick an idea first.'}, 400)
+                os.makedirs(work, exist_ok=True); ef, jf, res = (os.path.join(work, x) for x in ('edits.json', 'own_job.json', 'own_result.json'))
+                with open(ef, 'w') as f:
+                    json.dump(dict(captions='none', segments=[]), f)
+                args = ['custom'] + common_args(dict(o, captions=True), inp, work) + ['--no-render', '--edits', ef, '--cut-silence'] + (['--replan'] if os.path.exists(inp + '.fixes.json') else [])
+                n = len([f for f in os.listdir(d) if f.startswith('edit_') and f.endswith('.mp4')]) + 1; name = f'edit_{n:02d}_own'
+                with open(jf, 'w', encoding='utf-8') as f:
+                    json.dump(dict(args=args, work=work, prompt=str(o.get('prompt') or '')[:4000], idea=idea, history=o.get('history') or [], ref=os.path.join(d, 'ref') if o.get('ref') else None,
+                                   pictures=[os.path.join(images_dir(pid), x['name']) for x in images(pid) if not x['clip']], video=os.path.join(d, name + '.mp4'), out=res), f, ensure_ascii=False)
+                def own_done():
+                    with open(res, encoding='utf-8') as f:
+                        r = json.load(f)
+                    return dict(r, video=f'/files/{pid}/{name}.mp4', srt=f'/files/{pid}/{name}.srt' if os.path.exists(os.path.join(d, name + '.srt')) else None)
+                return self.send_json({'job': new_job('own', pid, ['own', jf], after=own_done, work=work)})
             if p == '/api/render':
                 o = self.body(); pid = o['id']; t = BY_ID[o['template']]; o['segments'] = with_files(pid, o.get('segments'))
                 if t['id'] == 'custom' and o.get('captions') is False:
@@ -1057,6 +1103,13 @@ class H(BaseHTTPRequestHandler):
                 from .. import ai_editor
                 ai_editor.remember(forget=str(self.body().get('text') or ''))
                 return self.send_json({'taste': ai_editor.taste()})
+            if p == '/api/photos/key':                              # your free Pixabay or Pexels key ('' takes it out)
+                from .. import ai_editor, pictures
+                o = self.body(); site, k = o.get('site'), str(o.get('key') or '').strip()
+                if site not in pictures.SITES or len(k) > 200 or re.search(r'\s', k):
+                    return self.send_json({'error': 'That does not look like a key.'}, 400)
+                ai_editor.save_key(k, site)
+                return self.send_json(ai_editor.status())
             if p == '/api/key/remove':
                 from .. import ai_editor
                 ai_editor.drop_key(self.body()['provider'])
