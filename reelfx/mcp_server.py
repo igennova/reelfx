@@ -159,8 +159,10 @@ def effects() -> str:
             'thermal': 'heat-camera colours with a glow round the body', 'silver': 'the person turns to polished metal, light sliding over it',
             'paper': 'a photo cut out of paper: torn white edge, shadow, stop motion (on all: in front of a crumpled sheet)',
             'galaxy': 'the person is filled with deep space: nebula clouds and twinkling stars'}.items()},
-        'hook (any template, segment {type:"hook", style:"appear", t0:0, t1:2.2, text, color, sound})': {
-            'look': 'opens the video: the person burns into their own dark, empty room, 1-4 big words land behind the head and in front in 3D metal, then the template carries on. One per video',
+        'hook (any template, segment {type:"hook", style:"appear"|"invisible"|"flash", t0:0, t1:2.2, text, color, sound})': {
+            'look': 'opens the video, then the template carries on. 1-4 big words land behind the head and in front in 3D metal. One per video',
+            'styles': {'appear': 'the person burns into their own dark, empty room', 'invisible': 'the room is empty while the voice already talks, a glass shape of them moves in it, and on a strong word they fill in from the ground up',
+                       'flash': 'dark room, the person as a pure white shape flashes twice, and on the next flash they are there'},
             'text': 'the big words; leave it out for the first strong words they say', 'color': list(hooks.COLORS), 'sound': list(hooks.SOUNDS)},
         'any_template (segment type)': {'glitch': 'the whole picture tears into slices with red and blue split apart, with its sound; 0.6-1.8 s (style "soft" for less)',
                                         'flash': 'one white flash, 0.5 s', 'confetti': 'shot from both bottom corners, 3 s'},

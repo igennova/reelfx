@@ -117,7 +117,7 @@ def main(argv=None):
         p.add_argument('--srt', help='use your own captions: an .srt or .vtt file with the times of this video')
         p.add_argument('--save-srt', action='store_true', help='also write the finished video\'s subtitles next to it, as .srt')
         p.add_argument('--clean-voice', action='store_true', help='take the room noise out of the voice and even out its loudness (-14 LUFS)')
-        p.add_argument('--hook-style', choices=['appear'], help='open with a hook, on any look. appear: you burn into your own dark, empty room with 3D words')
+        p.add_argument('--hook-style', choices=['appear', 'invisible', 'flash'], help='open with a hook, on any look. appear: you burn into your own dark, empty room with 3D words. invisible: an empty room that talks, then you fill in. flash: a white shape of you flashes, then you are there')
         p.add_argument('--hook-words', help='with --hook-style: its big words (default: the first strong words you say)')
         p.add_argument('--hook-color', default='red', choices=['red', 'orange', 'gold', 'green', 'blue', 'violet', 'pink'], help='with --hook-style: the glow and the second word')
         p.add_argument('--hook-sound', default='glitch', choices=['glitch', 'whoosh', 'boom', 'none'], help='with --hook-style')

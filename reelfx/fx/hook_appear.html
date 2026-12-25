@@ -36,7 +36,8 @@ const D=__DATA__,{W,H}=D,DUR=D.dur,U=Math.min(W,H)/1080,$=i=>document.getElement
 const out=x=>1-Math.pow(1-x,4),inn=x=>x*x*x,soft=x=>x*x*(3-2*x),back=(x,c=1.1)=>1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2);
 const HX=D.head[0]*W,TOP=D.head[1]*H,CHIN=D.head[2]*H,FACE=(TOP+CHIN)/2,[cr,cg,cb]=D.color,rgb=(a)=>`rgba(${cr},${cg},${cb},${a})`;
 /* ---- camera: [time, looks at x, y, zoom, turn, seconds to get there, zoom drift per second]. In on your face, then back out as you appear */
-const K=[[0,HX,FACE,1.62,0,.01,-.12],[.34,W/2,H/2,1.07,0,.62,.03]];
+const NEW=D.style!='appear',AT=D.at;      // invisible and flash: the pictures come finished, and you are there from AT on
+const K=NEW?[[0,HX,lp(FACE,H/2,.45),1.18,0,.01,.05],[AT,W/2,H/2,1.07,0,.5,.03]]:[[0,HX,FACE,1.62,0,.01,-.12],[.34,W/2,H/2,1.07,0,.62,.03]];
 function cam(t){let i=0;while(i<K.length-1&&t>=K[i+1][0])i++;
  const st=j=>{const k=K[Math.max(j,0)];return [k[1],k[2],k[3],k[4]]};
  const end=(j,T)=>{const k=K[j],a=j?end(j-1,k[0]):st(0),b=st(j),u=cl((T-k[0])/k[5]),e=k[5]<.02?1:back(u,.5),v=a.map((x,q)=>lp(x,b[q],e));v[2]*=1+k[6]*Math.max(0,T-k[0]);return v};
@@ -84,8 +85,9 @@ if(A){const alone=!hidden&&!B,h=word(A.text,{L:hidden?'b':'f',t:A.t,x:W/2,w:maxW
 if(B){const h=word(B.text,{L:'f',t:B.t,x:W/2,w:maxW*.88,tall:b2,ry:.20,spin:-.26,mode:'slam',col:1});WS[WS.length-1].y=lay(fy);last=fy+h*Z/2}
 const under=last+26*U;
 /* ---- the rest of the line: white, dim until said */
+const FROM=D.style=='invisible'?.05:NEW?AT:.8;      // invisible: you are heard, not seen, so the words are there from the start
 const CP=D.small.map((ws,i)=>{const d=document.createElement('div'),nx=D.small[i+1];d.className='cap';d.style.cssText=`left:${W*.06}px;width:${W*.82}px;margin-left:${W*.03}px;top:${under}px;font-size:${60*U}px`;
- const sp=ws.map(w=>{const s=document.createElement('span');s.textContent=w[0];d.append(s);return [s,w[1]]});$('caps').append(d);return {d,a:Math.max(ws[0][1]-.03,.8),z:nx?Math.max(nx[0][1]-.03,.8):DUR,sp}});
+ const sp=ws.map(w=>{const s=document.createElement('span');s.textContent=w[0];d.append(s);return [s,w[1]]});$('caps').append(d);return {d,a:Math.max(ws[0][1]-.03,FROM),z:nx?Math.max(nx[0][1]-.03,FROM):DUR,sp}});
 const HIT=D.big.map((b,i)=>[b.t+.1,i==D.big.length-1?1:.6]),cbx=$('cb').getContext('2d'),cfx=$('cf').getContext('2d');
 function draw(t){
  const c=cam(t),p=cam(t-1/60),q=cam(t+1/60);let sx=0,sy=0;for(const [h,a] of HIT){const u=t-h;if(u>=0&&u<.4){const k=a*U*Math.exp(-u*11);sx+=Math.sin(u*92)*13*k;sy+=Math.cos(u*78)*20*k}}
@@ -93,12 +95,12 @@ function draw(t){
  [['L0',1],['L1',.9],['L2',1],['L3',1.12]].forEach(([id,m])=>{const s=Math.max((1+(c[2]-1)*m),id=='L0'?1.02:0)*pull;$(id).style.transform=`translate(${W/2+sx}px,${H/2+sy}px) scale(${s}) translate(${-lp(W/2,c[0],m)}px,${-lp(H/2,c[1],m)}px)`});
  const vx=(q[0]-p[0])*c[2],vy=(q[1]-p[1])*c[2],vz=(q[2]-p[2])/c[2]*520*U,bx=Math.min(18*U,Math.abs(vx)*.3+Math.abs(vz)*.12),by=Math.min(18*U,Math.abs(vy)*.3+Math.abs(vz)*.12);
  $('mbg').setAttribute('stdDeviation',`${bx.toFixed(1)} ${by.toFixed(1)}`);$('stage').style.filter=bx+by>1.4?'url(#mb)':'none';
- const foc=t<.9?7*U*(1-soft(cl((t-.3)/.5))):0;
- $('room').style.filter=`grayscale(.94) brightness(.30) contrast(1.16)${foc>.3?` blur(${foc.toFixed(1)}px)`:''}`;
- $('you').style.filter='saturate(.86) brightness(.93) contrast(1.05)';
- $('plate').style.opacity=1-soft(cl((t-.72)/.2));
+ const foc=!NEW&&t<.9?7*U*(1-soft(cl((t-.3)/.5))):0;
+ $('room').style.filter=NEW?'none':`grayscale(.94) brightness(.30) contrast(1.16)${foc>.3?` blur(${foc.toFixed(1)}px)`:''}`;
+ $('you').style.filter=NEW?'none':'saturate(.86) brightness(.93) contrast(1.05)';
+ $('low').style.opacity=$('vig').style.opacity=D.style=='flash'?soft(cl((t-AT)/.3)):1;$('plate').style.opacity=NEW?0:1-soft(cl((t-.72)/.2));
  const gy=(FACE+lp(0,.12*H,cl(t/.8))+.2*H)/1.4/H*100,gx=(HX+.2*W)/1.4/W*100;
- $('glow').style.opacity=cl((t-.05)/.25)*(1-soft(cl((t-.62)/.5)));$('glow').style.background=`radial-gradient(circle at ${gx}% ${gy}%,${rgb(.75)},${rgb(.22)} ${lp(9,34,cl(t/.7))}%,transparent ${lp(16,60,cl(t/.7))}%)`;
+ $('glow').style.opacity=NEW?0:cl((t-.05)/.25)*(1-soft(cl((t-.62)/.5)));$('glow').style.background=`radial-gradient(circle at ${gx}% ${gy}%,${rgb(.75)},${rgb(.22)} ${lp(9,34,cl(t/.7))}%,transparent ${lp(16,60,cl(t/.7))}%)`;
  $('flash').style.opacity=t>DUR-.07?cl((t-(DUR-.07))/.05)*.75:0;
  let bb=0,fb=0;TM.value=t;
  for(const w of WS){const on=t>=w.t,ex=inn(cl((t-(DUR-w.ex))/w.ex)),life=cl((t-w.t)/(DUR-w.t));

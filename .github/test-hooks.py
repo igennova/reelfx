@@ -27,6 +27,25 @@ assert hooks.length(2.2, [], 1.0) == 1.0
 t = hooks.tidy({'color': 'nope', 'sound': 7, 'text': None, 't0': 0, 't1': 0, 'style': 'x'})
 assert (t['color'], t['sound'], t['text'], t['len'], t['style']) == ('red', 'glitch', '', hooks.USUAL, 'appear')
 
+# invisible and flash: you are there from a strong word on, and it never flashes more than three times in a second
+from reelfx import ai_editor
+assert ai_editor.HOOK_STYLES == list(hooks.STYLES) and ai_editor.HOOK_COLORS == list(hooks.COLORS), 'the AI has to know every hook'
+page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'reelfx', 'app', 'static', 'index.html'), encoding='utf-8').read()
+assert all(f"['{s}','{n}'," in page for s, n in hooks.STYLES.items()), 'the app has to show every hook'
+assert hooks.reveal(hooks.tidy({}), W(say), 2.2) is None
+for style in ('invisible', 'flash'):
+    h = hooks.tidy({'style': style})
+    for n in range(1, 30):
+        for L in (1.0, 1.4, 2.2, 3.5):
+            at = hooks.reveal(h, W(say, n / 10), L); big, small = hooks.script(h, W(say, n / 10), L, at)
+            assert .3 <= at <= L - .45, (style, n, L, at)
+            assert all(at - .01 <= b['t'] < L for b in big) and [b['t'] for b in big] == sorted(b['t'] for b in big), (style, n, L, at, big)
+            assert style != 'flash' or L < 1.4 or at >= .79, 'two flashes have to fit in front'
+h = hooks.tidy({'style': 'invisible'}); at = hooks.reveal(h, W(say, .5), 2.2)
+assert abs(at - 1.1) < .15, at
+big, small = hooks.script(h, W(say, .5), 2.2, at)
+assert small and small[0][0][0] == 'crazy', 'what is said in the empty room has to be readable'
+
 a = np.zeros((160, 90)); a[40:80, 35:55] = 1; a[76:, 10:80] = 1
 x, top, neck = hooks._head(a)
 assert abs(x - .5) < .03 and abs(top - .25) < .02 and .42 < neck < .56, (x, top, neck)

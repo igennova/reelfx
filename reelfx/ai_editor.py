@@ -32,6 +32,7 @@ TEXT_STYLES = ['bold', 'cinema', 'creator', 'studio', 'signature', 'story', 'box
 OVERLAYS = ['light leak', 'speed lines']
 EFFECTS = ['hook', 'text', 'title', 'glitch', 'flash', 'confetti', 'brush', 'blocks', 'overlay', 'zoom', 'shake', 'bw', 'focus', 'bgcolor', 'outline', 'halftone', 'thermal', 'silver', 'paper', 'galaxy']
 
+HOOK_STYLES = ['appear', 'invisible', 'flash']                                   # and as STYLES there
 HOOK_COLORS = ['red', 'orange', 'gold', 'green', 'blue', 'violet', 'pink']      # the same names as COLORS in hooks.py
 SHADER_COLORS = {'outline': ['lime', 'white', 'orange', 'violet', 'sky'], 'halftone': ['mix', 'blue', 'orange', 'yellow', 'green', 'pink'],
                  'thermal': ['heat', 'ice', 'acid'], 'silver': ['silver', 'gold', 'rose', 'steel'],
@@ -71,7 +72,7 @@ SCHEMA = {
                 'type': {'type': 'string', 'enum': EFFECTS},
                 't0': {'type': 'number', 'description': 'source seconds'},
                 't1': {'type': 'number'},
-                'style': {'type': ['string', 'null'], 'description': 'for type text: ' + ' | '.join(TEXT_STYLES) + '. For type title: glitch (the letters tear in red and cyan) or null. For type glitch: soft (less strong) or null (strong). For brush and blocks, the shot behind: dark (the usual one, it stands out most) | close (same colours, for a light edit) | mono (black and white)'},
+                'style': {'type': ['string', 'null'], 'description': 'for type text: ' + ' | '.join(TEXT_STYLES) + '. For type title: glitch (the letters tear in red and cyan) or null. For type glitch: soft (less strong) or null (strong). For brush and blocks, the shot behind: dark (the usual one, it stands out most) | close (same colours, for a light edit) | mono (black and white). For type hook: ' + ' | '.join(HOOK_STYLES)},
                 'query': {'type': ['string', 'null'], 'description': 'for type overlay: ' + ' | '.join(OVERLAYS)},
                 'text': {'type': ['string', 'null'], 'description': 'for type title: the title text, 2-6 words. For type hook: its 1-4 big words, or null for the first strong words they say'},
                 'on': {'type': ['string', 'null'], 'description': 'for halftone, thermal, paper and galaxy: person | background | all (the whole picture); for silver: person | all; else null'},
@@ -108,9 +109,11 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
   and a closer shot of them is behind it; at t1 it breaks back again. blocks: white boxes flash open on the closer shot, tidy and techy. Where two clips
   meet, they go from one clip to the other instead (put t0 on that moment). 2-4 s from t0 to t1, starting on a new thought; one or two in a video,
   never in the same seconds as a hook, glitch or flash. Use them when they ask for transitions, particles or a cinematic, crazy or high-energy edit.
-- "hook" is a ready-made opening, on any template: the person burns into their own dark, empty room and their first strong words land round them in 3D
-  metal, with sound; then the template carries on. t0 0 (or start), t1 2.2 s later, one per video, and no title, glitch or flash in the same seconds.
-  Use it when they ask for a hook, a crazy opening or "appear", and when you choose the edit yourself and one person starts talking at once.
+- "hook" is a ready-made opening, on any template: strong words land round the person in 3D metal, with sound; then the template carries on. Its style:
+  appear (they burn into their own dark, empty room; the usual one), invisible (the room is empty while the voice already talks, a glass shape of them moves
+  in it, then they fill in; for secrets, magic, "nobody sees this", or when they ask for it) or flash (a pure white shape of them flashes twice in the dark, then it is them; for
+  hard, fast openings, or when they ask for a white flash or silhouette opening). t0 0 (or start), t1 2.2 s later, one per video, and no title, glitch or flash in the same seconds.
+  Use it when they ask for a hook, a crazy opening or one of these by name, and when you choose the edit yourself and one person starts talking at once.
   When a hook is all they ask for and there is no current template, give only that: template "custom", captions false, words [], no other effects.
   Not for a sincere or sad talk, and not when they asked for a simple, clean or light edit. Leave text null when what they say first is strong.
 - Another kind of hook, when they ask for a title or a glitch hook: a title of 2-6 strong words from t0 0 to about 2.5 s. A "glitch hook" is that title with style "glitch" plus a
@@ -741,7 +744,7 @@ def _clean(out, catalog, edl, duration):
         if t == 'hook':
             if any(x['type'] == 'hook' for x in fx):
                 continue
-            g.update(style='appear', color=e.get('color') if e.get('color') in HOOK_COLORS else 'red', text=re.sub(r'\s+', ' ', str(e.get('text') or '')).strip()[:40])
+            g.update(style=e.get('style') if e.get('style') in HOOK_STYLES else 'appear', color=e.get('color') if e.get('color') in HOOK_COLORS else 'red', text=re.sub(r'\s+', ' ', str(e.get('text') or '')).strip()[:40])
         if t in SHADER_COLORS:
             g['on'] = e.get('on') if t != 'outline' and e.get('on') in ('person', 'background', 'all') else None
             g['color'] = e.get('color') if e.get('color') in SHADER_COLORS[t] else None

@@ -4,13 +4,15 @@ A hook is one of your effects (over.py): {"type": "hook", "style": "appear", "t0
 start of the edit. It is drawn once into a clip of its own (assets/hook_*.mp4) that lies over the finished page, so every template takes it.
 
 appear: your own room, dark and empty. A glow starts at your face and burns outwards until you are there. Your first strong words land behind
-your head and in front of you in 3D metal, and the rest of the line is said small below them."""
+your head and in front of you in 3D metal, and the rest of the line is said small below them.
+invisible: your room, empty, while your voice already talks. Something like glass moves in it; on a strong word you fill in from the ground up.
+flash: a dark room and you as a white shape, two flashes, and on the next one you are there. Never more than three flashes in a second."""
 import hashlib, html, json, os, re, shutil, subprocess, sys, tempfile
 import numpy as np
 from . import project
 from .util import HF, PKG, fresh, log, npx_hf, probe, tool
 
-STYLES = {'appear': 'Appear'}
+STYLES = {'appear': 'Appear', 'invisible': 'Invisible', 'flash': 'White flash'}
 COLORS = {'red': (255, 31, 26), 'orange': (255, 122, 20), 'gold': (255, 190, 40), 'green': (40, 225, 90), 'blue': (30, 130, 255), 'violet': (138, 70, 255), 'pink': (255, 50, 150)}
 SOUNDS = ('glitch', 'whoosh', 'boom', 'none')
 WANT = {}                                 # --hook-style: a hook from the command line
@@ -51,11 +53,26 @@ def _split(text):
     return [' '.join(ws[:k]), ' '.join(ws[k:])]
 
 
-def script(h, words, L):
+def reveal(h, words, L):
+    """When you become visible (s): on a strong word near the middle. appear: from the start (None)."""
+    from .looks.common import STOP, clean
+    if h['style'] == 'appear':
+        return None
+    if h['style'] == 'flash':                             # two flashes come first, at least 0.4 s apart: on the very first frame and halfway
+        lo, hi, best = 0.80, min(1.15, L - 0.55), 0.85
+    else:
+        lo, hi, best = 0.75, L - 0.70, 0.52 * L
+    hi = max(hi, lo)
+    on = [w['t0'] for w in words if lo <= w['t0'] <= hi and clean(w['w']).lower() not in STOP and len(clean(w['w'])) > 2]
+    return round(min(max(min(on, key=lambda t: abs(t - best)) if on else best, lo), hi, max(L - 0.5, 0.3)) * FPS) / FPS
+
+
+def script(h, words, L, after=None):
     """What is written when -> (big: [{text, t}], small: [[[word, t], ...], ...]). Without a text of your own: the first strong words you say."""
     from .looks.common import STOP, clean
     said = [dict(w=w['w'].strip(), t0=w['t0'], t1=w['t1']) for w in words if w['t0'] < L - 0.12 and clean(w['w'])]
     big, used = [], set()
+    late = lambda w: after is None or h['style'] != 'invisible' or w['t0'] >= after - 0.12        # said while nobody is there yet: that stays in the small words
     if h['text']:
         for line in _split(h['text']):                    # said as well? Then it lands when you say it
             first = clean(line.split()[0]).lower()
@@ -64,17 +81,22 @@ def script(h, words, L):
             mine = [clean(x).lower() for x in line.split()]
             for j in range(i, len(said)) if i is not None else ():
                 if mine and clean(said[j]['w']).lower() == mine[0]:
-                    used.add(j); mine.pop(0)
+                    mine.pop(0)
+                    if late(said[j]):
+                        used.add(j)
                 else:
                     break
     else:
         strong = [i for i, w in enumerate(said) if clean(w['w']).lower() not in STOP and len(clean(w['w'])) > 2 and w['t0'] < L - 0.6]
+        strong = [i for i in strong if late(said[i])] or strong[:2]
         pair = next((i for i in strong if i + 1 in strong and said[i + 1]['t0'] - said[i]['t1'] < 0.4), None)      # two said together beat two far apart
         strong = strong[:2] if pair is None else [pair, pair + 1]
         for i in strong or ([0] if said else []):
-            big.append(dict(text=clean(said[i]['w']), t=said[i]['t0'])); used.add(i)
+            big.append(dict(text=clean(said[i]['w']), t=said[i]['t0']))
+            if late(said[i]):
+                used.add(i)
     for k, b in enumerate(big):
-        b.pop('said', None); b['t'] = round(min(max(b['t'] - 0.03, (0.30, 0.62)[k]), L - 0.7), 3)
+        b.pop('said', None); b['t'] = round(min(max(b['t'] - 0.03, (0.30, 0.62)[k], (after or 0) + 0.2 * k), L - (0.7 if after is None else 0.45)), 3)
     if len(big) == 2:
         big[1]['t'] = round(max(big[1]['t'], big[0]['t'] + 0.2), 3)
     small, rest = [], [w for i, w in enumerate(said) if i not in used] if h['captions'] else []
@@ -220,8 +242,8 @@ def _wall(work, you, n, w=120):
     return (a.min(0) < 90) & (c.std(0) < 5)
 
 
-def _burn(work, you, d, W, H, n, color, out):
-    """The empty room (room.jpg), the video (cam.mp4) and you, burning in (you.webm), into `out` -> where your head is, or None without a person."""
+def _open(work, you, W, H, n, out):
+    """The first n frames, as big as the page, as out/cam.mp4 -> (pictures, masks of you), frame by frame."""
     cam = f'{work}/assets/cam.mp4'; info = probe(cam)
     s = max(W / info['w'], H / info['h']); sw, sh = round(info['w'] * s / 2) * 2, round(info['h'] * s / 2) * 2
     dec = ['-c:v', 'libvpx-vp9', '-i', you, '-frames:v', '1', '-vf', f'alphaextract,scale={sw // 8}:{sh // 8}', '-f', 'rawvideo', '-pix_fmt', 'gray', '-']
@@ -240,6 +262,18 @@ def _burn(work, you, d, W, H, n, color, out):
                               input=(wall * 255).astype(np.uint8).tobytes(), capture_output=True, check=True).stdout
         keep = 1 - np.frombuffer(gone, np.uint8)[:W * H].reshape(H, W).astype(np.float32) / 255
         alphas = ((a * keep).astype(np.uint8) for a in alphas)
+    return pics, alphas
+
+
+def _writer(out, W, H, alpha):
+    code = ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-crf', '18', '-b:v', '0', '-deadline', 'realtime', '-cpu-used', '6', '-row-mt', '1', '-g', '15', '-auto-alt-ref', '0'] if alpha else \
+           ['-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-g', '15', '-pix_fmt', 'yuv420p']
+    return subprocess.Popen([tool('ffmpeg'), '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba' if alpha else 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', *code, out], stdin=subprocess.PIPE)
+
+
+def _burn(work, you, d, W, H, n, color, out):
+    """The empty room (room.jpg), the video (cam.mp4) and you, burning in (you.webm), into `out` -> where your head is, or None without a person."""
+    pics, alphas = _open(work, you, W, H, n, out)
     rng = np.random.default_rng(4)
     N = .5 * _noise(rng, 26, 14, W, H) + .3 * _noise(rng, 80, 44, W, H) + .2 * _noise(rng, 320, 30, W, H) - .5      # the last one: thin sideways streaks
     ease = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
@@ -278,30 +312,111 @@ def _burn(work, you, d, W, H, n, color, out):
     return head
 
 
+def _arrive(work, you, W, H, n, color, out, style, at):
+    """invisible and flash: what is behind the letters (cam.mp4) and you in front of them (you.webm), all effects drawn in; you are there from `at` on."""
+    from .shaders import blur, grow
+    pics, alphas = _open(work, you, W, H, n, out)
+    ease = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
+    k = min(W, H) / 1080; tone = np.array(color, np.float32); h2, w2 = H // 2, W // 2
+    rng = np.random.default_rng(4)
+    N = .6 * _noise(rng, 30, 16, W, H) + .4 * _noise(rng, 110, 60, W, H) - .5
+    yy = (np.arange(H, dtype=np.float32) / H)[:, None]
+    iy, ix = np.mgrid[0:h2, 0:w2]
+    up = lambda z: grow(z, H, W)
+    back, front, head, room, buf = None, None, None, None, np.zeros((H, W, 4), np.uint8)
+    try:
+        for i, (c, a) in enumerate(zip(pics, alphas)):
+            t, c = i / FPS, c.astype(np.float32)
+            if i == 0:
+                head = _head(a[::8, ::8] / 255)
+                if not head:
+                    break
+                hole = _grow(a[::2, ::2] > 6, round(14 * k) + 2)[:h2, :w2]; hole[-1] |= hole[-min(8, h2)]
+                m = (~hole).astype(np.float32); small = c[::2, ::2][:h2, :w2]
+                fill = np.clip(_fill(small * m[..., None], m), 0, 255)
+                soft = np.clip(blur(hole.astype(np.float32), max(round(5 * k), 1)) * 1.6, 0, 1)
+                fill = np.stack([blur(fill[..., q], max(round(3 * k), 1)) for q in range(3)], -1) * soft[..., None] + small * (1 - soft[..., None])
+                gone = up(soft)[..., None]                 # the room itself stays sharp; only where you were it is made up
+                room = np.stack([up(fill[..., q]) for q in range(3)], -1) * gone + c * (1 - gone)
+                room += rng.normal(0, 2.2, (H, W, 1)).astype(np.float32) * gone
+                back, front = _writer(f'{out}/back.mp4', W, H, False), _writer(f'{out}/you.webm', W, H, True)
+            A = a.astype(np.float32) / 255
+            A *= up(ease((blur(A[::2, ::2][:h2, :w2], max(round(7 * k), 1)) - .12) / .22))      # crumbs of a poster the finder took for hair
+            u = t - at
+            if style == 'flash':
+                flash = max([np.exp(-max(t - s - .10, 0) / .045) for s in (0, at / 2) if t >= s - 1e-3] or [0]) if u < 0 else 1
+                halo = up(np.clip(blur(A[::2, ::2][:h2, :w2], max(round(34 * k), 2)) * 1.1, 0, 1))[..., None]
+                grey = c.mean(2, keepdims=True) * .94 + c * .06
+                light = float(flash) if u < 0 else float(np.exp(-u / .13))
+                bg = (room.mean(2, keepdims=True) * .10 if u < 0 else grey * (.10 + .20 * ease(u / .25))) + halo * (tone * .55 + 40) * light
+                w = 1 - ease(u / .22) if u >= 0 else 1
+                rgb, alpha = c * (1 - w) + 255 * w, A * (float(flash) if u < 0 else 1)
+            else:
+                dim = .70 + .10 * float(ease(u / .4))
+                bg = room * dim; glass = None
+                g = float(ease((t - .16) / .40)) * (1 - float(ease((u - .30) / .12)))
+                if g > .01:                                # glass: the room bent by your shape, light on its edges, a little of your face
+                    s = A[::2, ::2][:h2, :w2]; lum = c[::2, ::2][:h2, :w2].mean(2) / 255
+                    body = blur(s, max(round(9 * k), 1)) + .35 * blur(lum, max(round(4 * k), 1)) * s
+                    gy, gx = np.gradient(body)
+                    q = 1 / max(k, .2)
+                    bend = 520 * k
+                    sy = np.clip(iy + gy * q * bend * .5 + 5 * k * np.sin(iy / (26 * k) + t * 7) * s, 0, h2 - 1).astype(int)
+                    sx = np.clip(ix + gx * q * bend * .5, 0, w2 - 1).astype(int)
+                    lit = np.clip((gx * .55 + gy * .83) * q * 17, -1, 1)
+                    rim = np.clip(s - blur(s, max(round(5 * k), 1)), 0, 1) * 2
+                    fine = (lum - blur(lum, max(round(7 * k), 1))) * 120
+                    glass = fill[sy, sx] * dim * 1.06 + (np.clip(lit, 0, 1) * 150 - np.clip(-lit, 0, 1) * 45 + fine)[..., None] + rim[..., None] * (tone * .45 + 120)
+                    glass = np.stack([up(glass[..., z]) for z in range(3)], -1)
+                edge = yy - (1.12 - 1.32 * float(ease(u / .34))) + N * .13      # you fill in from the ground up
+                e = ease(edge / .03) if u >= 0 else np.zeros_like(A)
+                hot = np.exp(-np.maximum(edge, 0) / .035)[..., None] * (1 - float(ease((u - .26) / .12)))
+                rgb, alpha = c + hot * (tone * .8 + 110), A * e
+                if glass is not None:                      # in front of the letters, like you
+                    e = e[..., None] if u >= 0 else 0
+                    rgb, alpha = rgb * e + glass * (1 - e), A * np.maximum(e[..., 0], g) if u >= 0 else A * g
+            back.stdin.write(np.clip(bg, 0, 255).astype(np.uint8).tobytes())
+            buf[..., :3] = np.clip(rgb, 0, 255); buf[..., 3] = np.clip(alpha * 255, 0, 255); front.stdin.write(buf.tobytes())
+    finally:
+        for p in (back, front):
+            if p:
+                p.stdin.close(); p.wait()
+        pics.close(); alphas.close()
+    if not head:
+        return _burn(work, you, None, W, H, n, color, out)
+    if back.returncode or front.returncode:
+        raise RuntimeError('it could not be drawn')
+    os.replace(f'{out}/back.mp4', f'{out}/cam.mp4')
+    subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=16x16', '-frames:v', '1', f'{out}/room.jpg'], check=True)
+    return head
+
+
 # ---------------------------------------------------------------- the clip
 def bake(work, h, words, W, H, dur):
     """-> (assets/hook_*.mp4, its length, when its big words land)."""
     L = length(h['len'], words, dur); n = round(L * FPS)
-    big, small = script(h, words, L)
+    r = reveal(h, words, L)
+    big, small = script(h, words, L, r)
     st = os.stat(f'{work}/assets/cam.mp4')
-    key = hashlib.sha1(json.dumps([VERSION, st.st_size, st.st_mtime_ns, W, H, n, h['style'], h['color'], big, small]).encode()).hexdigest()[:14]
+    key = hashlib.sha1(json.dumps([VERSION, st.st_size, st.st_mtime_ns, W, H, n, h['style'], r, h['color'], big, small]).encode()).hexdigest()[:14]
     rel, d = f'assets/hook_{key}.mp4', f'{work}/build/hook'
     if not os.path.exists(f'{work}/{rel}'):
         os.makedirs(d, exist_ok=True)
         you = _matte(work, d, n)
-        burnt = f'{d}/{hashlib.sha1(json.dumps([VERSION, you, st.st_size, st.st_mtime_ns, W, H, n, h["color"]]).encode()).hexdigest()[:14]}'
+        burnt = f'{d}/{hashlib.sha1(json.dumps([VERSION, you, st.st_size, st.st_mtime_ns, W, H, n, h["style"], r, h["color"]]).encode()).hexdigest()[:14]}'
         if not os.path.exists(f'{burnt}/head.json'):       # (another text uses the same one: only the letters are drawn again)
             shutil.rmtree(burnt, ignore_errors=True); os.makedirs(burnt)
-            head = _burn(work, you, d, W, H, n, COLORS[h['color']], burnt)
+            head = _burn(work, you, d, W, H, n, COLORS[h['color']], burnt) if r is None else _arrive(work, you, W, H, n, COLORS[h['color']], burnt, h['style'], r)
             with open(f'{burnt}/head.json', 'w') as fh:
                 json.dump(head, fh)
         with open(f'{burnt}/head.json') as fh:
             head = json.load(fh)
         if not head:
             log('hook: nobody found in the first seconds, so the whole picture appears')
-        with open(f'{PKG}/fx/hook_{h["style"]}.html', encoding='utf-8') as fh:
+            r = None
+        with open(f'{PKG}/fx/hook_appear.html', encoding='utf-8') as fh:
             page = fh.read()
-        data = json.dumps(dict(W=W, H=H, dur=L, head=head or [.5, .2, .5], person=bool(head), big=big, small=small, color=COLORS[h['color']]), ensure_ascii=False).replace('</', '<\\/')
+        data = json.dumps(dict(W=W, H=H, dur=L, head=head or [.5, .2, .5], person=bool(head), big=big, small=small, style=h['style'] if r is not None else 'appear', at=r or 0, color=COLORS[h['color']]), ensure_ascii=False).replace('</', '<\\/')
         page = page.replace('__W__', str(W)).replace('__H__', str(H)).replace('__DUR__', f'{L:.4f}').replace('__SHAPE__', 'portrait' if H > W else 'landscape').replace('__GSAP__', project.GSAP).replace('__DATA__', data)
         log('hook: drawing it')
         with tempfile.TemporaryDirectory(prefix='reelfx-hook-') as tmp:
@@ -315,19 +430,19 @@ def bake(work, h, words, W, H, dur):
             with open(f'{tmp}/package.json', 'w') as fh:
                 fh.write('{"name": "hook", "private": true}')
             for _ in range(2):                                # (its 3D letters come from the internet: one bad moment must not lose the hook)
-                r = subprocess.run([tool('npx'), '--yes', HF, 'render', tmp, '-o', f'{tmp}/o.mp4', '--fps', str(FPS), '-q', 'looks', '--quiet'],
+                made = subprocess.run([tool('npx'), '--yes', HF, 'render', tmp, '-o', f'{tmp}/o.mp4', '--fps', str(FPS), '-q', 'looks', '--quiet'],
                                    capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
-                if not r.returncode and os.path.exists(f'{tmp}/o.mp4'):
+                if not made.returncode and os.path.exists(f'{tmp}/o.mp4'):
                     break
-            if r.returncode or not os.path.exists(f'{tmp}/o.mp4'):
-                raise RuntimeError('it could not be drawn (' + ' '.join((r.stdout + r.stderr).split())[-140:] + ')')
+            if made.returncode or not os.path.exists(f'{tmp}/o.mp4'):
+                raise RuntimeError('it could not be drawn (' + ' '.join((made.stdout + made.stderr).split())[-140:] + ')')
             subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-i', f'{tmp}/o.mp4', '-an', '-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-g', '6', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', f'{tmp}/g.mp4'], check=True)
             shutil.move(f'{tmp}/g.mp4', f'{work}/{rel}')      # (a picture to jump to every few frames, or the preview lags when you drag the playhead)
         for folder, own in ((f'{work}/assets', lambda f: f.startswith('hook_')), (d, lambda f: True)):      # the newest few stay, so undo is quick
             fs = sorted((os.path.join(folder, f) for f in os.listdir(folder) if own(f)), key=os.path.getmtime, reverse=True)
             for f in fs[6:]:
                 shutil.rmtree(f) if os.path.isdir(f) else os.remove(f)
-    return rel, L, [b['t'] for b in big]
+    return rel, L, [b['t'] for b in big], r
 
 
 def put(work, page, effects, words, W, H, dur, snd):
@@ -337,7 +452,7 @@ def put(work, page, effects, words, W, H, dur, snd):
         return page, [], [], []
     h = tidy(e)
     try:
-        src, L, lands = bake(work, h, words, W, H, dur)
+        src, L, lands, at = bake(work, h, words, W, H, dur)
     except (RuntimeError, OSError, subprocess.SubprocessError, SystemExit) as x:
         why = f'{os.path.basename(str(x.cmd[0]))} stopped' if isinstance(x, subprocess.SubprocessError) else ' '.join(str(x).split())
         log(f'effects: left out the hook: {why[:300]}')          # (the app reads this line and says it: server.left_out)
@@ -357,5 +472,5 @@ def put(work, page, effects, words, W, H, dur, snd):
     if not os.path.exists(f'{work}/{hit}'):
         os.makedirs(f'{work}/assets/sfx', exist_ok=True); shutil.copy(f'{PKG}/sounds/cinematic-impact.mp3', f'{work}/{hit}')
     loud = dict(glitch=2.2, whoosh=2.0, boom=1.2)[h['sound']]      # measured: well under a normal voice, or nobody hears them
-    sounds = [(0.06, snd[h['sound']], 0.68, loud)] + [(t + .1, hit, 1.2, 0.6) for t in lands[-1:]]
+    sounds = [(max(at - 0.10, 0) if h['style'] == 'invisible' and at else 0.06, snd[h['sound']], 0.68, loud)] + [(t + .1, hit, 1.2, 0.6) for t in lands[-1:]]
     return page, body, js, sounds
