@@ -663,10 +663,11 @@ def sound(segs, k=0, silent=False):
 
 def render_cam(src, b, assets, info, segs, W, H, cx):
     out = f'{assets}/cam.mp4'
-    key, akey = f'{b}/cam.key', f'{b}/cam_sound.key'
+    key, akey, skey = f'{b}/cam.key', f'{b}/cam_sound.key', f'{b}/cam_src.key'
     sig = json.dumps([segs, W, H, cx if isinstance(cx, list) else round(cx, 3)])
-    wav = voiced(src, b, info)
-    if os.path.exists(out) and os.path.exists(key) and open(key).read() == sig and fresh(out, src):
+    wav, me = voiced(src, b, info), os.path.abspath(src)
+    mine = not os.path.exists(skey) or open(skey, encoding='utf-8').read() == me       # (another video in the same --work folder; older folders have no note)
+    if mine and os.path.exists(out) and os.path.exists(key) and open(key).read() == sig and fresh(out, src):
         if (open(akey).read() if os.path.exists(akey) else '') != ('clean' if wav else ''):      # only the sound changes: the picture is kept, and
             t, part = os.stat(out), f'{b}/cam_sound.mp4'                                    # its date too, so the cutout is not made again
             fc = sound(segs, 1) + [''.join(f'[a{i}]' for i in range(len(segs))) + f'concat=n={len(segs)}:v=0:a=1[a]']
@@ -724,6 +725,7 @@ def render_cam(src, b, assets, info, segs, W, H, cx):
         cmd += ['-map', '[vf]', *enc, '-an', full]
     run(cmd)
     open(akey, 'w').write('clean' if wav else '')
+    open(skey, 'w', encoding='utf-8').write(me)
     open(key, 'w').write(sig)
     return out
 

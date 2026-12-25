@@ -347,6 +347,10 @@
   .msg.ai ul { margin:8px 0 0; padding:0; list-style:none; color:var(--muted); font-size:12.5px; } .msg.ai li { margin:4px 0; padding-left:12px; border-left:2px solid var(--line2); }
   .msg.ai .sum { margin-top:9px; font-size:12px; color:var(--muted); }
   .msg.ai .acts { display:flex; gap:7px; margin-top:12px; }
+  .three { display:grid; gap:8px; margin:12px 0 0; } .threei { display:block; width:100%; text-align:left; font:inherit; color:var(--text); padding:13px 14px; border:1px solid var(--line); border-radius:16px; background:var(--raised); cursor:pointer; }
+  .threei:hover:not(:disabled), .threei:focus-visible { border-color:var(--muted); } .threei:disabled { opacity:.45; cursor:default; } .threei.on { opacity:1; border-color:var(--text); }
+  .threei b { display:flex; align-items:center; gap:8px; font-weight:600; } .threei b i { display:flex; margin-left:auto; } .threei b i u { width:13px; height:13px; border-radius:50%; margin-left:-4px; border:1px solid #ffffff40; }
+  .threei span { display:block; margin-top:4px; font-size:13px; } .threei small { display:block; margin-top:7px; font-size:12px; line-height:1.5; color:var(--muted); } .three + .acts { flex-wrap:wrap; }
   .msg.bad { color:var(--muted); } .msg.ai.bad::before { background:var(--err); } .msg.bad b { display:block; color:var(--text); font-weight:600; margin-bottom:3px; } .msg.bad .acts { flex-wrap:wrap; }
   .msg.bad details { margin-top:10px; font-size:12px; } .msg.bad summary { cursor:pointer; color:var(--faint); } .msg.bad pre { margin:6px 0 0; white-space:pre-wrap; word-break:break-word; font-size:11px; max-height:140px; overflow:auto; }
   .msg.err { color:var(--err); } .msg.ai.err::before { background:var(--err); }
@@ -510,6 +514,7 @@
         <h2>What are we<br>making today?</h2>
         <p>Drop a video and say it in your own words. Change your mind any time: “remove the confetti”.</p>
         <div class="ideas" id="ideas">
+          <button data-q="Edit this crazy" data-pro="1"><i class="orb"></i><span><b>Edit this crazy</b><small>Three ideas, you pick one, no template</small></span></button>
           <button data-q="Add glowing balls flying around me and a laser scan, with sounds" data-pro="1"><i class="orb"></i><span><b>Balls and a laser around me</b><small>Pro draws it for your video</small></span></button>
           <button data-q="Make your own animations that show what I am saying, in the style of the template" data-pro="1"><i class="orb o2"></i><span><b>Animate what I’m saying</b><small>Pro draws it for your video</small></span></button>
           <button data-q="Make it hype, with big words behind my head"><i class="q">Aa</i><span><b>Make it hype</b><small>Big words behind your head</small></span></button>
@@ -685,6 +690,9 @@
   <div class="cnl">Or an API key</div>
   <div class="keys" id="keyList"></div>
   <div id="keyBox"></div>
+  <div class="cnl">Better photos for Pro (optional)</div>
+  <div class="keys" id="photoList"></div>
+  <div id="photoBox"></div>
   <div class="cnf"><label id="modelRow">Model <input type="text" id="modelIn" list="mdlList" autocomplete="off" onchange="saveModel()"><datalist id="mdlList"></datalist></label>
     You sign in on the company's own page. reelfx never sees your password, and keys stay on this computer.</div>
 </div></div>
@@ -795,7 +803,7 @@ function renderCats() {
 }
 function setCat(c) { S.cat = c; renderCats(); }
 function selectTpl(id) {
-  S.tpl = S.templates.find(t => t.id === id); if (!S.tpl) return;
+  S.tpl = S.templates.find(t => t.id === id); if (!S.tpl) return; S.own = null; S.hookWas = null;      // (from here the chat is about this template again)
   if (S.hookOnly) { S.hookOnly = false; $('capSw').classList.add('on'); }      // the captions were only off for a hook on its own
   document.querySelectorAll('.tcard').forEach(c => c.classList.toggle('sel', c.dataset.id === id));
   $('tplName').textContent = S.tpl.name; $('tplDesc').textContent = S.tpl.desc;
@@ -950,6 +958,7 @@ async function liveTick() {
   liveLabel(first ? 'Building…' : 'Updating…', true);
   const busy = (on, stage, pct) => on ? cover(tplName, stage, pct) : cover();
   if (wait) { showVid('pv'); busy(true); }
+  let old = false;                                       // you changed the hook while this one was drawn: wait for the new one
   try {
     const { job } = await api('/api/render', { ...JSON.parse(sig), live:true }); S.liveJob = job;
     if (S.format !== JSON.parse(sig).format) { S.liveDrop = job; api(`/api/job/${job}/cancel`, {}).catch(() => {}); }
@@ -958,6 +967,7 @@ async function liveTick() {
       const j = await api('/api/job/' + job);
       if (j.status === 'running') { liveLabel(`${j.stage || 'Building'} ${j.progress || 0}%`, true); if (wait) busy(true, j.stage, j.progress); continue; }
       if (!S.project || S.project.id !== JSON.parse(sig).id) { if (S.liveDrop === job) S.liveDrop = null; break; }      // another video is open now
+      old = !!hookKey() && hookKey() !== hook && S.liveDrop !== job && !isLong(); if (old) { hookWait(); break; }
       busy(false);
       if (j.status === 'done') {
         S.liveSig = sig; S.hookSeen = hook; S.liveReady = true; S.liveTpl = JSON.parse(sig).template; S.rows = j.result.rows; S.rowsOf = S.liveTpl; drawTl(); $('hfp').setAttribute('src', j.result.page); liveLabel('Preview', false); setTimeout(() => { sayLost(); const s = notIn(j.result); if (s) liveWarn(s); }, 0); S.liveLeft = !!(j.result.left || []).length;
@@ -975,7 +985,7 @@ async function liveTick() {
       break;
     }
   } catch (e) { liveLabel('Preview ⚠', false); liveWarn('⚠ ' + e.message); S.liveSig = sig; }
-  busy(false); S.liveJob = null; S.liveShow = false;
+  if (!old) busy(false); S.liveJob = null; S.liveShow = false;
 }
 setInterval(liveTick, 500);
 document.querySelectorAll('#fmtSeg button').forEach(b => b.onclick = () => pickFormat(b.dataset.v));
@@ -1023,8 +1033,9 @@ function renderHooks() {
 }
 // what comes after the hook: your video as it is, or the template (and captions) you had
 function hookAlone(on) {
-  if (on) { if (S.tpl && S.tpl.id !== 'custom') S.hookWas = S.tpl.id; selectTpl('custom'); $('capSw').classList.remove('on'); S.hookOnly = true; }
-  else { selectTpl(S.hookWas || 'custom'); $('capSw').classList.add('on'); S.hookWas = null; }
+  const was = S.tpl && S.tpl.id !== 'custom' ? S.tpl.id : S.hookWas;      // (picking a template forgets it)
+  if (on) { selectTpl('custom'); S.hookWas = was; $('capSw').classList.remove('on'); S.hookOnly = true; }
+  else { selectTpl(was || 'custom'); $('capSw').classList.add('on'); }
   renderHooks(); drawTl();
 }
 function setHook(o) { const g = theHook(); Object.assign(S.hook, o); if (g) { snap(); Object.assign(g, o); S.focusT = g.t0; setStage('Changed. The preview updates with it.'); renderSegs(); drawTl(); hookWait(); } else renderHooks(); }
@@ -1745,7 +1756,7 @@ function loadProject(j, name) {
   {
     if (S.hookOnly) { S.hookOnly = false; S.tpl = null; $('capSw').classList.add('on'); document.querySelectorAll('.tcard').forEach(c => c.classList.remove('sel')); }
     S.hookWas = null; S.liveLeft = false; dropLive(); noUndo(); ['addBtn', 'picBtn', 'newBtn'].forEach(k => $(k).style.display = ''); const np = (j.parts || []).length; $('clipsBtn').style.display = np > 1 ? '' : 'none'; $('clipsBtn').textContent = `Clips · ${np}`;
-    Object.assign(S, { rows:null, rowsOf:null, project:j, analyzed:false, analyzing:null, history:[], words:[], segs:[], sel:null, act:null, rw:null, cp:null, mine:{}, drop:[], keep:[], timed:[], pics:[], cards:[], fmtPick:null, srt:null }); srtHint(); renderPics();
+    Object.assign(S, { rows:null, rowsOf:null, project:j, own:null, ideas:null, analyzed:false, analyzing:null, history:[], words:[], segs:[], sel:null, act:null, rw:null, cp:null, mine:{}, drop:[], keep:[], timed:[], pics:[], cards:[], fmtPick:null, srt:null }); srtHint(); renderPics();
     $('empty').style.display = 'none'; $('player').style.display = ''; $('vtabs').style.display = ''; $('vtPv').style.display = 'none'; $('vtOut').style.display = 'none'; showVid('src');
     $('srcVid').src = j.url; $('pvStrip').innerHTML = ''; setTimeout(fitFrame, 30); $('projName').textContent = name; $('meta').textContent = `${j.w}×${j.h} · ${j.duration.toFixed(1)}s`;
     $('trBox').style.display = 'none'; renderSegs(); renderChips(); setTimeout(drawTl, 30);
@@ -1799,7 +1810,8 @@ function allWords() {
   const here = saidIn(S.cur); return [...new Set([...S.allWords.filter(w => !here.has(norm(w))), ...S.words])];
 }
 function clipWords(c) { if (c === S.cur) return S.words; const said = saidIn(c); return allWords().filter(w => said.has(norm(w))); }
-function clipSegs(c) { return S.segs.filter(g => g.t1 > c.start && g.t0 < c.end).map(({label, ...g}) => ({...g, t0:Math.max(g.t0, c.start), t1:Math.min(g.t1, c.end)})); }
+const plainSeg = ({label, ...g}, caps) => g.type === 'hook' && !caps ? { ...g, captions:false } : g;      // no captions: none in the hook either
+function clipSegs(c, caps) { return S.segs.filter(g => g.t1 > c.start && g.t0 < c.end).map(g => ({...plainSeg(g, caps), t0:Math.max(g.t0, c.start), t1:Math.min(g.t1, c.end)})); }
 async function moreClips() {
   try {
     const id = S.project.id, ask = S.ask = (S.ask || 0) + 1, r = await api('/api/clips', { id, n:+$('bestN').value || null });
@@ -1837,7 +1849,7 @@ async function exportShorts() {
   if (!S.tpl) { S.autoTpl = true; selectTpl('float'); S.autoTpl = false; }
   if (S.liveJob && S.liveJob !== true) { S.liveDrop = S.liveJob; try { await api(`/api/job/${S.liveJob}/cancel`, {}); } catch (e) {} }
   const todo = ks.map(k => S.best[k]), pid = S.project.id;  // these clips of this video with these settings, whatever is opened meanwhile
-  const asks = todo.map((c, i) => ({ ...exportBody(), start:c.start, end:c.end, clip:ks[i] + 1, words:clipWords(c), segments:clipSegs(c),
+  const asks = todo.map((c, i) => ({ ...exportBody(), start:c.start, end:c.end, clip:ks[i] + 1, words:clipWords(c), segments:clipSegs(c, $('capSw').classList.contains('on') || (auto && S.hookOnly)),
     ...(auto ? { mine:S.mine[c.template] || null, template:c.template, hook:null, card:null, palette:null, ...(S.hookOnly ? { captions:true } : {}) } : {}) }));
   S.batch = true; S.stopAll = false; let ok = 0; const skipped = new Set();
   todo.forEach(c => Object.assign(c, { status:'Waiting…', video:null })); renderBest();
@@ -1980,7 +1992,9 @@ function applyPlan(s) {
   const out = new Set(s.remove_made || []), cut = S.segs.filter(g => g.type === 'made' && out.has(g.name)),       // (its own sounds go with it)
     own = S.segs.filter(g => g.type === 'pic' || (g.lib && !(g.pro && cut.some(c => g.t0 >= c.t0 - 0.3 && g.t0 < c.t1))) || (g.type === 'made' && !out.has(g.name)));                 // sounds and clips from your library: the AI does not know them, so it cannot drop them (what Pro made stays until you ask)
   const had = theHook();                                 // (the AI does not choose the hook's sound)
-  S.segs = (s.effects || []).map(g => ({...(g.type === 'hook' ? { sound:(had || S.hook).sound } : {}), ...g, label:fxLabel(g)})).concat(own); S.act = null; renderSegs(); drawTl();
+  S.segs = (s.effects || []).map(g => ({...(g.type === 'hook' ? { sound:(had || S.hook).sound } : {}), ...g, label:fxLabel(g)})).concat(own); S.act = null;
+  S.hookOnly = s.template === 'custom' && s.captions === false && !!theHook();      // a hook on its own, as if you had picked it
+  renderSegs(); drawTl();
 }
 // a video whose editing you like: a link or a file. The AI looks at it once, when you send, and your edit follows its style
 function drawRef(open) {
@@ -2005,8 +2019,8 @@ async function studyRef(wait) {
 function setPro(on) {
   S.pro = !!on; localStorage.setItem('reelfx-pro', S.pro ? '1' : ''); document.querySelectorAll('#proSeg button').forEach(b => { const me = b.dataset.v === (S.pro ? '1' : '0'); b.classList.toggle('on', me); b.setAttribute('aria-pressed', me); });
   $('composer').classList.toggle('pro', S.pro);
-  $('proHint').textContent = S.pro ? 'Draws its own animations and checks them on your video. Takes minutes, uses more of your plan or key.' : 'Edits in seconds. Draws a small animation of its own when your video needs one (that takes a few minutes).';
-  $('prompt').placeholder = S.pro ? 'Ask for anything: “balls flying around me and a laser”' : 'Tell the AI how to edit this video…';
+  $('proHint').textContent = S.pro ? 'Shows three ideas, then makes the whole edit itself. Or ask for one thing. Takes minutes, uses more of your plan or key.' : 'Edits in seconds. Draws a small animation of its own when your video needs one (that takes a few minutes).';
+  $('prompt').placeholder = S.pro ? '“Edit this crazy”, or one thing: “balls flying around me”' : 'Tell the AI how to edit this video…';
 }
 async function makePro(q, before, wait, body, light) {
   if (S.liveJob && S.liveJob !== true) { S.liveDrop = S.liveJob; try { await api(`/api/job/${S.liveJob}/cancel`, {}); } catch (e) {} }
@@ -2024,6 +2038,47 @@ async function makePro(q, before, wait, body, light) {
   const first = r.segments.find(g => g.type === 'made'); if (first) S.focusT = first.t0;
   renderSegs(); drawTl(); loadMade(); setStage('', 0);
   return r;
+}
+// Pro, and the edit is left to it: three ideas, you pick one, and that one is built as a whole edit without a template
+function showIdeas(wait, q, got, hist) {
+  const pid = S.project.id;
+  const mine = S.ideas = { q, hist, list:got.ideas, el:wait, not:[...got.ideas.map(x => `${x.name}: ${x.line}`)] };
+  wait.innerHTML = `Here are three ways I would edit this. Which one?<div class="three">${got.ideas.map((x, k) => `<button class="threei" data-k="${k}"><b>${k + 1}. ${esc(x.name)}<i>${x.colors.map(c => `<u style="background:${c}"></u>`).join('')}</i></b><span>${esc(x.line)}</span>${x.moments.length ? `<small>${x.moments.map(m => '• ' + esc(m)).join('<br>')}</small>` : ''}</button>`).join('')}</div>
+    <div class="acts"><button class="btn sm primary" data-k="0">You choose</button><button class="btn sm" data-new="1">Three others</button></div><div class="sum">Making one takes 10 to 20 minutes and uses a good part of your plan or key.</div>`;
+  wait.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { if (S.ideas === mine && S.project && S.project.id === pid) pickIdea(+b.dataset.k, b.classList.contains('primary') ? 'You choose' : ''); });
+  wait.querySelector('[data-new]').onclick = () => { if (S.ideas === mine && !S.job && !$('sendBtn').disabled) sendPrompt(q, { others:1 }); };
+  setTimeout(() => wait.scrollIntoView({ block:'start' }), 0);      // (read from the first one down)
+}
+function closeIdeas(k) { if (!S.ideas) return; S.ideas.el.querySelectorAll('button').forEach(b => { b.disabled = true; if (b.classList.contains('threei') && +b.dataset.k === k) b.classList.add('on'); }); S.ideas = null; }
+async function pickIdea(k, said) {
+  if (S.job || $('sendBtn').disabled || !S.ideas || !S.ideas.list[k]) return;
+  const { q, hist, list } = S.ideas, idea = list[k]; closeIdeas(k); chatAdd('me', esc(said || idea.name)); S.history.push(`(picked the idea "${idea.name}")`);
+  await makeOwn(q, hist, idea);
+}
+// the whole edit: idea = build that one, null = change the one that is there
+async function makeOwn(q, hist, idea) {
+  const wait = chatAdd('ai p', 'Checking your AI…'), pid = S.project.id, t0 = Date.now(), here = () => S.project && S.project.id === pid; $('sendBtn').disabled = true;
+  try {
+    await modelOk();
+    if (S.liveJob && S.liveJob !== true) { S.liveDrop = S.liveJob; try { await api(`/api/job/${S.liveJob}/cancel`, {}); } catch (e) {} }
+    const b = { id:pid, prompt:q, history:hist, idea, ref:!!S.ref, format:S.format, lang:$('lang').value, clean_voice:$('voiceSw').classList.contains('on'), ...trim(), ...(S.drop.length ? { drop:S.drop } : {}), ...(S.keep.length ? { keep:S.keep } : {}) };
+    const { job } = await api('/api/own', b);
+    const steps = idea ? ['Cut the pauses, cut you out', `Make “${idea.name}”`, 'Look at every scene, fix what is off', 'Render the video'] : ['Look at the edit', 'Change it', 'Check it', 'Render the video'];
+    const r = await new Promise((ok, no) => watch(job, ok, (e, why) => no(Object.assign(new Error(e), { problem:why })), '', j => {
+      const s = Math.round((Date.now() - t0) / 1000), at = /^Making/.test(j.stage) ? 1 : /^(Drawing|Fixing|Looking)/.test(j.stage) ? 2 : /^(Rendering|Done)/.test(j.stage) ? 3 : 0;
+      wait.innerHTML = `<div class="prog"><div class="h">${esc(j.stage || 'Working')}<span>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span></div><div class="b"><i style="width:${j.progress || 2}%"></i></div>
+        <ol>${steps.map((t, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}">${esc(t)}</li>`).join('')}</ol><div class="acts"><button class="btn sm" onclick="cancelJob()">Stop</button></div></div>`; }));
+    if (!here()) throw new Error('This was for the video you had open before.');
+    S.own = { name:r.idea };
+    $('outVid').src = r.video + '?t=' + Date.now(); $('dl').href = r.video; outSrt(r.srt); $('vtabs').style.display = ''; $('vtOut').style.display = ''; showVid('out'); setStage('Done. Your edit is ready.', 100);
+    wait.innerHTML = `${esc(r.message)}<div class="sum">${esc(r.idea)} · no template${r.tokens ? ` · ${Math.round(r.tokens / 1000)}k tokens` : ''}</div>${(r.photos || []).length ? `<div class="sum">Free photos: ${r.photos.map(p => /^https?:\/\//.test(p.page) ? `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.title || 'photo')}</a>` : esc(p.title)).join(', ')}</div>` : ''}<div class="sum">Tell me what to change, or ask for something quite different.</div>
+      <div class="acts"><a class="btn sm primary" href="${esc(r.video)}" download>Download</a><button class="btn sm">Other ideas</button></div>`;
+    wait.querySelector('.acts button').onclick = () => { if (S.job || $('sendBtn').disabled || !here()) return; S.own = null; S.pro || setPro(1); sendPrompt('Show me other ideas for this video', { others:1, not:r.idea }); };
+  } catch (e) {
+    if (e.message === 'Cancelled') e = Object.assign(new Error('Stopped'), { problem:{ title:'Stopped', text:idea ? 'This idea was not made.' : 'Your edit is as it was.', retry:true } });
+    showProblem(wait, e, () => { if (!here() || S.job || $('sendBtn').disabled) return; wait.remove(); makeOwn(q, hist, idea); });
+  }
+  $('sendBtn').disabled = false; $('chat').scrollTop = 1e9;
 }
 // something went wrong: what it was, in plain words, and the button that gets you further
 function showProblem(el, e, again) {
@@ -2056,14 +2111,30 @@ async function sendPrompt(text, again) {
   if ($('sendBtn').disabled) return;                        // one at a time
   const hearing = () => !!(S.analyzing && !S.analyzed);     // still listening to a video you just dropped: that is waited for below
   if (S.job && !hearing()) { chatAdd('ai err', 'Wait until this is finished, or press Stop.'); return; }
+  if (S.pro && S.ideas && !again) {                         // the answer to "which one?", typed
+    const n = q.match(/^(?:(?:idea|number|no\.?|the)\s*)?(?:([123])|(first|second|third)(?: one)?)[.!]?$/i), name = S.ideas.list.findIndex(x => x.name.toLowerCase() === q.toLowerCase());
+    const k = n ? (n[1] ? n[1] - 1 : ['first', 'second', 'third'].indexOf(n[2].toLowerCase())) : /^(you choose|you pick|any|surprise me|your choice)[.!]?$/i.test(q) ? 0 : name;
+    if (k >= 0 && S.ideas.list[k]) { $('prompt').value = ''; return pickIdea(k, q); }
+  }
   const link = !S.ref && (q.match(/https?:\/\/[^\s<>"']+/i) || [])[0]; if (link) setRef({ url:link.replace(/[.,;)]+$/, ''), name:link.replace(/^https?:\/\/(www\.)?/i, '') });      // "edit it like https://…"
   if (!again) { $('prompt').value = ''; chatAdd('me', esc(q)); } $('sendBtn').disabled = true; const pro = S.pro; let half = null;
   const wait = chatAdd('ai' + (pro ? ' p' : ''), pro || !S.analyzed ? 'Checking your AI…' : 'Reading your video…');
+  let s, before;
   try {
     if (pro || !S.analyzed) { await modelOk(); wait.textContent = S.analyzed ? 'Reading your video…' : 'Listening to your video first…'; }
     if (!S.analyzed) { await (S.analyzing || analyzeP()); if (!S.analyzed) await analyzeP(); wait.textContent = 'Reading your video…'; }
     if (S.ref) { await studyRef(wait); wait.textContent = 'Reading your video…'; }
-    let s, before;
+    if (pro && S.own && !again) {                            // a whole edit is there: this changes it
+      before = [...S.history]; S.history.push(q); wait.remove(); $('sendBtn').disabled = false; return makeOwn(q, before, null);
+    }
+    if (pro && !(again && (again.s || again.part))) {        // the edit is left to the AI: three ideas first. One thing asked for: straight to work
+      wait.textContent = 'Thinking of ideas for your video…';
+      const pid = S.project.id, open = S.ideas, got = await api('/api/ideas', { id:pid, prompt:q, history:S.history, ref:!!S.ref, ...trim(), not_these:[...(open ? open.not : []), ...(again && again.not ? [again.not] : [])] });
+      if (!S.project || S.project.id !== pid) throw new Error('This was for the video you had open before.');
+      if (got.kind === 'whole') { const not = open ? open.not : []; closeIdeas(-1); showIdeas(wait, q, got, [...S.history]); S.ideas.not.unshift(...not); if (!again) S.history.push(q); $('sendBtn').disabled = false; return; }
+      closeIdeas(-1); wait.textContent = 'Reading your video…';
+      if (got.long && !S.toldLong) { S.toldLong = true; const n = chatAdd('ai', `For an edit made from nothing, pick one of the best clips first: it works up to ${got.long} seconds. For the long video I use a template.`); $('chat').insertBefore(n, wait); }
+    }
     if (again && again.s) ({ s, before } = again);          // the edit is there already: only the animations again
     else { s = await api('/api/ai', { id:S.project.id, prompt:q, current:S.tpl ? currentEdit() : null, history:S.history, pro, ref:!!S.ref }); before = [...S.history]; S.history.push(q); applyPlan(s); }
     let r = null;
@@ -2085,7 +2156,7 @@ async function sendPrompt(text, again) {
       <div class="acts"><button class="btn sm" onclick="previewVideo()">▶ Preview</button><button class="btn sm primary" onclick="exportVideo()">Export</button></div>`;
     if (s.needs_pro && !pro) {                              // Quick cannot draw it: one click makes it in Pro
       const b = document.createElement('button'); b.className = 'btn sm primary'; b.textContent = '✦ Make it with Pro'; b.title = 'Draws its own animations. Takes minutes, uses more of your plan or key.';
-      b.onclick = () => { if (S.job || $('sendBtn').disabled) return; b.remove(); setPro(1); sendPrompt(q, {}); }; const a = wait.querySelector('.acts'); a.querySelector('.primary').classList.remove('primary'); a.prepend(b);
+      b.onclick = () => { if (S.job || $('sendBtn').disabled) return; b.remove(); setPro(1); sendPrompt(q, { part:1 }); }; const a = wait.querySelector('.acts'); a.querySelector('.primary').classList.remove('primary'); a.prepend(b);
     }
   } catch (e) { const pid = S.project && S.project.id; showProblem(wait, e, () => { if (!S.project || S.project.id !== pid || (S.job && !hearing())) return; wait.remove(); S.pro === pro || setPro(pro); sendPrompt(q, half || {}); }); }
   $('sendBtn').disabled = false; $('chat').scrollTop = 1e9;
@@ -2099,7 +2170,7 @@ function exportBody() {
   return { id:S.project.id, template:S.tpl.id, format:S.format, lang:$('lang').value, grade:$('grade').value, words:S.words, ...trim(),
     captions:$('capSw').classList.contains('on'), smart:$('smartSw').classList.contains('on'), clean_voice:$('voiceSw').classList.contains('on'), srt:S.srtRev || 0,
     hook:$('hook').value || null, card:$('card').value || null, palette:$('palette').value || null, music:$('music').value || null, cards:S.cards, images:S.pics.map(p => p.name),
-    captions_style:S.baseCap, segments:S.segs.map(({label, ...g}) => g.type === 'hook' && !$('capSw').classList.contains('on') ? { ...g, captions:false } : g), ...(S.drop.length ? { drop:S.drop } : {}), ...(S.keep.length ? { keep:S.keep } : {}), ...(myRows('words').length || myRows('sounds').length ? { mine:S.mine[S.tpl.id] } : {}), cut:$('cutSw').classList.contains('on'), fixes:S.fixRev || 0 };
+    captions_style:S.baseCap, segments:S.segs.map(g => plainSeg(g, $('capSw').classList.contains('on'))), ...(S.drop.length ? { drop:S.drop } : {}), ...(S.keep.length ? { keep:S.keep } : {}), ...(myRows('words').length || myRows('sounds').length ? { mine:S.mine[S.tpl.id] } : {}), cut:$('cutSw').classList.contains('on'), fixes:S.fixRev || 0 };
 }
 // ---- your pictures (Gallery: behind you, Room: on the tiles): kept in this project
 function renderPics() {
@@ -2202,13 +2273,24 @@ function planCard(id) {
 }
 function drawPlans() { if (S.ai) $('planList').innerHTML = Object.keys(PLANS).map(planCard).join(''); }
 function drawConnect() {
-  const st = S.ai; drawPlans();
+  const st = S.ai; drawPlans(); drawPhotos();
   $('keyList').innerHTML = Object.keys(KEYS).map(id => { const p = st.providers.find(x => x.id === id), use = st.provider === id;
     return `<button class="${S.key === id ? 'on' : ''} ${use ? 'use' : ''}" aria-expanded="${S.key === id}" onclick="openKey('${id}')"><span class="lg ${id}" aria-hidden="true">${KEYS[id][0][0]}</span>${KEYS[id][0]}<i>${use ? 'In use' : p.has_key ? 'Key saved' : p.ready ? 'Found' : ''}</i></button>`; }).join('');
   drawKey();
   const p = st.providers.find(x => x.id === st.provider); $('modelRow').style.display = p ? '' : 'none'; if (!p) return;
   $('modelIn').value = p.model || ''; $('modelIn').placeholder = 'Default'; $('mdlList').innerHTML = '';
   api('/api/models?provider=' + p.id).then(r => { if (S.ai.provider === p.id) $('mdlList').innerHTML = r.models.filter(m => m.id).map(m => `<option value="${esc(m.id)}">${esc(mdlText(m))}</option>`).join(''); }).catch(() => {});
+}
+// free photo sites: Pro searches them for real things and places. Without a key it uses public-domain photos only
+const PHOTOS = { pixabay:['Pixabay', 'https://pixabay.com/api/docs/'], pexels:['Pexels', 'https://www.pexels.com/api/'] };
+function drawPhotos(err) {
+  const has = S.ai.photos || {}, id = S.photo;
+  $('photoList').innerHTML = Object.keys(PHOTOS).map(k => `<button class="${id === k ? 'on' : ''}" aria-expanded="${id === k}" onclick="S.photo = S.photo === '${k}' ? null : '${k}'; drawPhotos(); S.photo && $('photoIn').focus()"><span class="lg" aria-hidden="true">P</span>${PHOTOS[k][0]}<i>${has[k] ? 'Key saved' : ''}</i></button>`).join('');
+  $('photoBox').innerHTML = !id ? '' : `<div class="kbox"><p>${has[id] ? `Your ${PHOTOS[id][0]} key is saved. Paste a new one to replace it.` : `<a href="${PHOTOS[id][1]}" target="_blank" rel="noopener">Get a free ${PHOTOS[id][0]} key ↗</a> and paste it here. Only the search words are sent there.`}</p><div class="r"><input type="password" id="photoIn" placeholder="${PHOTOS[id][0]} API key" aria-label="${PHOTOS[id][0]} API key" autocomplete="off" onkeydown="if(event.key==='Enter')savePhoto()"><button class="btn primary" onclick="savePhoto()">Save</button>${has[id] ? '<button class="btn ghost" onclick="savePhoto(1)">Remove</button>' : ''}</div><div class="ccerr" role="alert" style="margin:9px 0 0">${esc(err || '')}</div></div>`;
+}
+async function savePhoto(remove) {
+  const key = remove ? '' : $('photoIn').value.trim(); if (!key && !remove) return drawPhotos('Paste your key first.');
+  try { S.ai = await api('/api/photos/key', { site:S.photo, key }); S.photo = null; drawPhotos(); } catch (e) { drawPhotos(e.message); }
 }
 function drawKey(err) {
   const id = S.key; if (!id) { $('keyBox').innerHTML = ''; return; }

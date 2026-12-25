@@ -605,7 +605,7 @@ def run(job):
     shutil.rmtree(tmp, ignore_errors=True); tidy(work)
 
 
-def main(f):
+def main(f, run=run):
     from . import ai_editor
     try:
         with open(f, encoding='utf-8') as fh:

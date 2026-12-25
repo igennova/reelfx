@@ -287,7 +287,7 @@ def provider():
 
 def status():
     c = _cfg()
-    return {'provider': provider(), 'chosen': c.get('provider'),
+    return {'provider': provider(), 'chosen': c.get('provider'), 'photos': {x: bool(load_key(x) or os.environ.get(f'{x.upper()}_API_KEY')) for x in ('pixabay', 'pexels')},
             'providers': [dict(id=p, name=n, ready=ready(p), needs_key=k, has_key=bool(load_key(p)),
                                model=(c.get('models') or {}).get(p) or m) for p, (n, m, k) in PROVIDERS.items()],
             'plans': {'claude_code': {'cli': bool(claude_cli()), 'login': claude_login()}, 'codex': {'cli': bool(codex_cli()), 'login': codex_login()}}}
@@ -672,7 +672,7 @@ def _ask(system, user, images=(), started=None, timeout=300):
         kw = dict(betas=['server-side-fallback-2026-07-01'], fallbacks='default') if model in FALLBACK else {}
         content = [{'type': 'text', 'text': user}] + [x for name, f in images for x in (
             {'type': 'text', 'text': name}, {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/jpeg', 'data': _b64(f)}})]
-        with client.beta.messages.stream(model=model, max_tokens=48000 if timeout > 300 else 16000, system=system,       # (code is long, and the thinking counts too)
+        with client.beta.messages.stream(model=model, max_tokens=64000 if timeout > 900 else 48000 if timeout > 300 else 16000, system=system,       # (code is long, and the thinking counts too)
                                          messages=[{'role': 'user', 'content': content}], timeout=timeout, **kw) as st:
             r = st.get_final_message()
         if r.stop_reason == 'refusal':
