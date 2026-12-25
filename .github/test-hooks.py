@@ -42,4 +42,11 @@ with tempfile.TemporaryDirectory() as tmp:
         fh.write('[reelfx] hook: drawing it\n[reelfx] effects: left out the hook: it could not be drawn (no internet)\n')
     assert server.left_out(f'{tmp}/log') == ['the hook: it could not be drawn (no internet)'] and not server.skipped(f'{tmp}/log')
 assert prep.sound([(1, 3)], silent=True) == ['anullsrc=r=48000:cl=stereo,atrim=0:2.000[a0]']
+# a template that styles the same name would bend the hook to its own place (Creator did: a squashed strip that never left)
+import glob, re
+root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'reelfx')
+read = lambda f: open(f, encoding='utf-8').read()
+names = set(re.findall(r'id="(\w+)"', read(f'{root}/hooks.py').split('def apply')[-1]))
+looks = ''.join(read(f) for f in glob.glob(f'{root}/looks/**/*.py', recursive=True))
+assert 'ovHook' in names and not [n for n in names if re.search(rf'#{n}\b|id="{n}"', looks)], names
 print('ok: hook words, length, head and empty room')

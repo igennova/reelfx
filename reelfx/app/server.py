@@ -52,7 +52,7 @@ TEMPLATES = [
 ]
 BY_ID = {t['id']: t for t in TEMPLATES}
 JOBS = {}
-STAGES = [('fetch: setting up the downloader', 'Setting up the downloader (first time only)', 2), ('fetch: looking', 'Looking up the link', 3), ('fetch: already', 'Already downloaded', 90), ('fetch: done', 'Downloaded', 96), ('merge: joining', 'Joining your clips', 20), ('merge: ', 'Joining your clips', 20), ('whisper', 'Listening to your voice', 15), ('smart cut', 'Cutting silences and fillers', 22), ('cutout_raw.webm', 'Cutting you out of the background', 35), ('probe.webm', 'Finding you in the frame', 25),
+STAGES = [('reference: looking', 'Studying how it is edited', 60), ('fetch: setting up the downloader', 'Setting up the downloader (first time only)', 2), ('fetch: looking', 'Looking up the link', 3), ('fetch: already', 'Already downloaded', 90), ('fetch: done', 'Downloaded', 96), ('merge: joining', 'Joining your clips', 20), ('merge: ', 'Joining your clips', 20), ('whisper', 'Listening to your voice', 15), ('smart cut', 'Cutting silences and fillers', 22), ('cutout_raw.webm', 'Cutting you out of the background', 35), ('probe.webm', 'Finding you in the frame', 25),
           ('speaker keyframes', 'Finding you in the frame', 30), ('generate', 'Generating the set', 40), ('scenes:', 'Building the edit', 55), ('studio:', 'Building the edit', 55), ('grid:', 'Building the edit', 55), ('float:', 'Building the edit', 55), ('spiral:', 'Building the edit', 55), ('phonk:', 'Building the edit', 55), ('gallery:', 'Building the edit', 55), ('room:', 'Building the edit', 55),
           ('story:', 'Building the edit', 55), ('creator:', 'Building the edit', 55), ('signature:', 'Building the edit', 55), ('cues:', 'Adding sound effects', 60),
           ('grade ', 'Colour grading', 62), ('snapshot', 'Making previews', 70), (' render ', 'Rendering the video', 80), ('rendered', 'Done', 100), ('export: ', 'Cutting your story', 50)]
@@ -193,9 +193,25 @@ def _run(j, args, log, after, env):
         except Exception as e:
             j.update(status='error', error=str(e))
     else:
-        tail = open(log, errors='ignore').read()[-1500:]
-        err = next((l for l in reversed(tail.splitlines()) if 'reelfx:' in l or 'Error' in l), tail.splitlines()[-1] if tail else 'failed')
-        j.update(status='error', error=err[-300:])
+        err, why = reason(open(log, errors='ignore').read()[-6000:])
+        j.update(status='error', error=err, problem=why)
+
+
+def reason(txt):
+    """The log of a job that failed -> (one sentence for a person, what the page draws)."""
+    lines = [l.strip() for l in txt.splitlines() if l.strip()]
+    told = next((l for l in reversed(lines) if l.startswith('[reelfx] problem: ')), None)
+    if told:
+        try:
+            why = json.loads(told[18:]); return f'{why["title"]}. {why["text"]}', why
+        except (ValueError, KeyError):
+            pass
+    own = next((l[l.index('reelfx: ') + 8:] for l in reversed(lines) if l.startswith('reelfx: ')), None)
+    body = [l for l in lines[:next((i for i, l in enumerate(lines) if l.startswith('Traceback')), len(lines))] if not l.startswith(('[reelfx] $', 'reelfx: '))]
+    said = next((l for l in reversed(body) if not l.startswith('[reelfx]') and re.search(r'requires|error|cannot|could not|not found|no space|denied|failed|killed', l, re.I)), '')      # what the tool itself said
+    last = next((l for l in reversed(lines) if 'Error' in l), lines[-1] if lines else '')
+    err = own or ('A step of this edit stopped before it was done.' if 'CalledProcessError' in last or not last else last[-300:])
+    return err, dict(kind='step', title='This edit could not be finished', text=err, detail='\n'.join(x for x in dict.fromkeys([said, *lines[-6:]]) if x)[-900:], retry=True)
 
 
 def skipped(log):
@@ -249,6 +265,8 @@ def update(j, log):
         snd = size.endswith('(sound)')
         j['progress'] = round(80 + pct * 0.12) if snd else round(5 + pct * 0.75)
         j['stage'] = f'Downloading the {"sound" if snd else "video"} · {pct}% of {size.replace("(sound)", "").strip()}'
+    if txt.rstrip().endswith('node: getting it (50 MB, only this once)'):
+        j['stage'] = 'Getting Node.js, which draws the video, only this once'
     sm = re.findall(r'speech model: (\d+)% of ([\d.]+ GB)', txt)
     if txt.rstrip().endswith('speech program: downloading it (9 MB, only this once)'):
         j['stage'] = 'Getting the speech program, only this once'
@@ -964,7 +982,7 @@ class H(BaseHTTPRequestHandler):
                 if pro:
                     jf, res = os.path.join(project_dir(pid), 'pro.json'), os.path.join(project_dir(pid), 'pro_result.json')
                     with open(jf, 'w', encoding='utf-8') as f:
-                        json.dump(dict(args=args, work=work, off=off, prompt=str(pro.get('prompt') or '')[:4000], history=pro.get('history') or [], made=mades, sounds=theirs,
+                        json.dump(dict(args=args, work=work, off=off, prompt=str(pro.get('prompt') or '')[:4000], history=pro.get('history') or [], light=str(pro.get('light') or ''), ref=os.path.join(project_dir(pid), 'ref') if pro.get('ref') else None, made=mades, sounds=theirs,
                                        template=dict(name=t['name'], look=t['desc'], captions=o.get('captions') is not False),
                                        plan={k: o.get(k) for k in ('words', 'hook', 'segments')}, out=res), f, ensure_ascii=False)
                     def result():
@@ -992,12 +1010,45 @@ class H(BaseHTTPRequestHandler):
                 ws = json.load(open(os.path.join(d, 'plan', 'build', 'words_src.json')))
                 dur = ws[-1]['t1'] if ws else 0
                 clips = clips_for(pid, ws) if dur > 75 else None
+                from .. import reference
+                ref = reference.load(os.path.join(d, 'ref')) if o.get('ref') else None
                 try:
                     s = ai_editor.suggest([dict(id=t['id'], name=t['name'], description=t['desc']) for t in TEMPLATES], ws, edl, dur, clips,
-                                          prompt=o.get('prompt'), current=o.get('current'), history=o.get('history'), pictures=len(images(pid)), pro=bool(o.get('pro')))
+                                          prompt=o.get('prompt'), current=o.get('current'), history=o.get('history'), pictures=len(images(pid)), pro=bool(o.get('pro')), reference=ref)
                 except Exception as e:
-                    return self.send_json({'error': str(e)}, 502)
+                    return self.send_json({'error': str(e), 'problem': getattr(e, 'problem', None)}, 502)
                 return self.send_json(s)
+            if p == '/api/reference':                               # a video whose editing you like: a link, or the file sent before
+                from .. import fetch, reference
+                o = self.body(); pid = o['id']; d = os.path.join(project_dir(pid), 'ref'); src = str(o.get('url') or '').strip()
+                if not os.path.isdir(project_dir(pid)):
+                    return self.send_json({'error': 'Drop a video first.'}, 400)
+                if src and (not fetch.is_url(src) or len(src) > 2000):
+                    return self.send_json({'error': 'Paste a link that starts with http:// or https://'}, 400)
+                src = src or os.path.join(d, 'video')
+                if not o.get('url') and not os.path.isfile(src):
+                    return self.send_json({'error': 'Add the reference video again.'}, 400)
+                if os.path.exists(os.path.join(d, 'study.json')):
+                    os.remove(os.path.join(d, 'study.json'))
+                return self.send_json({'job': new_job('reference', pid, ['reference', d, src], after=lambda: reference.load(d))})
+            if p == '/api/reference/file':                          # raw body = that video
+                d = os.path.join(project_dir(parse_qs(u.query).get('id', [''])[0]), 'ref')
+                if not os.path.isdir(os.path.dirname(d)):
+                    return self.send_json({'error': 'Drop a video first.'}, 400)
+                os.makedirs(d, exist_ok=True); left = int(self.headers.get('Content-Length') or 0)
+                with open(os.path.join(d, 'video.part'), 'wb') as f:
+                    while left > 0:
+                        chunk = self.rfile.read(min(1 << 20, left))
+                        if not chunk:
+                            break
+                        f.write(chunk); left -= len(chunk)
+                if left > 0:
+                    os.remove(os.path.join(d, 'video.part')); return self.send_json({'error': 'The reference video did not arrive whole. Try again.'}, 400)
+                os.replace(os.path.join(d, 'video.part'), os.path.join(d, 'video'))
+                return self.send_json({'ok': True})
+            if p == '/api/model/check':                             # before any long work: does this account have the model?
+                from .. import ai_editor
+                return self.send_json({'problem': ai_editor.check(self.body().get('model'))})
             if p == '/api/made/remove':
                 from .. import maker
                 maker.hide(self.body()['id'])

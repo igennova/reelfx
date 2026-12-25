@@ -80,11 +80,13 @@ SCHEMA = {
             'required': ['type', 't0', 't1', 'style', 'query', 'text', 'on', 'color'], 'additionalProperties': False}},
         'reasons': {'type': 'array', 'items': {'type': 'string'}, 'description': '2-6 short reasons, one per decision'},
         'remove_made': {'type': 'array', 'items': {'type': 'string'}, 'description': 'names of effects of type "made" in the current edit that the user wants gone; else []'},
+        'needs_pro': {'type': 'boolean', 'description': 'true when the request asks for animations, motion graphics, drawings or objects made for this video, even when your list has something close; else false'},
+        'own_idea': {'type': ['string', 'null'], 'description': 'one or two small animations of your own to be drawn for this video: what, and on which spoken words; else null'},
         'remember': {'type': 'array', 'items': {'type': 'string'}, 'description': 'only a lasting taste the user states for all their videos ("never yellow captions", "I always want few sounds"), '
                      'one short sentence each; a wish for this video is not one; almost always []'},
     },
     'required': ['message', 'template', 'format', 'grade', 'words', 'start', 'end', 'hook', 'card', 'cards', 'captions', 'captions_style',
-                 'smart', 'cut', 'clean_voice', 'effects', 'reasons', 'remove_made', 'remember'],
+                 'smart', 'cut', 'clean_voice', 'effects', 'reasons', 'remove_made', 'needs_pro', 'own_idea', 'remember'],
     'additionalProperties': False,
 }
 
@@ -93,7 +95,8 @@ SYSTEM = """You are the editor inside reelfx, a video-editing app for creators. 
 If the user wrote a request, do what it asks; otherwise make the best edit yourself. When a current edit is given, keep
 everything the request doesn't change (a follow-up like "remove the confetti" changes only that).
 
-- Pick exactly one template from the catalog. Match it to the delivery and the content (the catalog says what each is for).
+- Pick exactly one template from the catalog. When the request names one, even inside a sentence ("crazy studio effects" is Studio), use that one. Otherwise match it
+  to the delivery and the content (the catalog says what each is for).
 - Hero words: 0-4 words copied exactly from the transcript that carry the idea (nouns, contrasts, numbers), never filler.
 - Effects: hook, title, glitch, flash, confetti, overlay, zoom, shake and bw (black-and-white) go on top of any template. Other templates have their own effects
   already, so add these there only when the user asks, and keep the ones in the current edit. Text styles on a part, focus blur,
@@ -111,7 +114,15 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
   is only for the creator template. If the template shows its own big words in those seconds, still do what the user asked.
 - Say in the message only what is really in your plan.
 - You can only use this list. If they ask for something it cannot draw (balls round them, lasers, a chart, a character, their own animation), do not
-  fake it with another effect: do the rest, and say that Pro, the switch next to the model, can make it.
+  fake it with another effect: do the rest, and say that Pro can make it (a button for it appears under your message).
+- own_idea: use your own head, do not only pick from the list. When the talk has a moment that a drawn thing would show better than words (a tool, a step, a number they say,
+  a before and after, an object), describe one or two small animations for it, each 1.5-3.5 s, and on which words. A designer draws them after you.
+  Do it when they did not name a template and left the edit to you, and whenever they ask for animations, motion graphics or something the list cannot draw. It is null for a
+  simple, clean, light or captions-only edit, when they only name a template, for a follow-up that just changes something, on a sincere or sad talk, and when nothing
+  concrete is said. It costs them a few minutes, so a weak idea is worse than null. Do not mention it in the message.
+- reference_style, when it is there, is how a video they like is edited. Follow it, before your own taste: the closest template, captions on or off and their style, the grade, the
+  amount of zooms and effects, the kind of opening. Their request still wins. If its graphics are drawn things, put one in its manner in own_idea. Copy only the style:
+  nothing of its content. Say in the message, in a few words, what you took from it.
 - Shaders are effects too: "outline" (striped lines spread out from the body over the background), "halftone" (black ink dots like a
   pop-art print, on a flat colour), "thermal" (heat-camera colours), "silver" (the person turns to
   polished metal), "paper" (the person becomes a torn paper cutout in their own room, stop motion), "galaxy" (the person is filled with
@@ -374,7 +385,7 @@ def _json(text):
     except Exception:
         m = re.search(r'\{.*\}', text, re.S)
         if not m:
-            raise RuntimeError('the AI did not return an edit plan')
+            raise RuntimeError('The AI did not answer with an edit. Try again.')
         return json.loads(m.group(0))
 
 
@@ -405,25 +416,7 @@ def _call(p, system, user):
             raise RuntimeError('Claude sent an answer reelfx could not read. Try again.')
         return _json(next((b.text for b in r.content if b.type == 'text'), ''))
     if p == 'claude_code':                       # the user's own Claude login, headless; no tools needed
-        cli = claude_cli()
-        if not cli:
-            raise RuntimeError('Claude Code is not installed on this computer.')
-        # the prompt goes in on stdin: a transcript can be longer than a Windows command line allows
-        args = [cli, '-p', '--output-format', 'json'] + (['--model', model] if model else [])
-        os.makedirs(os.path.expanduser('~/.reelfx'), exist_ok=True)
-        r = subprocess.run(args, input=system + schema_note + '\n\n' + user, capture_output=True, text=True, timeout=300,
-                           cwd=os.path.expanduser('~/.reelfx'), encoding='utf-8')
-        try:
-            out = json.loads(r.stdout)
-        except Exception:
-            out = {'is_error': True, 'result': (r.stderr or r.stdout or 'claude failed').strip()}
-        if r.returncode != 0 or out.get('is_error'):
-            msg = str(out.get('result') or r.stderr or 'claude failed')
-            if 'login' in msg.lower() or 'logged in' in msg.lower():
-                _LOGIN.pop(cli, None)
-                raise RuntimeError('Claude Code is installed but not logged in. Open a terminal, run: claude  and log in with your Claude account (once), then try again.')
-            raise RuntimeError(msg[:300])
-        return _json(out.get('result', ''))
+        return _json(_claude_code(system, user + schema_note, (), model, None)[0])
     if p == 'codex':
         return _json(_codex(system + schema_note, user, (), model)[0])
     if p in ('openai', 'openrouter'):
@@ -464,7 +457,7 @@ def _claude_code(system, user, images, model, started, timeout=300):
         out, err = p.communicate(json.dumps({'type': 'user', 'message': {'role': 'user', 'content': content}}) + '\n', timeout=timeout)
     except subprocess.TimeoutExpired:
         p.kill(); p.communicate()
-        raise RuntimeError('Claude took too long to answer. Try again.')
+        raise Problem(explain('too long to answer', 'claude_code', model))
     res = {}
     for line in out.splitlines():
         try:
@@ -475,14 +468,80 @@ def _claude_code(system, user, images, model, started, timeout=300):
             res = o
     if p.returncode != 0 or not res or res.get('is_error'):
         msg = str(res.get('result') or err or 'Claude did not answer.').strip()
-        if 'login' in msg.lower() or 'logged in' in msg.lower():
+        why = explain(msg, 'claude_code', model)
+        if why['kind'] == 'login':
             forget_login()
-            raise RuntimeError('Claude is not logged in any more. Connect it again.')
-        if 'unknown option' in msg:
-            raise RuntimeError('Your Claude Code is too old for this. Run "claude update" in a terminal, then try again.')
-        raise RuntimeError(msg[:300])
+        _GOOD.pop(('claude_code', model), None)
+        raise Problem(why)
+    _GOOD[('claude_code', model)] = time.time()
     u = res.get('usage') or {}
     return res.get('result', ''), sum(int(u.get(k) or 0) for k in ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens'))
+
+
+# ---------------------------------------------------------------- when it does not work
+
+class Problem(RuntimeError):
+    """Something the person can fix. str() is a full sentence; .problem is what the page draws: {kind, title, text, use?, link?, connect?, retry?, detail?}."""
+    def __init__(self, problem):
+        self.problem = problem
+        super().__init__(f'{problem["title"]}. {problem["text"]}')
+
+
+def _other(model):
+    """A model to use instead: the next one down in Claude's list."""
+    if not model:
+        return next(m for m in CLAUDE_MODELS if m['id'] == 'sonnet')
+    ids = [m['id'] for m in CLAUDE_MODELS if m['id']]
+    k = next((i for i, x in enumerate(ids) if x in (model or '').lower()), 0)
+    return next(m for m in CLAUDE_MODELS if m['id'] == ids[min(k + 1, len(ids) - 1)])
+
+
+def explain(msg, p=None, model=None):
+    """The error an AI company sent -> what it means and what to do, in plain words."""
+    msg = re.sub(r'\s+', ' ', str(msg or '')).strip(); low = msg.lower()
+    name = (model_name(p, model) if p and model else '') or 'This model'
+    who = 'Claude' if p in ('claude_code', 'anthropic') else PROVIDERS[p][0] if p in PROVIDERS else 'The AI'
+    url = re.search(r'https://[^\s,"\')]+', msg); site = re.match(r'https://(?:[\w-]+\.)*(?:claude\.ai|claude\.com|anthropic\.com|openai\.com|google\.com|openrouter\.ai)/', url.group(0)) if url else None
+    link = {'link': url.group(0)} if site else {}
+    other = {'use': dict(id=_other(model)['id'], name=_other(model)['name'])} if p == 'claude_code' and 'haiku' not in (model or '') else {}
+    out = lambda kind, title, text, **kw: dict(kind=kind, title=title, text=text, detail=msg[:400], **kw)
+    if 'requires usage credits' in low or 'requires extra usage' in low:
+        return out('credits', f'{name} is not part of your Claude plan', 'It needs extra usage credits, which you buy from Claude.', **other, **link)
+    if 'issue with the selected model' in low or 'model_not_found' in low or 'may not have access' in low or ('model' in low and ('not found' in low or 'does not exist' in low)):
+        return out('access', f'You cannot use {name} with this account', 'Pick another model and try again.', **other)
+    if 'credit balance' in low or 'insufficient_quota' in low or 'insufficient credits' in low:
+        return out('money', f'Your {who} account has no credit left', 'Add credit there, or connect another AI.', connect=True, **link)
+    if re.search(r"(hit|reached) your .*limit|usage limit|limit reached|out of (extra )?usage", low):
+        when = re.search(r'resets? (?:at )?([^.|·]{2,40})', msg)
+        return out('limit', f'You have used up your {who} plan for now', (f'It resets {when.group(1).strip()}. ' if when else 'It fills up again by itself later. ') + 'You can also try a smaller model, or edit by hand in Manual.', **other, retry=True)
+    if '429' in low or 'rate limit' in low or 'rate_limit' in low or '529' in low or 'overloaded' in low:
+        return out('busy', f'{who} is busy right now', 'Wait a minute, then try again.', retry=True)
+    if 'logged in' in low or 'not signed in' in low or '/login' in low or 'please log in' in low or 'oauth' in low or '401' in low or 'invalid api key' in low or 'authentication' in low:
+        return out('login', f'{who} is not signed in any more', 'Connect it again and your request is still here.', connect=True, retry=True)
+    if re.search(r'getaddrinfo|enotfound|econn|connection error|network|urlopen error|unable to connect|timed out|name resolution', low):
+        return out('offline', f'Could not reach {who}', 'Check your internet, then try again.', retry=True)
+    if 'too long to answer' in low:
+        return out('slow', f'{who} took too long to answer', 'Try again, or ask for less at once.', retry=True)
+    if 'unknown option' in low or 'too old for this' in low:
+        return out('old', 'Your Claude Code is too old', 'Run "claude update" in a terminal, then try again.', retry=True)
+    return out('other', f'{who} could not do this', 'Try again. If it keeps happening, try another model.', retry=True)
+
+
+_GOOD = {}                                                 # {(provider, model): when it last answered}
+
+
+def check(model=None):
+    """Can your Claude plan use this model? One tiny question, before any long work -> None, or the problem."""
+    p = provider(); model = chosen(p) if p and model is None else model
+    if p != 'claude_code' or time.time() - _GOOD.get((p, model), 0) < 6 * 3600:
+        return None
+    try:
+        _claude_code('Answer with the word ok.', 'ok?', [], model, None, timeout=60)
+    except Problem as e:
+        return e.problem if e.problem['kind'] in ('credits', 'access', 'limit', 'login', 'old') else None      # (anything else: let the real question say it)
+    except (RuntimeError, OSError):
+        return None
+    return None
 
 
 # Codex is a coding agent: everything it could do on this computer is switched off, which also saves about 10,000 tokens a question.
@@ -570,7 +629,28 @@ class Unreadable(RuntimeError):
     pass
 
 
+def _plainly(f, *a):
+    """f(*a); what goes wrong at the AI's company comes back as a Problem."""
+    try:
+        return f(*a)
+    except (Problem, Unreadable):
+        raise
+    except Exception as e:
+        p = provider()
+        if not p:
+            raise
+        why = explain(e, p, chosen(p))
+        if why['kind'] == 'other' and type(e) is RuntimeError and not re.match(r'\d{3} |[{<]', str(e)):     # (our own words already)
+            raise
+        raise Problem(why) from e
+
+
 def ask(system, user, images=(), started=None, timeout=300):
+    """See _ask."""
+    return _plainly(_ask, system, user, images, started, timeout)
+
+
+def _ask(system, user, images=(), started=None, timeout=300):
     """One question, with pictures if you like -> (the JSON it answered, tokens used). images: [(name, jpeg file)].
     started(process) is called when there is a process that can be stopped."""
     p = provider()
@@ -667,9 +747,9 @@ def _clean(out, catalog, edl, duration):
             cards.append(dict(word=str(c['word']).strip()[:30], icon=c.get('icon') if c.get('icon') in ICON_NAMES else None,
                               text=str(c.get('text') or '')[:6] or None, label=str(c.get('label') or c['word']).strip()[:12]))
     out['cards'] = cards[:18]
-    for k in ('message', 'hook', 'card'):
+    for k in ('message', 'hook', 'card', 'own_idea'):
         out[k] = out.get(k) or (None if k != 'message' else '')
-    for k in ('captions', 'smart', 'cut', 'clean_voice'):
+    for k in ('captions', 'smart', 'cut', 'clean_voice', 'needs_pro'):
         out[k] = bool(out.get(k, k == 'captions'))
     for k in ('remove_made', 'remember'):
         out[k] = [str(x) for x in out.get(k) or []] if isinstance(out.get(k) or [], list) else []
@@ -679,9 +759,13 @@ def _clean(out, catalog, edl, duration):
 
 PRO = """
 
-This time you are only the first step. After you, a motion designer writes custom animations in code for this video, with their own sounds. You set up the
-edit underneath: template, format, words, captions, trim, and only simple effects from your list that the user clearly asked for. Do not imitate a custom
-thing (balls, lasers, drawings, charts, characters) with your effects, and do not say it is impossible or that you left it out."""
+This time you are only the first step. After you, a motion designer writes custom animations in code for this video, with their own sounds. Those are the
+star; the template is only the base under them: its captions, type, colours and camera moves. You set up that base: template, format, words, captions, trim.
+- If they name a template or a style, use that one. Otherwise pick one that fits the talk and leaves room for the animations, with at most 2 hero words.
+- When they ask for a hook, or for something crazy, wild or high-energy, open with the "hook" effect (their own words win: no hook if they do not want one).
+- When they ask for crazy, wild or high-energy, also give the picture energy on 2-4 of the strongest words, after the hook and well apart: a zoom, a shake, a flash or a glitch.
+- Otherwise use only simple effects from your list that they clearly asked for.
+Do not imitate a custom thing (balls, lasers, drawings, charts, characters) with your effects, and do not say it is impossible or that you left it out."""
 
 
 def taste():
@@ -697,7 +781,7 @@ def remember(new=(), forget=None):
     return fresh
 
 
-def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=None, history=None, pictures=0, pro=False):
+def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=None, history=None, pictures=0, pro=False, reference=None):
     """-> dict matching SCHEMA. catalog: [{id, name, description}]; words_src: source-time words."""
     p = provider()
     if not p:
@@ -714,12 +798,17 @@ def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=
     user = f'<brief>\n{json.dumps(brief)}\n</brief>\n<transcript>\n{transcript}\n</transcript>'
     if current:
         user += f'\n<current_edit>\n{json.dumps(current)}\n</current_edit>'
+    if reference:
+        from .reference import told
+        user += '\n' + told(reference)
     if taste():
         user += '\n<what_this_creator_likes>\n' + '\n'.join(f'- {x}' for x in taste()) + '\n</what_this_creator_likes>'
     if history:
         user += '\n<earlier_requests>\n' + '\n'.join(f'- {h}' for h in history[-6:]) + '\n</earlier_requests>'
     user += f'\n<request>\n{prompt.strip() if prompt and prompt.strip() else "(no request: make the best edit)"}\n</request>'
-    out = _clean(_call(p, SYSTEM + (PRO if pro else ''), user), catalog, edl, duration)
+    out = _clean(_plainly(_call, p, SYSTEM + (PRO if pro else ''), user), catalog, edl, duration)
+    if pro:
+        out['own_idea'] = None                             # (all of that is Pro's job)
     out['remember'] = remember(out['remember'])
     out['provider'] = PROVIDERS[p][0]
     out['model'] = model_name(p, chosen(p))

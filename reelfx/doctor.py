@@ -35,6 +35,15 @@ def main(fix=False):
     win = os.name == 'nt'
     hints = ({'ffmpeg': 'winget install Gyan.FFmpeg', 'node': 'winget install OpenJS.NodeJS.LTS', 'whisper-cli': 'reelfx gets it by itself with your first video. To get it now: reelfx doctor --fix'} if win else
              {'ffmpeg': 'brew install ffmpeg', 'node': 'brew install node  (Node 22+)', 'whisper-cli': 'brew install whisper-cpp'})
+    from . import node
+    if fix:
+        try:
+            node.use()
+        except SystemExit as e:
+            print(e)
+    good = node.find()                                     # an old one on PATH is fine when there is a newer one beside it
+    if good:
+        os.environ['PATH'] = good + os.pathsep + os.environ.get('PATH', '')
     for t, hint in [('ffmpeg', hints['ffmpeg']), ('ffprobe', hints['ffmpeg']), ('node', hints['node']), ('npx', hints['node'])]:
         p = shutil.which(t)
         check(t, bool(p), (_ver([p, '-version' if t.startswith('ff') else '--version'])[:60] or p) if p else 'not found', hint)
@@ -55,7 +64,7 @@ def main(fix=False):
         v = _ver([shutil.which('node'), '--version']).lstrip('v')
         major = int(v.split('.')[0]) if v[:1].isdigit() else 0
         if major and major < 22:
-            check('node version', False, v, 'Node 22+ needed for HyperFrames: ' + hints['node'])
+            check('node version', False, v, 'HyperFrames needs Node 22+. reelfx gets its own copy with your next video. To get it now: reelfx doctor --fix')
 
     m = model.find()
     if not m and fix:

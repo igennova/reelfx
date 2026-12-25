@@ -347,6 +347,8 @@
   .msg.ai ul { margin:8px 0 0; padding:0; list-style:none; color:var(--muted); font-size:12.5px; } .msg.ai li { margin:4px 0; padding-left:12px; border-left:2px solid var(--line2); }
   .msg.ai .sum { margin-top:9px; font-size:12px; color:var(--muted); }
   .msg.ai .acts { display:flex; gap:7px; margin-top:12px; }
+  .msg.bad { color:var(--muted); } .msg.ai.bad::before { background:var(--err); } .msg.bad b { display:block; color:var(--text); font-weight:600; margin-bottom:3px; } .msg.bad .acts { flex-wrap:wrap; }
+  .msg.bad details { margin-top:10px; font-size:12px; } .msg.bad summary { cursor:pointer; color:var(--faint); } .msg.bad pre { margin:6px 0 0; white-space:pre-wrap; word-break:break-word; font-size:11px; max-height:140px; overflow:auto; }
   .msg.err { color:var(--err); } .msg.ai.err::before { background:var(--err); }
   .prog { margin:2px 0 0; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
   .prog .h { display:flex; justify-content:space-between; font-weight:600; font-variant-numeric:tabular-nums; } .prog .h span { color:var(--muted); font-weight:400; }
@@ -370,7 +372,9 @@
   .cbox { position:relative; border:1px solid var(--line2); border-radius:18px; background:var(--surface); transition:border-color .2s; } .cbox:focus-within { border-color:#6a6a6a; }
   .composer.pro .cbox { border-color:transparent; background:linear-gradient(var(--surface),var(--surface)) padding-box, conic-gradient(from var(--turn), #ff5a3c, #ffb03a, #ff4f9a, #7a5cff, #ff5a3c) border-box; box-shadow:0 0 34px -12px #ff5a3c90; animation:turn 7s linear infinite; }
   @property --turn { syntax:"<angle>"; inherits:true; initial-value:0deg; } @keyframes turn { to { --turn:360deg; } }
-  .composer textarea { display:block; width:100%; min-height:62px; max-height:180px; resize:none; field-sizing:content; padding:13px 15px 4px; background:none; border:0; color:var(--text); font:inherit; font-size:14px; outline:none; }
+  .composer textarea { display:block; width:100%; min-height:62px; max-height:180px; resize:none; field-sizing:content; padding:13px 15px 4px; background:none; border:0; color:var(--text); font:inherit; font-size:14px; outline:none; } .composer textarea:focus-visible { outline:none; box-shadow:none; }
+  .refr { display:flex; align-items:center; gap:6px; padding:4px 9px 0; min-width:0; } .refr button { flex:none; border:0; background:none; color:var(--muted); font:inherit; font-size:12.5px; cursor:pointer; padding:5px 6px; border-radius:8px; } .refr button:hover, .refr button:focus-visible { color:var(--text); background:var(--raised); }
+  .refr input[type=text] { flex:1; min-width:0; height:30px; border-radius:99px; font-size:12.5px; } .refr .on { display:flex; align-items:center; gap:7px; min-width:0; padding:4px 4px 4px 11px; border:1px solid var(--line2); border-radius:99px; font-size:12.5px; } .refr .on span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .refr .on b { font-weight:600; }
   .mdl { display:flex; align-items:center; gap:6px; padding:6px 7px 7px; } .mdl .seg { flex:none; border-radius:99px; } .mdl .seg button { padding:0 12px; height:26px; border-radius:99px; }
   .composer.pro .seg button.on { background:var(--aura2); color:#000; font-weight:650; }
   #paneAI, .cbox { min-width:0; } .pane.l { min-width:0; } #mdlRow { min-width:0; flex:1 1 0; } #mdl { width:100%; height:32px; border:0; background:none; color:var(--muted); font-size:12.5px; cursor:pointer; text-overflow:ellipsis; } #mdl:hover, #mdl:focus-visible { color:var(--text); }
@@ -515,6 +519,7 @@
       <div class="composer" id="composer">
         <button class="need" id="connBtn" onclick="openConnect()">Connect an AI to start <span>Claude, ChatGPT, Gemini…</span></button>
         <div class="cbox"><textarea id="prompt" rows="2" aria-label="Message to the AI" placeholder="Tell the AI how to edit this video…"></textarea>
+          <div class="refr" id="refRow"></div><input type="file" id="refPick" accept="video/*,.mkv" hidden>
           <div class="mdl"><div class="seg" id="proSeg" role="group" aria-label="How the AI works"><button data-v="0" onclick="setPro(0)">Quick</button><button data-v="1" onclick="setPro(1)">Pro</button></div>
             <span id="mdlRow" style="display:none"><select id="mdl" aria-label="AI model" onchange="pickModel(this.value)"></select></span>
             <button id="sendBtn" aria-label="Send" title="Send (Enter)" onclick="sendPrompt()"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></button></div></div>
@@ -732,7 +737,7 @@ function offline() {
 async function api(path, body) {
   const r = await reach(path, body === undefined ? {} : { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
   const j = await r.json().catch(() => ({ error:'bad response' }));
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { problem:j.problem });
   return j;
 }
 const fmtT = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -1755,7 +1760,7 @@ async function watch(jobId, onDone, onErr, prefix, onStep) {
     }
     setStage((prefix || '') + (j.stage || 'Working…'), j.progress || 2); if (onStep && j.status === 'running') onStep(j);
     if (j.status === 'done') { S.job = null; $('cancelBtn').style.display = 'none'; refresh(); onDone(j.result); return; }
-    if (j.status === 'error') { S.job = null; $('cancelBtn').style.display = 'none'; refresh(); setStage('⚠ ' + (j.error || 'failed'), 0); if (onErr) onErr(j.error || 'failed'); return; }
+    if (j.status === 'error') { S.job = null; $('cancelBtn').style.display = 'none'; refresh(); setStage('⚠ ' + (j.error || 'failed'), 0); if (onErr) onErr(j.error || 'failed', j.problem); return; }
   }
 }
 const watchP = (job, prefix) => new Promise((ok, no) => watch(job, ok, (e) => no(new Error(e)), prefix));
@@ -1966,18 +1971,37 @@ function applyPlan(s) {
   const had = theHook();                                 // (the AI does not choose the hook's sound)
   S.segs = (s.effects || []).map(g => ({...(g.type === 'hook' ? { sound:(had || S.hook).sound } : {}), ...g, label:fxLabel(g)})).concat(own); S.act = null; renderSegs(); drawTl();
 }
+// a video whose editing you like: a link or a file. The AI looks at it once, when you send, and your edit follows its style
+function drawRef(open) {
+  const r = S.ref, box = $('refRow');
+  if (r) { box.innerHTML = `<div class="on" title="${esc(r.study ? r.study.summary : r.name)}"><span><b>Edit like</b> ${esc(r.study && r.url ? r.study.title : r.name)}</span><button aria-label="Remove the reference video" onclick="setRef(null)">✕</button></div>`; return; }
+  if (!open) { box.innerHTML = '<button onclick="drawRef(1)" title="A reel or video whose editing you like. The AI copies its style, not its footage.">+ Reference video</button>'; return; }
+  box.innerHTML = '<input type="text" id="refIn" placeholder="Paste a link to a video you like" aria-label="Link to a reference video"><button onclick="addRef()">Add</button><button onclick="$(\'refPick\').click()">File…</button><button aria-label="Close" onclick="drawRef()">✕</button>';
+  $('refIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addRef(); } if (e.key === 'Escape') drawRef(); }; $('refIn').focus();
+}
+function setRef(r) { S.ref = r; drawRef(); }
+function addRef() { const url = $('refIn').value.trim(); if (!/^https?:\/\/\S+$/i.test(url)) { $('refIn').value = ''; $('refIn').placeholder = 'The link starts with https://'; $('refIn').focus(); return; } setRef({ url, name:url.replace(/^https?:\/\/(www\.)?/i, '') }); $('prompt').focus(); }
+$('refPick').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) { setRef({ file:f, name:f.name }); $('prompt').focus(); } };
+async function studyRef(wait) {
+  const r = S.ref, pid = S.project.id; if (r.study && r.pid === pid) return;
+  wait.textContent = 'Watching your reference video…';
+  if (r.file) { const x = await reach(`/api/reference/file?id=${pid}`, { method:'POST', body:r.file }), j = await x.json().catch(() => ({})); if (!x.ok) throw new Error(j.error || 'The reference video could not be read.'); }
+  const { job } = await api('/api/reference', { id:pid, url:r.url || '' });
+  const study = await new Promise((ok, no) => watch(job, ok, (e, why) => no(Object.assign(new Error(e), { problem:why })), '', j => { wait.textContent = j.stage && j.stage !== 'Starting' ? `Reference video: ${j.stage}` : 'Watching your reference video…'; }));
+  Object.assign(r, { study, pid }); if (S.ref === r) drawRef(); setStage('', 0);
+}
 // Quick: the AI picks from reelfx's effects, in seconds. Pro: it also writes its own, looks at them on your video and fixes them
 function setPro(on) {
   S.pro = !!on; localStorage.setItem('reelfx-pro', S.pro ? '1' : ''); document.querySelectorAll('#proSeg button').forEach(b => { const me = b.dataset.v === (S.pro ? '1' : '0'); b.classList.toggle('on', me); b.setAttribute('aria-pressed', me); });
   $('composer').classList.toggle('pro', S.pro);
-  $('proHint').textContent = S.pro ? 'Draws its own animations and checks them on your video. Takes minutes, uses more of your plan or key.' : 'Edits with reelfx’s own effects, in seconds.';
+  $('proHint').textContent = S.pro ? 'Draws its own animations and checks them on your video. Takes minutes, uses more of your plan or key.' : 'Edits in seconds. Draws a small animation of its own when your video needs one (that takes a few minutes).';
   $('prompt').placeholder = S.pro ? 'Ask for anything: “balls flying around me and a laser”' : 'Tell the AI how to edit this video…';
 }
-async function makePro(q, before, wait, body) {
+async function makePro(q, before, wait, body, light) {
   if (S.liveJob && S.liveJob !== true) { S.liveDrop = S.liveJob; try { await api(`/api/job/${S.liveJob}/cancel`, {}); } catch (e) {} }
   const pid = S.project.id, t0 = Date.now();
-  const { job } = await api('/api/render', { ...body, pro:{ prompt:q, history:before } });
-  const r = await new Promise((ok, no) => watch(job, ok, e => no(new Error(e)), '', j => {
+  const { job } = await api('/api/render', { ...body, pro:{ prompt:q, history:before, ref:!!S.ref, ...(light ? { light } : {}) } });
+  const r = await new Promise((ok, no) => watch(job, ok, (e, why) => no(Object.assign(new Error(e), { problem:why })), '', j => {
     const s = Math.round((Date.now() - t0) / 1000);
     const at = /^Writing/.test(j.stage) ? 1 : /^(Drawing|Fixing)/.test(j.stage) ? 2 : /^Checking/.test(j.stage) ? 3 : /^Done/.test(j.stage) ? 4 : 0;
     wait.innerHTML = `<div class="prog"><div class="h">${esc(j.stage || 'Working')}<span>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span></div><div class="b"><i style="width:${j.progress || 2}%"></i></div>
@@ -1990,8 +2014,24 @@ async function makePro(q, before, wait, body) {
   renderSegs(); drawTl(); loadMade(); setStage('', 0);
   return r;
 }
+// something went wrong: what it was, in plain words, and the button that gets you further
+function showProblem(el, e, again) {
+  const p = e.problem || { title:e.message.replace(/^reelfx: /, ''), text:'', retry:!!again };
+  el.className = 'msg ai bad'; el.setAttribute('role', 'alert');
+  el.innerHTML = `<b>${esc(p.title)}</b>${esc(p.text || '')}<div class="acts"></div>${p.detail ? `<details><summary>Details</summary><pre>${esc(p.detail)}</pre></details>` : ''}`;
+  const acts = el.querySelector('.acts'), add = (t, f, first) => { const b = document.createElement('button'); b.className = 'btn sm' + (first ? ' primary' : ''); b.textContent = t; b.onclick = f; acts.appendChild(b); };
+  const run = () => { acts.querySelectorAll('button').forEach(b => b.disabled = true); again(); };
+  if (p.connect) add('Connect again', openConnect, true);
+  if (p.use) add(again ? `Use ${p.use.name} and go on` : `Use ${p.use.name}`, async () => { if (await pickModel(p.use.id) && again) run(); }, !p.connect);
+  if (p.retry && again) add('Try again', run, !p.connect && !p.use);
+  if (p.link && /^https:/.test(p.link)) add('See your usage', () => window.open(p.link, '_blank', 'noopener'));
+  if (!acts.children.length) acts.remove();
+  $('chat').scrollTop = 1e9;
+}
+// can your plan use this model? Asked before the long work, not after it
+async function modelOk(model) { const { problem } = await api('/api/model/check', model === undefined ? {} : { model }); if (problem) throw Object.assign(new Error(problem.title), { problem }); }
 async function forget(b, text) { try { await api('/api/forget', { text }); b.parentNode.textContent = 'Forgotten.'; } catch (e) { b.textContent = e.message; } }
-async function sendPrompt(text) {
+async function sendPrompt(text, again) {
   const q = (text || $('prompt').value).trim(); if (!q) return;
   if (!S.ai || !S.ai.provider) { openConnect(); return; }
   if (!S.project && S.clips.length) {                       // several clips and no video yet: this is about the story
@@ -2002,24 +2042,44 @@ async function sendPrompt(text) {
     return;
   }
   if (!S.project) { chatAdd('ai err', 'Drop a video first, then tell me how to edit it.'); return; }
-  if (S.job) { chatAdd('ai err', 'Wait until this is finished, or press Stop.'); return; }
-  $('prompt').value = ''; chatAdd('me', esc(q)); $('sendBtn').disabled = true; const pro = S.pro;
-  const wait = chatAdd('ai' + (pro ? ' p' : ''), S.analyzed ? 'Reading your video…' : 'Listening to your video first…');
+  if ($('sendBtn').disabled) return;                        // one at a time
+  const hearing = () => !!(S.analyzing && !S.analyzed);     // still listening to a video you just dropped: that is waited for below
+  if (S.job && !hearing()) { chatAdd('ai err', 'Wait until this is finished, or press Stop.'); return; }
+  const link = !S.ref && (q.match(/https?:\/\/[^\s<>"']+/i) || [])[0]; if (link) setRef({ url:link.replace(/[.,;)]+$/, ''), name:link.replace(/^https?:\/\/(www\.)?/i, '') });      // "edit it like https://…"
+  if (!again) { $('prompt').value = ''; chatAdd('me', esc(q)); } $('sendBtn').disabled = true; const pro = S.pro; let half = null;
+  const wait = chatAdd('ai' + (pro ? ' p' : ''), pro || !S.analyzed ? 'Checking your AI…' : 'Reading your video…');
   try {
+    if (pro || !S.analyzed) { await modelOk(); wait.textContent = S.analyzed ? 'Reading your video…' : 'Listening to your video first…'; }
     if (!S.analyzed) { await (S.analyzing || analyzeP()); if (!S.analyzed) await analyzeP(); wait.textContent = 'Reading your video…'; }
-    const s = await api('/api/ai', { id:S.project.id, prompt:q, current:S.tpl ? currentEdit() : null, history:S.history, pro });
-    const before = [...S.history]; S.history.push(q); applyPlan(s); let r = null;
+    if (S.ref) { await studyRef(wait); wait.textContent = 'Reading your video…'; }
+    let s, before;
+    if (again && again.s) ({ s, before } = again);          // the edit is there already: only the animations again
+    else { s = await api('/api/ai', { id:S.project.id, prompt:q, current:S.tpl ? currentEdit() : null, history:S.history, pro, ref:!!S.ref }); before = [...S.history]; S.history.push(q); applyPlan(s); }
+    let r = null;
     if (pro) { try { r = await makePro(q, before, wait, exportBody()); s.message = r.message; s.reasons = []; }
-      catch (e) { throw new Error(e.message === 'Cancelled' ? 'Stopped. The template and captions are set, without the new animations.' : `${e.message.replace(/^reelfx: /, '').replace(/[.\s]*$/, '.')} The template and captions are set, but the new animations are not.`); } }
+      catch (e) {
+        half = { s, before }; const p = e.problem, kept = ' Your template and captions are in the edit.';
+        if (e.message === 'Cancelled') e = Object.assign(new Error('Stopped'), { problem:{ title:'Stopped', text:'The new animations are not made.' + kept, retry:true } });
+        else e.problem = p && p.kind !== 'step' ? { ...p, text:p.text + kept } : { title:'The animations did not work', text:(p ? p.text : e.message.replace(/^reelfx: /, '').replace(/[.\s]*$/, '.')) + kept, detail:p && p.detail, retry:true };
+        throw e; } }
+    else if (s.own_idea) {                                  // Quick, and the AI has an idea of its own for this video: one or two small animations
+      const pid = S.project.id;
+      try { r = await makePro(q, before, wait, exportBody(), s.own_idea); s.message = `${s.message || ''} ${r.message || ''}`.trim(); }
+      catch (e) { if (!S.project || S.project.id !== pid) throw e; setStage('', 0); s.message = `${s.message || 'Done.'} ${e.message === 'Cancelled' ? 'I stopped before my own animation.' : 'My own animation did not work this time, so I left it out.'}`; }
+    }
     const fx = S.segs.filter(g => g.type !== 'sfx').length;
     wait.innerHTML = `${esc(s.message || 'Done.')}${(s.reasons || []).length ? '<ul>' + s.reasons.map(r => `<li>${esc(r)}</li>`).join('') + '</ul>' : ''}
       <div class="sum">${esc(S.tpl ? S.tpl.name : s.template)} · ${s.format}${S.words.length ? ' · ' + esc(S.words.join(', ')) : ''}${fx ? ` · ${fx} effect${fx > 1 ? 's' : ''}` : ''} · ${esc(s.provider || '')}${s.model ? ' · ' + esc(s.model) : ''}${r && r.tokens ? ` · ${Math.round(r.tokens / 1000)}k tokens` : ''}</div>
       ${(s.remember || []).map(t => `<div class="sum">I’ll remember: ${esc(t)} <button class="btn sm" data-t="${esc(t)}" onclick="forget(this, this.dataset.t)">Forget</button></div>`).join('')}
       <div class="acts"><button class="btn sm" onclick="previewVideo()">▶ Preview</button><button class="btn sm primary" onclick="exportVideo()">Export</button></div>`;
-  } catch (e) { wait.className = 'msg ai err'; wait.textContent = e.message; }
+    if (s.needs_pro && !pro) {                              // Quick cannot draw it: one click makes it in Pro
+      const b = document.createElement('button'); b.className = 'btn sm primary'; b.textContent = '✦ Make it with Pro'; b.title = 'Draws its own animations. Takes minutes, uses more of your plan or key.';
+      b.onclick = () => { if (S.job || $('sendBtn').disabled) return; b.remove(); setPro(1); sendPrompt(q, {}); }; const a = wait.querySelector('.acts'); a.querySelector('.primary').classList.remove('primary'); a.prepend(b);
+    }
+  } catch (e) { const pid = S.project && S.project.id; showProblem(wait, e, () => { if (!S.project || S.project.id !== pid || (S.job && !hearing())) return; wait.remove(); S.pro === pro || setPro(pro); sendPrompt(q, half || {}); }); }
   $('sendBtn').disabled = false; $('chat').scrollTop = 1e9;
 }
-setPro(localStorage.getItem('reelfx-pro') === '1');
+setPro(localStorage.getItem('reelfx-pro') === '1'); drawRef();
 new ResizeObserver(() => { if ($('hfp').style.display === 'block') fitPlayer(); }).observe($('hfp').parentElement);      // the timeline grew: the video makes room
 $('prompt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendPrompt(); } });
 document.querySelectorAll('#ideas button').forEach(b => b.onclick = () => {           // a Pro idea, or no video yet: into the box, so you can change it first
@@ -2090,7 +2150,12 @@ async function loadModels(p) {
 }
 async function pickModel(v) {
   if (v === '?') { $('mdl').value = S.mdl; await openConnect(); $('modelIn').focus(); return; }
-  try { S.ai = await api('/api/settings', { provider:S.ai.provider, model:v }); $('mdl').value = S.mdl = v; } catch (e) { $('mdl').value = S.mdl; chatAdd('ai err', esc(e.message)); }
+  const sel = $('mdl'), o = sel.querySelector(`option[value="${CSS.escape(v)}"]`), was = o && o.textContent; sel.value = v; sel.disabled = true; if (o) o.textContent = 'Checking ' + was.split(' · ')[0] + '…';
+  try { await modelOk(v); S.ai = await api('/api/settings', { provider:S.ai.provider, model:v }); S.mdl = v; return true; }
+  catch (e) { const now = sel.querySelector(`option[value="${CSS.escape(S.mdl || '')}"]`), p = e.problem;
+    if (p) { e.problem = { ...p, use:p.use && p.use.id !== S.mdl ? p.use : null, text:p.text + (now ? ` Still using ${now.textContent.split(' · ')[0]}.` : '') }; }
+    showProblem(chatAdd('ai', ''), e); return false; }
+  finally { if (o) o.textContent = was; sel.value = S.mdl; sel.disabled = false; }
 }
 // Connect your AI. A plan (Claude, ChatGPT): the app installs the company's tool if needed and opens its login; this follows along. Or a key.
 const PLANS = { claude_code:{ name:'Claude', plan:'Pro or Max plan', tool:'Claude Code', by:'Anthropic' }, codex:{ name:'ChatGPT', mark:'GPT', plan:'ChatGPT plan', tool:'Codex', by:'OpenAI' } };
