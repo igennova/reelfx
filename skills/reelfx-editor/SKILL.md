@@ -57,6 +57,7 @@ The plan is a draft, not an order. Delete cues that fight the tone and add ones 
 - Built in, on any template, nothing to download: `glitch` (0.6-1.8 s, with its sound), `flash` (0.5 s), `confetti` (3 s), and titles with style `glitch`.
   The strongest opening is the ready-made hook, on any template: `{"type": "hook", "style": "appear", "t0": 0, "t1": 2.2}` (or `--hook-style appear`). They burn into their own dark, empty room and their first strong words land in 3D metal. Not for sincere talks; no title or glitch in the same seconds.
   A glitch hook = a glitch title of 2-6 words from 0 to 2.5 s + `glitch` from 0 to 1.5 s, plus `shake` over it when it should be crazy.
+- Transitions, on any template: `{"type": "brush", "t0": 3, "t1": 5.5, "look": "dark"}` (the picture breaks into brush strokes, a closer shot is behind it, and at t1 it breaks back) and `"blocks"` (white boxes flash open). `look`: dark, close or mono. On the moment where two clips meet it goes from one to the other. On a new thought, one or two per video.
 - Drawn around the person, on any template: `{"type": "made", "id": "orbit"}` (balls that fly behind and in front of them) and `"laser"` (a scan with beams), 2-5 s.
   For anything else, write your own: `~/.reelfx/made/<id>.json` with `name`, `back`, `front`, `css`, `js` (rules: `RULES` in `reelfx/maker.py`; example: `reelfx/made/orbit.json`),
   then use its id, look at the frames and fix it until it is good.
