@@ -632,6 +632,8 @@
       <div class="fxsec">
         <div class="label">Text style</div><div class="fxg" id="fxText"></div>
         <div class="label">Background <small style="text-transform:none;letter-spacing:0;font-weight:500">· cuts you out, slower</small></div><div class="fxg" id="fxGlow"></div>
+        <div class="label">Transitions <small style="text-transform:none;letter-spacing:0;font-weight:500">· into a closer shot and back, or from clip to clip</small></div><div class="fxg" id="fxCut"></div>
+        <div class="seg" id="cutLook" role="group" aria-label="The closer shot"></div>
         <div class="label">Overlays</div><div class="fxg" id="fxOver"></div>
         <div class="label">Drawn around you <small style="text-transform:none;letter-spacing:0;font-weight:500">· behind and in front, slower</small></div><div class="fxg" id="fxMade"></div>
         <div class="label">Motion &amp; look</div><div class="fxg" id="fxMotion"></div>
@@ -715,6 +717,8 @@ const OVER = [['light leak','Light leak'],['speed lines','Speed lines']];
 const HITS = [['glitch','Glitch','picture tears apart',1.5],['flash','Flash','one white flash',0.5],['confetti','Confetti','from both corners',3]];   // drawn by reelfx, on any template; last: seconds
 // hooks: the first two seconds, on any template (reelfx/hooks.py has the same names)
 const HOOKS = [['appear','Appear','you burn into a dark room',2.2]], HOOK_COLORS = {red:'#ff1f1a',orange:'#ff7a14',gold:'#ffbe28',green:'#28e15a',blue:'#1e82ff',violet:'#8a46ff',pink:'#ff3296'}, HOOK_SOUNDS = [['glitch','Glitch'],['whoosh','Whoosh'],['boom','Boom'],['none','Off']];
+// transitions (reelfx/burst.py): the picture breaks into a closer shot of you and back; where two clips meet, from one to the other
+const CUTS = [['brush','Particle brush','you break into strokes',2.5],['blocks','White blocks','boxes flash open',2.5]], CUT_LOOKS = [['dark','Dark shot'],['close','Same colours'],['mono','Black & white']];
 const MOTION = [['zoom','Punch zoom','push in'],['shake','Shake','impact'],['bw','Black & white','mood']];
 const COL = new Proxy({}, { get: () => '#e5e5e5' });   // monochrome UI: every effect tag is the same light grey
 const ICON = { hype:'✸', keynote:'◐', doodle:'✎', glass:'◈', papercut:'✂', custom:'✦', studio:'◆', grid:'▦', float:'◇', spiral:'꩜', phonk:'☠', gallery:'▥', room:'◳', scenes:'▣', story:'▤', creator:'⚡', signature:'■', punchy:'●' };
@@ -989,9 +993,16 @@ async function renderFx() {
   $('fxText').innerHTML = TEXT.map(([id, nm, d]) => fxBtn(nm, d, 'text_' + id, `addText('${id}')`, {type:'text', style:id, label:nm})).join('');
   $('fxGlow').innerHTML = GLOW.map(([id, nm, d]) => fxBtn(nm, d, id, `addSeg({type:'${id}', label:'${nm}'})`, {type:id, label:nm})).join('');
   $('fxOver').innerHTML = HITS.map(([id, nm, d, len]) => fxBtn(nm, d, id, `addHit('${id}')`, {type:id, label:nm, len})).join('') + OVER.map(([q, nm]) => fxBtn(nm, '', 'overlay_' + q.replace(/ /g, '-'), `addSeg({type:'overlay', query:'${q}', label:'${nm}'})`, {type:'overlay', query:q, label:nm})).join('');
-  renderShaders(); renderHooks(); loadMade();
+  renderCuts(); renderShaders(); renderHooks(); loadMade();
   $('fxMotion').innerHTML = MOTION.map(([id, nm, d]) => fxBtn(nm, d, id, `addSeg({type:'${id}', label:'${nm}'})`, {type:id, label:nm})).join('');
 }
+S.cutLook = 'dark';
+const theCut = () => S.sel && S.segs.find(g => CUTS.some(c => c[0] === g.type) && Math.abs(g.t0 - S.sel[0]) < 0.02 && Math.abs(g.t1 - S.sel[1]) < 0.02);
+function renderCuts() {
+  $('fxCut').innerHTML = CUTS.map(([id, nm, d, len]) => fxBtn(nm, d, id, `addHit('${id}')`, { type:id, label:nm, look:S.cutLook, len })).join('');
+  $('cutLook').innerHTML = CUT_LOOKS.map(([v, nm]) => `<button class="${S.cutLook === v ? 'on' : ''}" aria-pressed="${S.cutLook === v}" onclick="setCut('${v}')">${nm}</button>`).join('');
+}
+function setCut(v) { const g = theCut(); S.cutLook = v; if (g) { snap(); g.look = v; S.focusT = g.t0; setStage('Changed. The preview updates with it.'); renderSegs(); drawTl(); } renderCuts(); }
 S.shade = { on:'person', outline:'lime', halftone:'mix', thermal:'heat', silver:'silver', paper:'cream', galaxy:'cosmic' };
 function shadeSpec(id) { const [, nm, , ons] = SHADERS.find(x => x[0] === id), on = ons.includes(S.shade.on) ? S.shade.on : ons[0]; return { type:id, on, color:S.shade[id], label:nm }; }
 function renderShaders() {
@@ -1034,7 +1045,7 @@ document.querySelectorAll('#shadeOn button').forEach(b => b.onclick = () => { S.
 const dur = () => S.project ? S.project.duration : 0;
 const range = () => S.sel ? S.sel : [0, dur()];
 // These go on top of any template (reelfx/over.py). The others repaint you or the captions, so only Captions & Effects can do them.
-const TOP = new Set(['hook','zoom','shake','bw','title','sfx','overlay','glitch','flash','confetti','made','pic']);
+const TOP = new Set(['hook','zoom','shake','bw','title','sfx','overlay','glitch','flash','confetti','made','pic','brush','blocks']);
 const fits = (type) => !!S.tpl && (S.tpl.id === 'custom' || TOP.has(type));
 function withFx(type, label, go) {                       // never drop somebody's template without asking
   if (!S.tpl) type === 'hook' ? hookAlone(true) : selectTpl('custom');      // a hook on its own is only the hook: no captions you did not ask for
@@ -1948,7 +1959,7 @@ const analyzeP = () => new Promise((ok, no) => analyze((e) => e ? no(e) : ok()))
 function currentEdit() {
   return { template:S.tpl ? S.tpl.id : null, format:S.format, grade:$('grade').value, words:S.words, ...trim(),
     hook:$('hook').value || null, card:$('card').value || null, cards:S.cards, captions:$('capSw').classList.contains('on'), captions_style:S.baseCap,
-    smart:$('smartSw').classList.contains('on'), clean_voice:$('voiceSw').classList.contains('on'), cut:$('cutSw').classList.contains('on'), effects:S.segs.filter(g => g.type !== 'pic').map(({label, ...g}) => g) };
+    smart:$('smartSw').classList.contains('on'), clean_voice:$('voiceSw').classList.contains('on'), cut:$('cutSw').classList.contains('on'), effects:S.segs.filter(g => g.type !== 'pic').map(({label, look, ...g}) => look ? { ...g, style:look } : g) };
 }
 function fxLabel(g) {
   if (g.type === 'text') return (TEXT.find(t => t[0] === g.style) || [0, g.style])[1];
@@ -1956,7 +1967,7 @@ function fxLabel(g) {
   if (g.type === 'made' || (g.type === 'sfx' && g.name)) return g.name;
   if (g.type === 'title') return '“' + g.text + '”';
   if (g.type === 'hook') return 'Hook: ' + (HOOKS.find(h => h[0] === g.style) || HOOKS[0])[1];
-  return ([...HITS, ...GLOW, ...MOTION, ...SHADERS].find(x => x[0] === g.type) || [0, g.type])[1];
+  return ([...HITS, ...CUTS, ...GLOW, ...MOTION, ...SHADERS].find(x => x[0] === g.type) || [0, g.type])[1];
 }
 function applyPlan(s) {
   noUndo(); S.fmtPick = s.format; selectTpl(s.template); setFormat(s.format); $('grade').value = s.grade || 'auto';
