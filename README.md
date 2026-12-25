@@ -96,7 +96,7 @@ The agent reads the transcript, picks the template and the words, looks at the f
 
 ## Templates
 
-A template is the whole edit in one go. Effects (transitions where the picture breaks into brush strokes, glitch, flash, confetti, balls that orbit you, a laser scan, glitch titles, text styles, overlays, zooms, and shaders that turn you into ink dots, heat colours, silver, a paper cutout, a galaxy or echo lines) go on top, on any part you choose.
+A template is the whole edit in one go. Effects (transitions where the picture breaks into brush strokes, glitch, flash, confetti, balls that orbit you, glowing cards that turn round you, a laser scan, glitch titles, text styles, overlays, zooms, and shaders that turn you into ink dots, heat colours, silver, a paper cutout, a galaxy or echo lines) go on top, on any part you choose.
 
 | Template | Look | Speed |
 |---|---|---|
