@@ -144,7 +144,7 @@ def skill(template: str) -> str:
     return open(p).read()
 
 
-@mcp.tool(description='List the effects: hooks, glitch, flash, confetti, titles, overlays and motion go on top of any template; caption styles, glow, 3D and '
+@mcp.tool(description='List the effects: hooks, transitions, glitch, flash, confetti, titles, overlays and motion go on top of any template; caption styles, glow, 3D and '
                       'shaders need template="custom". Each goes in segments=[{type, t0, t1, ...}] on preview/render.')
 def effects() -> str:
     from .looks.textfx import STYLES
@@ -164,6 +164,10 @@ def effects() -> str:
             'text': 'the big words; leave it out for the first strong words they say', 'color': list(hooks.COLORS), 'sound': list(hooks.SOUNDS)},
         'any_template (segment type)': {'glitch': 'the whole picture tears into slices with red and blue split apart, with its sound; 0.6-1.8 s (style "soft" for less)',
                                         'flash': 'one white flash, 0.5 s', 'confetti': 'shot from both bottom corners, 3 s'},
+        'transitions (any template, segment {type, t0, t1, look: dark|close|mono})': {
+            'brush': 'the picture breaks into brush strokes that fly off (the room first, the person last) and a closer shot is behind it; at t1 it breaks back. 2-4 s, one or two per video',
+            'blocks': 'white boxes flash over a grid and open on the closer shot; at t1 back again',
+            'where two clips meet': 'put t0 on that moment: it goes from the one clip into the other, once'},
         'drawn_around_the_person (any template, segment {type:"made", id})': {'ids': {m['id']: m['name'] for m in maker.names()},
             'your own': 'write ~/.reelfx/made/<id>.json = {name, back, front, css, js}: HTML behind and in front of the person, and js run as (tl, fx, gsap). '
                         'fx.at(t) gives the head at that moment, fx.frame(f) draws every frame. The rules are RULES in reelfx/maker.py; reelfx/made/orbit.json is an example'},

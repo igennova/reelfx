@@ -15,7 +15,7 @@ TEXT = ['bold', 'cinema', 'creator', 'studio', 'signature', 'story', 'boxed', 'h
 GLOW = ['focus', 'bgcolor']
 SHADE = ['outline', 'halftone', 'thermal', 'silver', 'paper', 'galaxy']
 OVER = ['light leak', 'speed lines']
-MOTION = ['glitch', 'flash', 'confetti', 'zoom', 'shake', 'bw']
+MOTION = ['glitch', 'flash', 'confetti', 'zoom', 'shake', 'bw', 'brush', 'blocks']
 
 
 def _dur(v):
