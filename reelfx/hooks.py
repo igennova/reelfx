@@ -308,7 +308,7 @@ def _burn(work, you, d, W, H, n, color, out):
         enc.stdin.write(buf.tobytes())
     enc.stdin.close()
     if enc.wait() or dist is None:
-        raise RuntimeError('the opening could not be drawn')
+        raise RuntimeError('it could not be drawn')
     return head
 
 
@@ -385,7 +385,7 @@ def _arrive(work, you, W, H, n, color, out, style, at):
     if not head:
         return _burn(work, you, None, W, H, n, color, out)
     if back.returncode or front.returncode:
-        raise RuntimeError('the opening could not be drawn')
+        raise RuntimeError('it could not be drawn')
     os.replace(f'{out}/back.mp4', f'{out}/cam.mp4')
     subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=16x16', '-frames:v', '1', f'{out}/room.jpg'], check=True)
     return head
@@ -429,10 +429,13 @@ def bake(work, h, words, W, H, dur):
                 fh.write(page)
             with open(f'{tmp}/package.json', 'w') as fh:
                 fh.write('{"name": "hook", "private": true}')
-            made = subprocess.run([tool('npx'), '--yes', HF, 'render', tmp, '-o', f'{tmp}/o.mp4', '--fps', str(FPS), '-q', 'looks', '--quiet'],
-                               capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
+            for _ in range(2):                                # (its 3D letters come from the internet: one bad moment must not lose the hook)
+                made = subprocess.run([tool('npx'), '--yes', HF, 'render', tmp, '-o', f'{tmp}/o.mp4', '--fps', str(FPS), '-q', 'looks', '--quiet'],
+                                   capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
+                if not made.returncode and os.path.exists(f'{tmp}/o.mp4'):
+                    break
             if made.returncode or not os.path.exists(f'{tmp}/o.mp4'):
-                raise RuntimeError('the hook could not be drawn: ' + (made.stdout + made.stderr).strip()[-300:])
+                raise RuntimeError('it could not be drawn (' + ' '.join((made.stdout + made.stderr).split())[-140:] + ')')
             subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-i', f'{tmp}/o.mp4', '-an', '-c:v', 'libx264', '-crf', '14', '-preset', 'fast', '-g', '6', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', f'{tmp}/g.mp4'], check=True)
             shutil.move(f'{tmp}/g.mp4', f'{work}/{rel}')      # (a picture to jump to every few frames, or the preview lags when you drag the playhead)
         for folder, own in ((f'{work}/assets', lambda f: f.startswith('hook_')), (d, lambda f: True)):      # the newest few stay, so undo is quick
@@ -451,7 +454,8 @@ def put(work, page, effects, words, W, H, dur, snd):
     try:
         src, L, lands, at = bake(work, h, words, W, H, dur)
     except (RuntimeError, OSError, subprocess.SubprocessError, SystemExit) as x:
-        log(f'effects: left out the hook: {str(x)[:300]}')
+        why = f'{os.path.basename(str(x.cmd[0]))} stopped' if isinstance(x, subprocess.SubprocessError) else ' '.join(str(x).split())
+        log(f'effects: left out the hook: {why[:300]}')          # (the app reads this line and says it: server.left_out)
         return page, [], [], []
 
     def quiet(m):

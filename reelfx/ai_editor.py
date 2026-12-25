@@ -114,6 +114,7 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
   in it, then they fill in; for secrets, magic, "nobody sees this", or when they ask for it) or flash (a pure white shape of them flashes twice in the dark, then it is them; for
   hard, fast openings, or when they ask for a white flash or silhouette opening). t0 0 (or start), t1 2.2 s later, one per video, and no title, glitch or flash in the same seconds.
   Use it when they ask for a hook, a crazy opening or one of these by name, and when you choose the edit yourself and one person starts talking at once.
+  When a hook is all they ask for and there is no current template, give only that: template "custom", captions false, words [], no other effects.
   Not for a sincere or sad talk, and not when they asked for a simple, clean or light edit. Leave text null when what they say first is strong.
 - Another kind of hook, when they ask for a title or a glitch hook: a title of 2-6 strong words from t0 0 to about 2.5 s. A "glitch hook" is that title with style "glitch" plus a
   glitch from 0 to about 1.5 s; for "crazy" or "strong" add a shake over the same time and a flash where the glitch ends. The hook field
