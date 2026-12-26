@@ -42,4 +42,12 @@ with wave.open(b) as w:
 gap = lambda s: 20 * np.log10(np.std(s[sr // 4:sr * 3 // 4]) / np.std(s[sr * 5 // 4:sr * 7 // 4]))
 print(f'voice over noise: {gap(x):.0f} dB before, {gap(y):.0f} dB after')
 assert gap(y) > gap(x) + 8
+# Tamil: a letter keeps its vowel signs, small words are no hero words, and every caption language can be picked in the app
+from reelfx import prep as P
+from reelfx.looks import common as C
+assert C.letters('கொண்டு') == ['கொ', 'ண்', 'டு'] and C.letters('क्या') == ['क्या'] and C.clean('சொல்றேன்!') == 'சொல்றேன்', C.letters('கொண்டு')
+assert {'naan', 'oru', 'நான்'} <= C.STOP and not {'software', 'video', 'pudhu'} & C.STOP
+assert set(P.MIXED.values()) == set(P.LIKE) and set(P.LIKE) | set(P.MIXED) - {'ur'} <= set(P.LANGS)
+menu = open(os.path.join(os.path.dirname(P.__file__), 'app', 'static', 'index.html'), encoding='utf-8').read()
+assert all(f'<option value="{x}">' in menu for x in P.LANGS), 'a caption language is missing in the app'
 print('subtitles and clean voice: OK')

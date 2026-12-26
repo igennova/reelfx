@@ -603,7 +603,7 @@
 
       <div class="field"><span>Format</span><div class="seg" id="fmtSeg"><button data-v="9:16" class="on">9:16</button><button data-v="4:5">4:5</button><button data-v="16:9">16:9</button></div></div>
       <div class="field"><span>Trim</span><div class="row2"><input type="number" id="start" step="0.1" placeholder="Start (s)"><input type="number" id="end" step="0.1" placeholder="End (s)"></div></div>
-      <div class="field"><span>Caption language</span><select id="lang" onchange="setLang()"><option value="auto">Auto</option><option value="en">English</option><option value="hinglish">Hinglish (aaj main bataunga)</option><option value="hi">Hindi (आज मैं बताऊँगा)</option></select><div class="muted" id="langHint"></div></div>
+      <div class="field"><span>Caption language</span><select id="lang" onchange="setLang()"><option value="auto">Auto</option><option value="en">English</option><option value="hinglish">Hinglish (aaj main bataunga)</option><option value="hi">Hindi (आज मैं बताऊँगा)</option><option value="tanglish">Tanglish (naan solla poren)</option><option value="ta">Tamil (நான் சொல்ல போறேன்)</option></select><div class="muted" id="langHint"></div></div>
       <div class="field" id="srtField"><span>Subtitle file</span>
         <div class="row2"><button class="btn" id="srtIn" disabled onclick="$('srtPick').click()" style="justify-content:center" title="Use your own captions: an .srt or .vtt made for this video">Import .srt</button><button class="btn" id="srtOut" disabled onclick="saveSrt()" style="justify-content:center" title="The subtitles of your original video, before any cuts">Save .srt</button></div>
         <input type="file" id="srtPick" accept=".srt,.vtt" hidden><div class="muted" id="srtHint" role="status"></div></div>
@@ -1872,20 +1872,20 @@ async function exportShorts() {
 async function cancelJob() { S.stopAll = true; if (S.job) await api(`/api/job/${S.job}/cancel`, {}); }
 const trim = () => ({ start:$('start').value || null, end:$('end').value || null });
 // the language of the captions, the same for your next videos: a change listens again (at once when it was heard in that language before)
-const TONGUE = { en:'English', hinglish:'Hinglish', hi:'Hindi' };
+const TONGUE = { en:'English', hinglish:'Hinglish', hi:'Hindi', tanglish:'Tanglish', ta:'Tamil' };
 function langHint() { const v = $('lang').value;
   const now = S.analyzed && TONGUE[S.heard] ? `Now: ${TONGUE[S.heard]}` : '';
-  $('langHint').textContent = v === 'en' ? 'Hindi speech is translated to English.' : v !== 'auto' ? '' : !SPEECH.hindi && S.heard !== 'hinglish' ? `${now ? now + '. ' : ''}Speaking Hinglish? Choose it here.` : now || 'Hindi speech is written as Hinglish.'; }
+  $('langHint').textContent = v === 'en' ? 'Hindi and Tamil speech is translated to English.' : v !== 'auto' ? '' : !SPEECH.hindi && !['hinglish', 'tanglish'].includes(S.heard) ? `${now ? now + '. ' : ''}Speaking Hinglish or Tanglish? Choose it here.` : now || 'Hindi speech is written as Hinglish, Tamil as Tanglish.'; }
 // an older reelfx downloaded a speech model that turns Hinglish into English: the better one is asked for when it is needed
 let SPEECH = { hindi:true };
 async function speech() { try { SPEECH = await (await fetch('/api/speech')).json(); } catch (e) {} langHint(); }
 async function setLang() {
   const v = $('lang').value, back = localStorage.getItem('reelfx-lang') || 'auto';
-  if (v === 'hinglish' || v === 'hi') {
+  if (v !== 'auto' && v !== 'en') {
     await speech();
     if (!SPEECH.hindi) {
       $('lang').value = back; langHint();                  // (until they say yes, however they close the question)
-      return ask(`Download a better speech model?`, `${TONGUE[v]} captions need it: ${SPEECH.size}, only this once. The one you have turns Hindi into English. It downloads ${!S.project ? 'with your next video' : S.analyzed ? 'now' : 'as soon as this video is analyzed'}.`,
+      return ask(`Download a better speech model?`, `${TONGUE[v]} captions need it: ${SPEECH.size}, only this once. The one you have turns Hindi and Tamil into English. It downloads ${!S.project ? 'with your next video' : S.analyzed ? 'now' : 'as soon as this video is analyzed'}.`,
         ['Not now'], ['Download', () => useLang(v)]);
     }
   }

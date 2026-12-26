@@ -12,16 +12,22 @@ main hai hain ho hoga hogi hoti hota hu hun hoon tha thi ka ki ke ko mein se ne 
 kya kyun kyu kaise kab kaun kuch koi sab jo jab tab agar phir fir ab abhi bas bahut bohot apna apne apni mera mere meri tera tere teri
 tum tumhe tumhare tumhara aap aapko apko aapka aapke hum humne maine mujhe tumne unka uska uske uski iska iske iski isko usko isse usse
 kar karo karke karna karte karta karti kare karenge raha rahe rahi gaya gaye gayi wala wale wali haan bhai matlab liye sirf
+naan naa nee neenga neengal naanga naama namma nammaloda enga enna ena enaku enakku ennoda unaku unakku unga ungaluku ungalukku ungaloda avan aval avar avanga
+adhu athu idhu ithu edhu ethu andha antha indha intha endha entha oru ore yaaru yaar eppadi epdi eppo eppa enge yen yenna ippo ippa appo appa appuram aprom apram inga anga
+romba rombha konjam ellam ellaam ellarum illa illai illama irukku iruku irukka irundhu irundha iruntha irukum irukkum aana aanaa aanalum aagum aagudhu dhaan dhan thaan
+kooda mattum mela keezha vandhu vanthu pannunga pannu panna panni pannalam panradhu pannum poren porom solla solren sollunga seri nu nnu ku la da di pa
+நான் நீ நீங்க நீங்கள் நாங்க நாம நம்ம என்ன எனக்கு என்னோட உனக்கு உங்க உங்களுக்கு அவன் அவள் அவர் அவங்க அது இது எது அந்த இந்த எந்த ஒரு யாரு யார் எப்படி எப்போ எங்க ஏன்
+இப்போ அப்போ அப்புறம் இங்க அங்க ரொம்ப கொஞ்சம் எல்லாம் எல்லாரும் இல்ல இல்லை இருக்கு இருக்கும் இருந்து ஆனா தான் கூட மட்டும் மேல வந்து பண்ணுங்க பண்ணி பண்ண சரி
 है हैं हो होगा होगी होता होती हूँ हूं था थी थे का की के को में से ने पे पर और या तो भी ही न नहीं मत ये यह वो वह क्या क्यों कैसे कब कौन
 कुछ कोई सब जो जब तब अगर फिर अब अभी बस बहुत अपना अपने अपनी मेरा मेरे मेरी तुम तुम्हें आप आपको आपका आपके हम मैं मैंने मुझे इस उस इसका उसका
 कर करो करके करना करते करता करती करे रहा रहे रही गया गए गई वाला वाले वाली हाँ हां भाई मतलब लिए सिर्फ'''.split())
 
 
-_LETTER = re.compile('(?:[\u0915-\u0939]\u093c?\u094d)*.[\u0900-\u0903\u093a-\u093c\u093e-\u094f\u0951-\u0957\u0962\u0963]*', re.S)
+_LETTER = re.compile('(?:[\u0915-\u0939]\u093c?\u094d)*.[\u0900-\u0903\u093a-\u093c\u093e-\u094f\u0951-\u0957\u0962\u0963\u0b82\u0bbe-\u0bcd\u0bd7]*', re.S)
 
 
 def letters(s):
-    """The letters of a text, for effects that move them one by one. A Hindi letter keeps its vowel signs and joined half letters."""
+    """The letters of a text, for effects that move them one by one. A Hindi or Tamil letter keeps its vowel signs, a Hindi one its joined half letters."""
     return _LETTER.findall(s)
 
 
