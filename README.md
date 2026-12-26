@@ -64,6 +64,7 @@ reelfx app
 
 **1. In the app.** `reelfx app` opens the editor in your browser. Two modes, one switch at the top:
 - **✦ AI:** type what you want (*"make it hype, AI and MONEY behind my head, confetti at the end"*). The AI fills in the editor; change anything, then export. Use the Claude or ChatGPT plan you already have, or a Claude, OpenAI, Gemini or OpenRouter key.
+- **Long video in, short one out:** drop one long video and type *"make it 40 seconds"*. The AI keeps the best lines from anywhere in it and cuts the rest. Every cut is on the timeline, and one click brings a part back.
   - **Quick** picks from reelfx's own effects, in seconds.
   - **Pro, the whole edit:** say *"edit this crazy"* and the AI listens to your clip, shows you three different ideas, and builds the one you pick from nothing: no template, its own scenes, 3D, type and sounds. It looks at every scene and fixes it, and you can ask for changes after. It can use real photos too: yours, free public-domain ones, and Pixabay or Pexels if you paste their free key. For clips up to 60 seconds; it takes 10 to 20 minutes and uses a good part of your plan or key.
   - **Pro, one thing:** it also makes single effects: ask for *"balls flying around me and a laser"* and the AI writes the animation for your video, picks the sounds, looks at the result and fixes it. It takes minutes and uses more of your plan or key. What it makes stays in your effects list, to use again without AI. The code it writes runs apart from the app, with no internet access.

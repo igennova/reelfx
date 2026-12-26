@@ -1054,13 +1054,20 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json({'error': 'Analyze the video first.'}, 400)
                 edl = json.load(open(edl_f))
                 ws = json.load(open(os.path.join(d, 'plan', 'build', 'words_src.json')))
+                clips = clips_for(pid, ws) if ws and ws[-1]['t1'] > 75 else None
+                tf = os.path.join(d, 'plan', 'trim.json')
+                off = float(json.load(open(tf)).get('start') or 0) if os.path.exists(tf) else 0.0
+                if off:                                             # only a part was listened to: the app counts in the whole video's seconds
+                    ws = [dict(w, t0=w['t0'] + off, t1=w['t1'] + off) for w in ws]
+                    clips = clips and [dict(c, start=round(c['start'] + off, 2), end=round(c['end'] + off, 2)) for c in clips]
                 dur = ws[-1]['t1'] if ws else 0
-                clips = clips_for(pid, ws) if dur > 75 else None
-                from .. import reference
+                from .. import reference, parts, prep
                 ref = reference.load(os.path.join(d, 'ref')) if o.get('ref') else None
+                wav = os.path.join(d, 'plan', 'build', 'src.wav')
+                quiet = parts.pauses(prep.loudness(wav), off) if os.path.exists(wav) else []
                 try:
                     s = ai_editor.suggest([dict(id=t['id'], name=t['name'], description=t['desc']) for t in TEMPLATES], ws, edl, dur, clips,
-                                          prompt=o.get('prompt'), current=o.get('current'), history=o.get('history'), pictures=len(images(pid)), pro=bool(o.get('pro')), reference=ref)
+                                          prompt=o.get('prompt'), current=o.get('current'), history=o.get('history'), pictures=len(images(pid)), pro=bool(o.get('pro')), reference=ref, quiet=quiet)
                 except Exception as e:
                     return self.send_json({'error': str(e), 'problem': getattr(e, 'problem', None)}, 502)
                 return self.send_json(s)
