@@ -12,11 +12,13 @@ FORMATS = {'9:16': (1080, 1920), '16:9': (1920, 1080), '4:5': (1080, 1350)}
 
 
 # ---------------------------------------------------------------- the language of the captions
-LANG = dict(want='auto')                    # --lang: auto, en, hinglish or hi
-LANGS = ('auto', 'en', 'hinglish', 'hi')
+LANG = dict(want='auto')                    # --lang: one of LANGS
+LANGS = ('auto', 'en', 'hinglish', 'hi', 'tanglish', 'ta')
 # Whisper told "English" and shown a line of Hinglish writes Hindi as it is said, in English letters, and leaves English as it is.
-# (Told only "English", it translates; told "Hindi", it writes Hindi letters.)
-HINGLISH = 'Haan bhai, aaj main aapko bataunga ki yeh kaise karte hain. Yeh video bilkul free hai, toh comment karo.'
+# (Told only "English", it translates; told "Hindi", it writes Hindi letters.) The same with Tamil, which becomes Tanglish.
+LIKE = dict(hinglish='Haan bhai, aaj main aapko bataunga ki yeh kaise karte hain. Yeh video bilkul free hai, toh comment karo.',
+            tanglish='Vanakkam nanba, innaikku naan ungalukku oru pudhu vishayam solla poren. Indha video romba useful, neengalum try pannunga, pidichirundha comment pannunga.')
+MIXED = dict(hi='hinglish', ur='hinglish', ta='tanglish')      # what is spoken -> how auto writes it
 OWN = dict(srt=None)                        # --srt: your own captions (else <video>.captions.srt, which the app writes; '' = none)
 VOICE = dict(clean=False)                   # --clean-voice
 AS_SPOKEN = ('es', 'fr', 'de', 'pt', 'it', 'nl', 'id', 'ms', 'tr', 'pl', 'sv', 'da', 'no', 'fi', 'ro', 'cs', 'hu', 'vi', 'tl')   # auto: written in their own words
@@ -24,7 +26,7 @@ AS_SPOKEN = ('es', 'fr', 'de', 'pt', 'it', 'nl', 'id', 'ms', 'tr', 'pl', 'sv', '
 
 def spoken(wav, b):
     """The language to write what is said in (LANGS without auto, or one of AS_SPOKEN). Whisper listens to 30 s from the start and, in a
-    longer video, 30 s from the middle: many reels open in English and go on in Hindi. Hindi and Urdu become Hinglish."""
+    longer video, 30 s from the middle: many reels open in English and go on in Hindi. Hindi and Urdu become Hinglish, Tamil becomes Tanglish."""
     with wave.open(wav) as w:
         dur = w.getnframes() / w.getframerate()
     found = []
@@ -36,8 +38,8 @@ def spoken(wav, b):
         m = re.search(r'auto-detected language: (\w+) \(p = ([\d.]+)', r.stderr + r.stdout)
         if m and float(m[2]) >= 0.5:
             found.append(m[1])
-        if m and m[1] in ('hi', 'ur') and float(m[2]) >= 0.4:         # (the hint does not change English, so a wrong guess costs nothing)
-            return 'hinglish'
+        if m and m[1] in MIXED and float(m[2]) >= 0.4:         # (the hint does not change English, so a wrong guess costs nothing)
+            return MIXED[m[1]]
     return found[0] if found and found[0] in AS_SPOKEN and len(set(found)) == 1 else 'en'
 
 
@@ -66,7 +68,7 @@ def hear(wav, b, lead=0.0, lang='en'):
         src = f'{b}/lead.wav'
         run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-af', f'adelay={round(lead * 1000)}', src])
     threads = str(min(os.cpu_count() or 4, 8))        # whisper's default is 4; CPU-only machines (most Windows PCs) gain the most
-    tongue = ['-l', 'en', '--prompt', HINGLISH] if lang == 'hinglish' else ['-l', lang]
+    tongue = ['-l', 'en', '--prompt', LIKE[lang]] if lang in LIKE else ['-l', lang]
     run([whisper_program(), '-m', whisper_model(), '-f', src, *tongue, '-t', threads, '-ml', '1', '-sow', '-oj', '-of', f'{b}/whisper', '-np', '-pp'],   # -pp: progress, for the app
         heavy=True, stdout=subprocess.DEVNULL)
     if lead:
@@ -104,7 +106,7 @@ def transcribe(src, b):
     have, was = fresh(out, wav), written(b)
     if have and (was['want'] == LANG['want'] or no_runtime()):
         return json.load(open(out))
-    if LANG['want'] in ('hinglish', 'hi') and not no_runtime():
+    if LANG['want'] in (*LIKE, *MIXED) and not no_runtime():
         model.get(hindi=True)                             # turbo would translate it; from here on every step finds the better model
     # shared cache: the same audio is only ever transcribed once per language (analyze, preview, export, any template)
     import hashlib, shutil
@@ -112,7 +114,7 @@ def transcribe(src, b):
     d = os.path.expanduser('~/.reelfx/cache/transcripts'); os.makedirs(d, exist_ok=True)
     lang = LANG['want']
     if lang == 'auto':
-        f = os.path.join(d, h + '.lang')
+        f = os.path.join(d, h + '.lang2')                  # (.lang is from before Tamil was known: it says English)
         lang = open(f).read().strip() if os.path.exists(f) else ''
         if not lang and not no_runtime():
             lang = spoken(wav, b)

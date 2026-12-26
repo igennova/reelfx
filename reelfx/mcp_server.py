@@ -198,7 +198,7 @@ def merge(videos: list[str], output: str | None = None, crossfade: float = 0.0, 
                       'moments (reveal, contrast, money, question...), suggested template, and best 20-60 s clips for long videos. '
                       'video can be a file path or an http(s) link (YouTube, a podcast, a talk: anything yt-dlp supports); a link is '
                       'downloaded once (best MP4 up to 1080p) and the result names the file to use with preview/render. '
-                      'lang: the language of the captions: auto (Hindi speech is written as Hinglish), en, hinglish or hi (Hindi letters); '
+                      'lang: the language of the captions: auto (Hindi speech is written as Hinglish, Tamil as Tanglish), en, hinglish, hi (Hindi letters), tanglish or ta (Tamil letters); '
                       'give preview and render the same one. Only edit videos the user owns or has permission to clip.')
 def analyze(video: str, start: float | None = None, end: float | None = None, lang: str = 'auto') -> str:
     v = _video(video)

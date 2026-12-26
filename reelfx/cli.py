@@ -106,8 +106,8 @@ def main(argv=None):
         p.add_argument('--end', type=float, help='use the source up to this second')
         p.add_argument('--no-cut', action='store_true', help='keep silences / dead air')
         p.add_argument('--drop', help='parts to cut out, in source seconds: "3.2-4.5,10-12"')
-        p.add_argument('--lang', default='auto', choices=['auto', 'en', 'hinglish', 'hi'],
-                       help='language of the captions: auto (default: Hindi is written as Hinglish, English as English), en (Hindi is translated), hinglish, hi (Hindi letters)')
+        p.add_argument('--lang', default='auto', choices=['auto', 'en', 'hinglish', 'hi', 'tanglish', 'ta'],
+                       help='language of the captions: auto (default: Hindi is written as Hinglish, Tamil as Tanglish, English as English), en (translated), hinglish, hi (Hindi letters), tanglish, ta (Tamil letters)')
         p.add_argument('--keep', help='parts to keep even when they are silent, in source seconds: "6-7.5"')
         p.add_argument('--work', help='project folder (default: <input>.reelfx/<look>)')
         p.add_argument('--no-render', action='store_true', help='build the HyperFrames project + snapshots only')
@@ -259,7 +259,7 @@ def main(argv=None):
 
     sr = sub.add_parser('srt', help='write the subtitles of a whole video as .srt (nothing is cut or rendered)')
     sr.add_argument('input', help='video file, or a link'); sr.add_argument('-o', '--output', help='default: <input>.srt')
-    sr.add_argument('--lang', default='auto', choices=['auto', 'en', 'hinglish', 'hi'], help='language of the subtitles')
+    sr.add_argument('--lang', default='auto', choices=['auto', 'en', 'hinglish', 'hi', 'tanglish', 'ta'], help='language of the subtitles')
 
     li = sub.add_parser('library', help='asset folders the editor can use (your SFX / VFX)')
     li.add_argument('action', nargs='?', choices=['list', 'add'], default='list'); li.add_argument('path', nargs='?')
@@ -289,7 +289,7 @@ def main(argv=None):
     sh.add_argument('--template', default='auto', help='template for every short, or auto (default): a fast one that suits each clip')
     sh.add_argument('--count', type=int, help='how many shorts (default: by length, 5 for 10 minutes, 12 for an hour)')
     sh.add_argument('--format', default='9:16', choices=['9:16', '16:9', '4:5'], help='9:16 (default; a 16:9 source follows the speaker)')
-    sh.add_argument('--lang', default='auto', choices=['auto', 'en', 'hinglish', 'hi'], help='language of the captions (auto: Hindi is written as Hinglish)')
+    sh.add_argument('--lang', default='auto', choices=['auto', 'en', 'hinglish', 'hi', 'tanglish', 'ta'], help='language of the captions (auto: Hindi is written as Hinglish, Tamil as Tanglish)')
     sh.add_argument('--draft', action='store_true', help='fast draft-quality renders')
     sh.add_argument('--list', action='store_true', help='only list the best clips, render nothing')
     sh.add_argument('-o', '--output-dir', help='where the shorts go (default: next to the video; for a link, this folder)')
