@@ -102,7 +102,7 @@ Everything runs on your machine. Projects live in `~/.reelfx/projects`, and temp
 | **ChatGPT (your plan)** | Press **Sign in** (or **Use**, if you are already signed in on this computer) and log in with your ChatGPT account on the page that opens. It runs through [Codex](https://developers.openai.com/codex), OpenAI's own tool: the one inside the ChatGPT desktop app if you have it, or reelfx installs it. Codex keeps the login; reelfx never sees your password. Codex gets only the question, with its own tools switched off. |
 | **Claude API key** | a key from console.anthropic.com, or `ant auth login` once, or `ANTHROPIC_API_KEY` |
 | **OpenAI** | a key from platform.openai.com (default model `gpt-5`, change it in the dialog) |
-| **Google Gemini** | a key from aistudio.google.com (default `gemini-2.5-flash`) |
+| **Google Gemini** | a key from aistudio.google.com (default: the newest Flash). A Gemini Pro subscription does not work here, only a key; a free key may not include the Pro models |
 | **OpenRouter** | a key from openrouter.ai, any model it serves (default `openrouter/auto`) |
 
 Keys are saved only on your computer (`~/.reelfx/config.json`, readable only by you) and sent only to the provider you pick. Without any AI, every template still works in Manual mode.

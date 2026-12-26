@@ -25,7 +25,7 @@ PROVIDERS = {   # id -> (name, default model, needs a key)
     'codex': ('ChatGPT (your plan)', '', False),
     'anthropic': ('Claude API key', MODEL, True),
     'openai': ('OpenAI', 'gpt-5', True),
-    'gemini': ('Google Gemini', 'gemini-2.5-flash', True),
+    'gemini': ('Google Gemini', 'gemini-flash-latest', True),
     'openrouter': ('OpenRouter', 'openrouter/auto', True),
 }
 TEXT_STYLES = ['bold', 'cinema', 'creator', 'studio', 'signature', 'story', 'boxed', 'highlight', 'pop', 'bounce']
@@ -404,8 +404,28 @@ def _post(url, body, headers, timeout=240):
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        detail = e.read().decode(errors='replace')[:300]
-        raise RuntimeError(f'{e.code} {detail}')
+        raise RuntimeError(f'{e.code} {_said(e.read().decode(errors="replace"))}') from e
+
+
+def _said(body):
+    """An AI company's error page -> its own words and codes, without the JSON around them."""
+    try:
+        e = json.loads(body); e = e[0] if isinstance(e, list) else e; e = e['error']
+        codes = [str(e[k]) for k in ('status', 'code', 'type') if isinstance(e.get(k), str)]
+        return ' '.join([*dict.fromkeys(codes), str(e['message'])] + (['(per day)'] if 'PerDay' in body else []))[:900]
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+        return body[:300]
+
+
+def _gemini(r):
+    """The text of a Gemini answer. It can come back empty, with only a reason."""
+    c = (r.get('candidates') or [{}])[0]
+    text = ''.join(p.get('text') or '' for p in (c.get('content') or {}).get('parts') or [] if not p.get('thought'))
+    if text:
+        return text
+    why = str(c.get('finishReason') or (r.get('promptFeedback') or {}).get('blockReason') or '')
+    raise RuntimeError('Gemini ran out of room before it could answer. Ask for less at once.' if why == 'MAX_TOKENS' else
+                       'Gemini declined to answer this. Try to say it differently.' if why not in ('', 'STOP', 'OTHER') else 'Gemini sent an empty answer. Try again.')
 
 
 def _call(p, system, user):
@@ -440,7 +460,7 @@ def _call(p, system, user):
         r = _post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
                   {'systemInstruction': {'parts': [{'text': system + schema_note}]}, 'contents': [{'role': 'user', 'parts': [{'text': user}]}],
                    'generationConfig': {'responseMimeType': 'application/json'}}, {'x-goog-api-key': key})
-        return _json(r['candidates'][0]['content']['parts'][0]['text'])
+        return _json(_gemini(r))
     raise RuntimeError(f'unknown provider {p}')
 
 
@@ -505,6 +525,42 @@ def _other(model):
     return next(m for m in CLAUDE_MODELS if m['id'] == ids[min(k + 1, len(ids) - 1)])
 
 
+def _flash(model):
+    """The Gemini model that works with a free key -> {id, name}, or {} when that is the one in use."""
+    ids = [x['id'] for x in (_MODELS.get('gemini') or (0, []))[1]]
+    best = PROVIDERS['gemini'][1]
+    if model == best or (ids and best not in ids):         # the newest Flash itself fails, or this key does not have it: the next one
+        num = lambda i: [int(x) for x in re.findall(r'\d+', i)]
+        best = max((i for i in ids if re.fullmatch(r'gemini-\d+(\.\d+)?-flash(-lite)?', i) and i != model), key=lambda i: ('lite' not in i, num(i)), default=None)
+    return dict(id=best, name=model_name('gemini', best) if best in ids else 'Gemini Flash') if best else {}
+
+
+def _explain_gemini(low, model, name, out):
+    """What only Google says. None: the usual words fit."""
+    flash = _flash(model); use = {'use': flash} if flash else {}
+    lighter = use if 'flash' not in (model or '') else {}
+    if 'api key' in low and re.search(r'not valid|invalid|expired|not found|leaked|missing', low) or 'api_key_invalid' in low or 'unregistered callers' in low:
+        return out('login', 'Your Gemini key does not work', 'Make a new one in Google AI Studio and paste it here. It has to be an API key: a Gemini Pro subscription alone does not work.', connect=True, retry=True)
+    if re.search(r'limit: ?0\b', low) and re.search(r'429|quota', low):
+        return out('access', f'{name} is not in your free Gemini plan', 'A Gemini Pro subscription does not count here: the key has its own plan. ' + ('Use Flash, or turn on billing in Google AI Studio.' if use else 'Turn on billing in Google AI Studio, or connect another AI.'), **use)
+    if 'per day' in low or 'quota_exceeded' in low:
+        return out('limit', 'You have used up your Gemini key for today', 'It fills up again tomorrow. You can also connect another AI, or edit by hand in Manual.', **lighter, retry=True)
+    if '429' in low or 'resource_exhausted' in low:
+        wait = re.search(r'retry in ([\d.]+) ?s', low)
+        return out('busy', 'Too many questions for your Gemini key right now', f'Wait {max(int(float(wait[1])) + 1, 5)} seconds, then try again.' if wait else 'Wait a minute, then try again.', **lighter, retry=True)
+    if 'no longer available' in low or '404' in low[:4] or 'model_not_found' in low or 'is not found for' in low:
+        return out('access', f'Google does not offer {name} any more', 'Use another model: your request is still here.', **use)
+    if 'location is not supported' in low:
+        return out('place', 'Google does not offer the Gemini key in your country', 'Connect another AI, or edit by hand in Manual.', connect=True)
+    if '403' in low[:4] or 'permission_denied' in low:
+        return out('access', 'Google does not let this key use Gemini', 'Make a new key in Google AI Studio, in a new project, and paste it here.', connect=True)
+    if 'billing' in low or 'failed_precondition' in low:
+        return out('money', 'Google wants billing turned on for this key', 'Turn it on in Google AI Studio, or connect another AI.', connect=True)
+    if low[:3] in ('500', '502', '503', '504') or 'unavailable' in low or 'high demand' in low or 'overloaded' in low:
+        return out('busy', 'Google Gemini is busy right now', 'This is on their side. Wait a minute, then try again.', **lighter, retry=True)
+    return None
+
+
 def explain(msg, p=None, model=None):
     """The error an AI company sent -> what it means and what to do, in plain words."""
     msg = re.sub(r'\s+', ' ', str(msg or '')).strip(); low = msg.lower()
@@ -514,6 +570,8 @@ def explain(msg, p=None, model=None):
     link = {'link': url.group(0)} if site else {}
     other = {'use': dict(id=_other(model)['id'], name=_other(model)['name'])} if p == 'claude_code' and 'haiku' not in (model or '') else {}
     out = lambda kind, title, text, **kw: dict(kind=kind, title=title, text=text, detail=msg[:400], **kw)
+    if p == 'gemini' and (got := _explain_gemini(low, model, name, out)):
+        return got
     if 'requires usage credits' in low or 'requires extra usage' in low:
         return out('credits', f'{name} is not part of your Claude plan', 'It needs extra usage credits, which you buy from Claude.', **other, **link)
     if 'issue with the selected model' in low or 'model_not_found' in low or 'may not have access' in low or ('model' in low and ('not found' in low or 'does not exist' in low)):
@@ -697,7 +755,7 @@ def _ask(system, user, images=(), started=None, timeout=300):
         r = _post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
                   {'systemInstruction': {'parts': [{'text': system}]}, 'contents': [{'role': 'user', 'parts': parts}],
                    'generationConfig': {'responseMimeType': 'application/json'}}, {'x-goog-api-key': key}, timeout)
-        text, n = r['candidates'][0]['content']['parts'][0]['text'], (r.get('usageMetadata') or {}).get('totalTokenCount') or 0
+        text, n = _gemini(r), (r.get('usageMetadata') or {}).get('totalTokenCount') or 0
     try:
         out = _json(text)
     except (ValueError, RuntimeError):
