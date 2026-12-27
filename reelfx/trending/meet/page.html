@@ -42,7 +42,7 @@ if (new URLSearchParams(location.search).has('play')) {            // the app's 
   const root = document.getElementById('root'), mix = document.getElementById('mix'), D = @@LENGTH@@;
   document.documentElement.style.cssText = document.body.style.cssText = 'width:100%;height:100%'; root.style.transformOrigin = '0 0';
   const size = () => { root.style.transform = `scale(${innerWidth / 1080})`; }; addEventListener('resize', size); size();
-  let t = Math.min(+new URLSearchParams(location.search).get('play') || 1.2, D - .1); mix.currentTime = t; draw(t);
+  const from = new URLSearchParams(location.search).get('play'); let t = Math.min(from ? +from || 0 : 1.2, D - .1); mix.currentTime = t; draw(t);
   const tell = () => parent.postMessage({ meet: 1, t, D, on: !mix.paused }, location.origin);
   const step = () => { if (!mix.paused) { t = mix.currentTime; draw(t); tell(); requestAnimationFrame(step); } };
   window.meet = { toggle() { if (!mix.paused) mix.pause(); else { if (t > D - .15) t = 0; mix.currentTime = t; mix.play().then(step).catch(() => {}); } }, seek(x) { t = Math.max(0, Math.min(D - .03, x)); mix.currentTime = t; draw(t); tell(); }, get t() { return t; } };

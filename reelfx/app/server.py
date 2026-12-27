@@ -650,9 +650,17 @@ class H(BaseHTTPRequestHandler):
                 sec = meet.page(d, o.get('blanks') or {}); play = f'/files/{pid}/meet/play.html'
                 if what == 'page':
                     return self.send_json(dict(id=pid, page=play, seconds=sec))
-                work = os.path.join(d, 'meet_video'); shutil.rmtree(work, ignore_errors=True); shutil.copytree(os.path.join(d, 'meet'), work)      # you can go on typing while it renders
-                n = len([f for f in os.listdir(d) if re.fullmatch(r'meet_me_\d+\.mp4', f)]) + 1; name = f'meet_me_{n:02d}.mp4'
-                return self.send_json(dict(id=pid, job=new_job('render', pid, ['meet', '--page', work, '-o', os.path.join(d, name)], after=lambda: dict(video=f'/files/{pid}/{name}'))))
+                # each export has its own copy and number: you can go on typing, or export again, while it renders
+                using = [j.get('folder') for j in list(JOBS.values()) if j['status'] == 'running']
+                for f in os.listdir(d):
+                    if re.fullmatch(r'meet_video_\d+', f) and f not in using:                 # left by an export that was cancelled or failed
+                        shutil.rmtree(os.path.join(d, f), ignore_errors=True)
+                n = max([int(m[1]) for f in os.listdir(d) if (m := re.fullmatch(r'meet_(?:me|video)_(\d+)(?:\.mp4)?', f))] or [0]) + 1
+                folder, name = f'meet_video_{n:02d}', f'meet_me_{n:02d}.mp4'; work = os.path.join(d, folder); shutil.copytree(os.path.join(d, 'meet'), work)
+                def after():
+                    shutil.rmtree(work, ignore_errors=True); return dict(video=f'/files/{pid}/{name}')
+                job = new_job('render', pid, ['meet', '--page', work, '-o', os.path.join(d, name)], after=after); JOBS[job]['folder'] = folder
+                return self.send_json(dict(id=pid, job=job))
         return self.send_json({'error': 'not found'}, 404)
 
     def do_POST(self):

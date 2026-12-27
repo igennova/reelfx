@@ -1,6 +1,6 @@
 /* Trending: "Meet me". A photo and a few blanks -> a finished reel. No video and no AI needed. Uses $, api, reach, esc and say from the page. */
 (() => {
-  const M = { id: localStorage.getItem('reelfx-meet') || '', b: null, st: { faces: [], posts: [], shot: null }, roles: {}, t: 0, D: 0, on: false, busy: 0, job: null };
+  const M = { id: localStorage.getItem('reelfx-meet') || '', b: null, st: { faces: [], posts: [], shot: null }, roles: {}, t: null, D: 0, queue: [], tracing: false, on: false, busy: 0, job: null };
   const TOPS = [['hoodie', 'Hoodie'], ['tee', 'T-shirt'], ['stripes', 'Striped top'], ['flannel', 'Open check shirt']], LEGS = [['trousers', 'Trousers'], ['skirt', 'Skirt']];
   const LINES = [['title', 'You are', 1], ['line', 'Then it says', 1], ['tags', 'Around you', 4], ['about', 'Under what you made', 1], ['madeTags', 'Its tags', 3], ['ideas', 'In your head', 8], ['habit', 'Your habit', 2], ['chat', 'The chat', 5],
     ['work', 'What you make', 1], ['question', 'The question', 1], ['answer', 'The answer', 1], ['ends', 'Your three sides', 3], ['bye', 'Last line', 1]];
@@ -31,7 +31,7 @@
     <div class="mt-act"><button class="btn" id="mtMix" title="Other colours, backgrounds, poses and order">⟳ Shuffle look</button><button class="btn primary" id="mtOut">Export MP4</button><a class="btn" id="mtDl" download style="display:none">Download</a><button class="btn ghost" id="mtStop" style="display:none">Cancel</button></div><div class="mt-say" id="mtSay" role="status"></div></div>
     <div class="mt-draw" id="mtDraw"><p>Draw one line all the way round your head and hair.</p><canvas id="mtCv"></canvas><div class="mt-act"><button class="btn" id="mtNo">Cancel</button></div></div><input type="file" id="mtFile" accept="image/*,.heic,.heif" multiple hidden>`;
   document.body.append(el);
-  const note = (t, bad) => { $('mtSay').textContent = t || ''; $('mtSay').classList.toggle('bad', !!bad); };
+  const note = (t, bad, preview) => { M.oops = !!preview; $('mtSay').textContent = t || ''; $('mtSay').classList.toggle('bad', !!bad); };
   const file = f => `/files/${M.id}/${f}`, got = r => { M.id = r.id; localStorage.setItem('reelfx-meet', M.id); if (r.state) M.st = r.state; };
   const start = () => ({ name: '', who: 'they', role: 'creator', made: '', seed: Math.floor(Math.random() * 9000), music: 'tune', sounds: true, from: 0, wear: { top: 'hoodie', color: '#e2574c', bottom: 'trousers', legs: '#46648f' } });
   const opts = (l, v) => l.map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${n}</option>`).join('');
@@ -69,10 +69,10 @@
   async function show() {
     const mine = ++M.busy;
     try {
-      const r = await api('/api/meet/page', { id: M.id || undefined, blanks: M.b }); if (mine !== M.busy) return; got(r); M.D = r.seconds; if ($('mtSay').classList.contains('bad')) note('');
-      const f = document.createElement('iframe'); f.title = 'Preview'; f.src = `${r.page}?play=${Math.min(M.t || 2.4, r.seconds - .1).toFixed(2)}&v=${Date.now()}`; f.allow = 'autoplay';
+      const r = await api('/api/meet/page', { id: M.id || undefined, blanks: M.b }); if (mine !== M.busy) return; got(r); M.D = r.seconds; if (M.oops) note('');
+      const f = document.createElement('iframe'); f.title = 'Preview'; f.src = `${r.page}?play=${Math.min(M.t ?? 2.4, r.seconds - .1).toFixed(2)}&v=${Date.now()}`; f.allow = 'autoplay';
       M.next = f; $('mtPh').append(f);
-    } catch (e) { if (mine === M.busy) note(e.message, true); }
+    } catch (e) { if (mine === M.busy) note(e.message, true, true); }
   }
   addEventListener('message', e => {
     if (e.origin !== location.origin || !e.data || !e.data.meet) return;
@@ -112,19 +112,21 @@
   });
   /* round the head by hand: where the computer cannot find it, long hair, a cap */
   let line = null;
+  const shut = () => { $('mtDraw').classList.remove('open'); M.tracing = false; if (M.queue.length) trace(M.queue.shift()); };      // then the next photo that needs one
   function trace(i) {
+    if (M.tracing) { M.queue.push(i); return; } M.tracing = true;
     const im = new Image(), c = $('mtCv'), g = c.getContext('2d'); line = null;
     im.onload = () => {
       const k = Math.min(innerWidth * .8 / im.width, innerHeight * .7 / im.height), d = devicePixelRatio || 1; c.style.width = im.width * k + 'px'; c.style.height = im.height * k + 'px'; c.width = im.width * k * d; c.height = im.height * k * d;
       const paint = () => { g.drawImage(im, 0, 0, c.width, c.height); if (!line) return; g.beginPath(); line.forEach(([x, y], n) => g[n ? 'lineTo' : 'moveTo'](x * c.width, y * c.height)); g.lineWidth = 5 * d; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.stroke(); };
       const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
       c.onpointerdown = e => { c.setPointerCapture(e.pointerId); line = [at(e)]; paint(); }; c.onpointermove = e => { if (line) { line.push(at(e)); paint(); } };
-      c.onpointerup = async () => { const pts = line; line = null; if (!pts || pts.length < 8) return; try { note('Cutting it out…'); got(await api('/api/meet/trace', { id: M.id, i, points: pts })); $('mtDraw').classList.remove('open'); drawPics(); note(''); soon(0); } catch (x) { $('mtDraw').querySelector('p').textContent = x.message; paint(); } };
+      c.onpointerup = async () => { const pts = line; line = null; if (!pts || pts.length < 8) return; try { note('Cutting it out…'); got(await api('/api/meet/trace', { id: M.id, i, points: pts })); drawPics(); note(''); soon(0); shut(); } catch (x) { $('mtDraw').querySelector('p').textContent = x.message; paint(); } };
       paint(); $('mtDraw').querySelector('p').textContent = 'Draw one line all the way round your head and hair.'; $('mtDraw').classList.add('open');
     };
-    im.src = file(M.st.faces[i].photo);
+    im.onerror = shut; im.src = file(M.st.faces[i].photo);
   }
-  $('mtNo').onclick = () => $('mtDraw').classList.remove('open');
+  $('mtNo').onclick = shut;
   $('mtOut').onclick = async () => {
     if (!M.b.name.trim()) { note('Type your name first.', true); $('mtF').querySelector('[data-k=name]').focus(); return; }
     if (M.st.faces.some(f => !f.head)) { note('One photo still needs a line round the head.', true); return; }
@@ -144,10 +146,11 @@
   };
   $('mtStop').onclick = () => M.job && api(`/api/job/${M.job}/cancel`, {}).catch(() => {});
   const close = () => { if (film() && M.on) film().toggle(); el.classList.remove('open'); };
-  addEventListener('keydown', e => { if (e.key !== 'Escape' || !el.classList.contains('open')) return; e.stopImmediatePropagation(); if ($('mtDraw').classList.contains('open')) $('mtDraw').classList.remove('open'); else close(); }, true);
+  /* the editor under it must not hear Delete, undo and the rest */
+  addEventListener('keydown', e => { if (!el.classList.contains('open')) return; e.stopImmediatePropagation(); if (e.key !== 'Escape') return; if ($('mtDraw').classList.contains('open')) shut(); else close(); }, true);
   window.openMeet = async () => {
     try {
-      const r = await api('/api/meet?id=' + M.id); M.roles = r.roles; M.long = r.long; if (r.state) M.st = r.state; else { M.id = ''; M.st = { faces: [], posts: [], shot: null }; }
+      const r = await api('/api/meet?id=' + M.id); M.roles = r.roles; M.long = r.long; if (r.state) M.st = r.state; else { M.id = [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(16).padStart(2, '0')).join(''); M.st = { faces: [], posts: [], shot: null }; }
       let was = null; try { was = JSON.parse(localStorage.getItem('reelfx-meet-blanks')); } catch (e) {}
       M.b = Object.assign(start(), was || {}); if (typeof M.b.music !== 'string') M.b.music = M.b.music === false ? 'none' : 'tune'; M.b.wear = Object.assign(start().wear, M.b.wear); if (!M.roles[M.b.role]) M.b.role = 'creator';
       el.classList.add('open'); form(); note(''); show();

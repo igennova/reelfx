@@ -124,7 +124,7 @@ const torn = (k, dir, extra) => {
 /* long names and lines get smaller until they fit; measured once the letters are loaded */
 let fitted = false;
 function fit() {
-  document.querySelectorAll('.line, [data-fit]').forEach(e => { const most = +e.dataset.fit || 940; const x = e.firstElementChild && e.dataset.fit && e.firstElementChild.classList.contains('tag') ? e.firstElementChild : e; x.style.fontSize = ''; const w = Math.max(e.scrollWidth, e.offsetWidth); if (w > most) x.style.fontSize = parseFloat(getComputedStyle(x).fontSize) * most / w * .98 + 'px'; });
+  document.querySelectorAll('.line, [data-fit]').forEach(e => { const most = +e.dataset.fit || 940; const c = e.dataset.fit && e.firstElementChild, x = c && c.matches('.tag, .chat') ? c : e; x.style.fontSize = ''; const w = Math.max(e.scrollWidth, e.offsetWidth); if (w <= most) return; const g = getComputedStyle(x), pad = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + parseFloat(g[k]), 0); x.style.fontSize = parseFloat(g.fontSize) * (most - pad) / (w - pad) * .98 + 'px'; });
   fitted = document.fonts.status === 'loaded';
 }
 function draw(T) {
