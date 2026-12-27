@@ -466,7 +466,7 @@ reelfx is MIT-licensed (see `LICENSE`). It calls these tools as separate program
 | [FFmpeg](https://ffmpeg.org) | cutting, encoding | LGPL/GPL (invoked as an external program) |
 | [NumPy](https://numpy.org) | matte alignment, SFX synthesis | BSD-3-Clause |
 | [Freesound](https://freesound.org) | the bundled sounds in `reelfx/sounds` (each one's author and link in its README) | CC0 1.0 |
-| Anton, Montserrat, Unbounded, Playfair Display, JetBrains Mono (Google Fonts, bundled in `reelfx/assets/fonts`) | giant words, captions, studio type, serif headlines, HUD | SIL OFL 1.1 (licence files included) |
+| Anton, Montserrat, Unbounded, Playfair Display, JetBrains Mono, Lilita One, Caveat Brush (Google Fonts, bundled in `reelfx/assets/fonts`) | giant words, captions, studio type, serif headlines, HUD, Meet me's stickers | SIL OFL 1.1 (licence files included) |
 
 The look and timing logic was ported from hand-built HyperFrames reels made by the author.
 
