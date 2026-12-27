@@ -61,6 +61,7 @@ Then build with `--smart` to apply it. The full playbook (when to cut, which sou
 | `reelfx merge A.mp4 B.mp4 [C.mp4…] -o joined.mp4 [--crossfade 0.4]` | join several clips into one video first, then edit the joined file |
 | `reelfx shorts URL [--template float] [--count 5] [--list]` | a link or long video -> its best clips, each rendered as a short with a template that suits it; every command also takes a link (yt-dlp) where it takes a file. Only clip videos the user owns or may clip |
 | `reelfx export ["EDIT NAME"] [--shape 4:5] [--no-captions] [--draft]` | export a story cut from several clips in the app ("Cut into a story"): its pieces, B-roll and white word-by-word captions, as an MP4 |
+| `reelfx meet BLANKS.json -o me.mp4` | "Meet me", the paper-sticker "this is me" reel: no video needed, only `{"name": "Riya", "role": "designer", "who": "she", "faces": ["me.jpg"]}`; every other line comes from the role (`reelfx meet --roles`, `reelfx/trending/meet/roles.json`) unless you write it. `"music"`: `tune`, `none`, or `"song": "mine.mp3"` with `"from": 12` (your own); `"sounds": false` drops the small sounds |
 | `reelfx srt IN.mp4` | the whole video's subtitles as .srt, nothing cut or rendered |
 | `reelfx styles new NAME --from cinematic` | make a personal style in `~/.config/reelfx/styles/NAME.json`, then edit its JSON |
 

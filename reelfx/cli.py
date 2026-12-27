@@ -301,6 +301,9 @@ def main(argv=None):
     d.add_argument('--fix', action='store_true', help='download a Whisper model if none is found')
 
     rf = sub.add_parser('reference'); rf.add_argument('out'); rf.add_argument('src')       # (the app's chat: see reference.py)
+    me = sub.add_parser('meet', help='a paper-sticker "this is me" reel from one photo and a few blanks: no video, no AI')
+    me.add_argument('blanks', nargs='?', help='a JSON file: name, role, faces and any line you want to change'); me.add_argument('-o', '--output'); me.add_argument('--work'); me.add_argument('--page', help=argparse.SUPPRESS)
+    me.add_argument('--draft', action='store_true'); me.add_argument('--no-render', action='store_true'); me.add_argument('--roles', action='store_true', help='the kinds of people it has lines for')
     ow = sub.add_parser('own'); ow.add_argument('job')       # (Pro's whole edit without a template: see own.run)
     pr = sub.add_parser('pro'); pr.add_argument('job')       # (the app's Pro chat: see maker.run)
     ex = sub.add_parser('export', help='export an edit from the new editor (its timeline, with captions) as an MP4')
@@ -316,6 +319,9 @@ def main(argv=None):
     if a.cmd == 'reference':
         from . import reference
         reference.main(a.out, a.src); return
+    if a.cmd == 'meet':
+        from . import meet
+        meet.main(a); return
     if a.cmd == 'own':
         from . import own
         own.main(a.job); return

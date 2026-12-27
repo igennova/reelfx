@@ -546,6 +546,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json([dict(id=t['id'], name=t['name'], desc=t['desc'], opts=t['opts'], fmt=t['fmt'], tag=t['tag'], cats=t.get('cats', []), palettes=t.get('palettes'),
                                             speed='fast' if t['id'] in FAST else 'pro',
                                             preview=f'/preview/{t["id"]}.mp4' if prev_file(t['id'] + '.mp4') else None) for t in TEMPLATES])
+            if p == '/api/meet':                                # Trending: "Meet me" (meet.py)
+                from .. import meet
+                pid = parse_qs(u.query).get('id', [''])[0]
+                return self.send_json(dict(roles=meet.roles(), long=meet.LONG, state=meet.state(project_dir(pid)) if pid and os.path.isdir(project_dir(pid)) else None))
             if p.startswith('/fonts/'):
                 return self.send_file(os.path.join(PKG, 'assets', 'fonts', os.path.basename(unquote(p))))
             if p.startswith('/preview/fx/'):
@@ -623,6 +627,42 @@ class H(BaseHTTPRequestHandler):
         origin = self.headers.get('Origin')
         return host.rsplit(':', 1)[0] in ('127.0.0.1', 'localhost', '[::1]') and (not origin or urlparse(origin).netloc == host)
 
+    def meet(self, what, q):
+        from .. import meet
+        if what == 'photo':                                         # raw body = the picture
+            n = int(self.headers.get('Content-Length') or 0)
+            if n > meet.BIGGEST:
+                return self.send_json({'error': 'That file is too big (over 40 MB).'}, 400)
+            data, o = self.rfile.read(n), {k: v[0] for k, v in q.items()}
+            if len(data) < n:
+                return self.send_json({'error': 'The upload was cut off. Try again.'}, 400)
+        else:
+            o = self.body()
+        pid = o.get('id') or uuid.uuid4().hex[:12]; d = project_dir(pid)
+        with WORKING.setdefault(d, threading.Lock()):                # one change at a time
+            if what == 'photo':
+                return self.send_json(dict(id=pid, state=meet.add(d, o.get('kind'), re.sub(r'[^\w.\- ]+', '_', o.get('name') or '')[-60:], data)))
+            if what == 'trace':
+                return self.send_json(dict(id=pid, state=meet.trace(d, o['i'], o.get('points'))))
+            if what == 'remove':
+                return self.send_json(dict(id=pid, state=meet.drop(d, o.get('kind'), o.get('i') or 0)))
+            if what in ('page', 'render'):
+                sec = meet.page(d, o.get('blanks') or {}); play = f'/files/{pid}/meet/play.html'
+                if what == 'page':
+                    return self.send_json(dict(id=pid, page=play, seconds=sec))
+                # each export has its own copy and number: you can go on typing, or export again, while it renders
+                using = [j.get('folder') for j in list(JOBS.values()) if j['status'] == 'running']
+                for f in os.listdir(d):
+                    if re.fullmatch(r'meet_video_\d+', f) and f not in using:                 # left by an export that was cancelled or failed
+                        shutil.rmtree(os.path.join(d, f), ignore_errors=True)
+                n = max([int(m[1]) for f in os.listdir(d) if (m := re.fullmatch(r'meet_(?:me|video)_(\d+)(?:\.mp4)?', f))] or [0]) + 1
+                folder, name = f'meet_video_{n:02d}', f'meet_me_{n:02d}.mp4'; work = os.path.join(d, folder); shutil.copytree(os.path.join(d, 'meet'), work)
+                def after():
+                    shutil.rmtree(work, ignore_errors=True); return dict(video=f'/files/{pid}/{name}')
+                job = new_job('render', pid, ['meet', '--page', work, '-o', os.path.join(d, name)], after=after); JOBS[job]['folder'] = folder
+                return self.send_json(dict(id=pid, job=job))
+        return self.send_json({'error': 'not found'}, 404)
+
     def do_POST(self):
         u = urlparse(self.path)
         p = u.path
@@ -634,6 +674,11 @@ class H(BaseHTTPRequestHandler):
                 try:
                     return self.send_json(updates.start(restart, lambda: any(j['status'] == 'running' for j in JOBS.values())))
                 except ValueError as e:
+                    return self.send_json({'error': str(e)}, 400)
+            if p.startswith('/api/meet/'):                          # Trending: "Meet me", a video from a photo and a form (meet.py)
+                try:
+                    return self.meet(p[len('/api/meet/'):], parse_qs(u.query))
+                except (ValueError, RuntimeError) as e:
                     return self.send_json({'error': str(e)}, 400)
             if p == '/api/upload':                                  # raw body = the video file
                 name = re.sub(r'[^\w.\-]+', '_', parse_qs(u.query).get('name', ['clip.mp4'])[0])[-80:] or 'clip.mp4'
