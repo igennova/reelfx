@@ -105,6 +105,8 @@ Everything runs on your machine. Projects live in `~/.reelfx/projects`, and temp
 | **Google Gemini** | a key from aistudio.google.com (default: the newest Flash). A Gemini Pro subscription does not work here, only a key; a free key may not include the Pro models |
 | **OpenRouter** | a key from openrouter.ai, any model it serves (default `openrouter/auto`) |
 
+**Make a long video short.** Ask for a length ("make it 40 seconds"), "only the best parts" or "cut the part about my chair". The AI reads the talk as numbered lines and picks the parts that stay, from anywhere in the video (also from the middle of a line); reelfx cuts between words, measures the result, and asks the AI once more when the length is far off. The parts stay in the order they were said. What was cut is striped on the timeline: click it to bring it back. Without AI, use **Best clips**, or cut on the timeline by hand.
+
 Keys are saved only on your computer (`~/.reelfx/config.json`, readable only by you) and sent only to the provider you pick. Without any AI, every template still works in Manual mode.
 
 ### Subtitle files (.srt)

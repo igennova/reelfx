@@ -50,6 +50,8 @@ SCHEMA = {
         'words': {'type': 'array', 'items': {'type': 'string'}, 'description': '0-4 hero words, exactly as spoken'},
         'start': {'type': ['number', 'null'], 'description': 'clip start in source seconds, or null for the whole video'},
         'end': {'type': ['number', 'null']},
+        'parts': {'type': ['array', 'null'], 'items': {'type': 'string'}, 'description': 'the lines of the transcript that stay, from anywhere in the video, like ["2-4", "17", "20 \\"the first words\\" - 22 \\"the last words\\""]; null: leave the cuts as they are'},
+        'seconds': {'type': ['number', 'null'], 'description': 'the length the user asked for in this request, in seconds, or null'},
         'hook': {'type': ['string', 'null'], 'description': 'hook title (creator template), else null'},
         'card': {'type': ['string', 'null'], 'description': 'story-sticker question (studio, grid), else null'},
         'cards': {'type': 'array', 'description': 'room template only: the 3D tiles, in the order they are said; else []', 'items': {
@@ -86,7 +88,7 @@ SCHEMA = {
         'remember': {'type': 'array', 'items': {'type': 'string'}, 'description': 'only a lasting taste the user states for all their videos ("never yellow captions", "I always want few sounds"), '
                      'one short sentence each; a wish for this video is not one; almost always []'},
     },
-    'required': ['message', 'template', 'format', 'grade', 'words', 'start', 'end', 'hook', 'card', 'cards', 'captions', 'captions_style',
+    'required': ['message', 'template', 'format', 'grade', 'words', 'start', 'end', 'parts', 'seconds', 'hook', 'card', 'cards', 'captions', 'captions_style',
                  'smart', 'cut', 'clean_voice', 'effects', 'reasons', 'remove_made', 'needs_pro', 'own_idea', 'remember'],
     'additionalProperties': False,
 }
@@ -143,7 +145,15 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
   grouped within about 4 seconds of each other, with at least 6 seconds between groups. For every other template cards must be [].
 - "gallery" shows the user's own pictures behind them. Pick it when they ask to show pictures, examples or screenshots, or when
   user_pictures is above 0 and the talk is about things to look at; with no pictures it uses moments from their video.
-- For videos longer than about 75 seconds with no trim asked for, choose a 20-60 second window that is one complete thought.
+- What stays: the transcript is numbered lines, L1, L2 ..., each with its length in seconds. "parts" are the lines that stay, from anywhere in the video; everything
+  between them is cut out, and pauses are cut for you. Use it when they ask for a length, a short version, highlights, the best parts, or to cut something out. Cut like
+  a good editor: begin on the strongest line that makes sense to someone who knows nothing yet (a question, a number, a surprise, a promise), not on a greeting or warm-up; then
+  one clear thought; no detours, no repeats, only the best take of a line said twice; end on a finished sentence. Lines stay in the video's order, so never say you moved one.
+  A line is not always a whole sentence, above all in a talk written without full stops. When a part should begin or end inside a line, say where, in the exact words of the
+  transcript: 15 "one day i" - 18 "saying hello" begins at "one day i" in line 15 and ends after "saying hello" in line 18. Never leave half a sentence at either end.
+  Read what you chose as one text: it must make sense, and never say something the speaker did not mean. For a length, add up the seconds of the lines and stay close to it.
+  With parts, start and end do not count. To change an edit that is already cut, send all its parts again, changed. parts null leaves the cuts as they are; to bring the whole video back, give every line.
+- For videos longer than about 75 seconds with no length and no trim asked for, make it 20-60 seconds: one complete part (start and end) or the best lines (parts).
 - Effects of type "made" in the current edit were drawn specially for this video. They stay by themselves: never list them in effects.
 - clean_voice is true when they ask for clean, clear or louder sound or less background noise, or it is already on in the current edit. It
   cannot remove music, other people talking or echo: say so if that is what they ask.
@@ -866,12 +876,19 @@ def timed(words):
     return ' '.join(out)
 
 
-def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=None, history=None, pictures=0, pro=False, reference=None):
+def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=None, history=None, pictures=0, pro=False, reference=None, quiet=()):
     """-> dict matching SCHEMA. catalog: [{id, name, description}]; words_src: source-time words."""
     p = provider()
     if not p:
         raise RuntimeError('Connect an AI first.')
-    transcript = timed(words_src)
+    from . import brain, parts
+    L = parts.lines(words_src)
+    transcript = '\n'.join(f'L{i + 1} ({parts.seconds(l):.1f}s) {timed(l)}' for i, l in enumerate(L))
+    whole = parts.seconds(words_src)
+    was = [[float(a), float(b)] for a, b in (current or {}).get('drop') or []]
+    if current:
+        current = {k: v for k, v in current.items() if k != 'drop'}; now = parts.stays(words_src, current.get('start'), current.get('end'), was)
+        current.update(parts=parts.told(L, now) if was else None, seconds_now=round(parts.seconds(now), 1))
     brief = {
         'duration_seconds': round(duration, 1),
         'catalog': catalog,
@@ -891,7 +908,31 @@ def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=
     if history:
         user += '\n<earlier_requests>\n' + '\n'.join(f'- {h}' for h in history[-6:]) + '\n</earlier_requests>'
     user += f'\n<request>\n{prompt.strip() if prompt and prompt.strip() else "(no request: make the best edit)"}\n</request>'
-    out = _clean(_plainly(_call, p, SYSTEM + (PRO if pro else ''), user), catalog, edl, duration)
+    def answer(more=''):
+        o = _clean(_plainly(_call, p, SYSTEM + (PRO if pro else ''), user + more), catalog, edl, duration)
+        keep = parts.picked(o.pop('parts', None), L); want = o.pop('seconds', None)
+        if keep:
+            o.update(parts.cuts(L, keep, duration, quiet), cut=True)
+        elif current and (was or (o.get('start') is None and o.get('end') is None)):      # it did not touch the cuts: both ends stay too
+            o.update(start=current.get('start'), end=current.get('end'))
+        left = parts.stays(words_src, o.get('start'), o.get('end'), o.get('drop', was)); have = parts.seconds(left)
+        if keep:
+            said = {brain.clean(w['w']).lower() for w in left}
+            o['words'] = [w for w in o['words'] if all(brain.clean(x).lower() in said for x in w.split())]
+            o['cards'] = [c for c in o['cards'] if any(brain.clean(x).lower() in said for x in c['word'].split())]
+            o['effects'] = parts.fit(o['effects'], o['start'], o['end'], o['drop'])
+        o['length'] = dict(was=round(duration, 1), now=round(have, 1), parts=len(o.get('drop', was)) + 1)
+        want = float(want) if isinstance(want, (int, float)) and want > 0 else None
+        return o, want, have
+    out, want, have = answer()
+    if parts.off(want, have, whole):                        # models add up badly: reelfx measures, and asks once more
+        try:
+            again, _, got = answer(f'\n<your_answer_was_wrong>\nThe video would be {have:.0f} seconds long with the lines or trim you chose, and {want:.0f} were asked for (all the talk is {whole:.0f}). '
+                                   'Choose other "parts" so that it is close to that, and send the whole answer again. Do not mention this.\n</your_answer_was_wrong>')
+            if abs(got - want) < abs(have - want):
+                out = again
+        except (RuntimeError, ValueError):
+            pass
     if pro:
         out['own_idea'] = None                             # (all of that is Pro's job)
     out['remember'] = remember(out['remember'])

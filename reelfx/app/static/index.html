@@ -1969,7 +1969,7 @@ function setMode(m) {
 function chatAdd(cls, html) { $('hello').style.display = 'none'; const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; $('chat').appendChild(d); $('chat').scrollTop = 1e9; return d; }
 const analyzeP = () => new Promise((ok, no) => analyze((e) => e ? no(e) : ok()));
 function currentEdit() {
-  return { template:S.tpl ? S.tpl.id : null, format:S.format, grade:$('grade').value, words:S.words, ...trim(),
+  return { template:S.tpl ? S.tpl.id : null, format:S.format, grade:$('grade').value, words:S.words, ...trim(), drop:S.drop,
     hook:$('hook').value || null, card:$('card').value || null, cards:S.cards, captions:$('capSw').classList.contains('on'), captions_style:S.baseCap,
     smart:$('smartSw').classList.contains('on'), clean_voice:$('voiceSw').classList.contains('on'), cut:$('cutSw').classList.contains('on'), effects:S.segs.filter(g => g.type !== 'pic').map(({label, look, ...g}) => look ? { ...g, style:look } : g) };
 }
@@ -1986,6 +1986,7 @@ function applyPlan(s) {
   S.cards = s.cards || [];
   S.cur = null; S.words = [...new Set((s.words || []).map(norm))]; renderChips();
   $('start').value = s.start != null ? s.start : ''; $('end').value = s.end != null ? s.end : '';
+  if (s.drop) S.drop = s.drop;                           // the parts it cut out, striped on the timeline like the ones you cut
   $('hook').value = s.hook || ''; $('card').value = s.card || '';
   $('capSw').classList.toggle('on', s.captions !== false); $('smartSw').classList.toggle('on', !!s.smart); $('voiceSw').classList.toggle('on', !!s.clean_voice); $('cutSw').classList.toggle('on', !!s.cut);
   S.baseCap = s.captions_style || 'bold'; $('baseCap').textContent = 'Captions: ' + ((TEXT.find(t => t[0] === S.baseCap) || [0, S.baseCap])[1]);
@@ -2151,6 +2152,7 @@ async function sendPrompt(text, again) {
     }
     const fx = S.segs.filter(g => g.type !== 'sfx').length;
     wait.innerHTML = `${esc(s.message || 'Done.')}${(s.reasons || []).length ? '<ul>' + s.reasons.map(r => `<li>${esc(r)}</li>`).join('') + '</ul>' : ''}
+      ${s.length && s.length.now < s.length.was * .9 ? `<div class="sum">${fmtT(s.length.was)} → about ${fmtT(s.length.now)}${s.length.parts > 1 ? ` · ${s.length.parts} parts joined` : ''}. To bring a part back, click its stripes on the timeline.</div>` : ''}
       <div class="sum">${esc(S.tpl ? S.tpl.name : s.template)} · ${s.format}${S.words.length ? ' · ' + esc(S.words.join(', ')) : ''}${fx ? ` · ${fx} effect${fx > 1 ? 's' : ''}` : ''} · ${esc(s.provider || '')}${s.model ? ' · ' + esc(s.model) : ''}${r && r.tokens ? ` · ${Math.round(r.tokens / 1000)}k tokens` : ''}</div>
       ${(s.remember || []).map(t => `<div class="sum">I’ll remember: ${esc(t)} <button class="btn sm" data-t="${esc(t)}" onclick="forget(this, this.dataset.t)">Forget</button></div>`).join('')}
       <div class="acts"><button class="btn sm" onclick="previewVideo()">▶ Preview</button><button class="btn sm primary" onclick="exportVideo()">Export</button></div>`;
