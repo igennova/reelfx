@@ -53,6 +53,7 @@ TEMPLATES = [
 ]
 BY_ID = {t['id']: t for t in TEMPLATES}
 JOBS = {}
+JOB_FINISH = threading.Lock()  # Serialize cancellation with publishing a completed result.
 STAGES = [('reference: looking', 'Studying how it is edited', 60), ('fetch: setting up the downloader', 'Setting up the downloader (first time only)', 2), ('fetch: looking', 'Looking up the link', 3), ('fetch: already', 'Already downloaded', 90), ('fetch: done', 'Downloaded', 96), ('merge: joining', 'Joining your clips', 20), ('merge: ', 'Joining your clips', 20), ('whisper', 'Listening to your voice', 15), ('smart cut', 'Cutting silences and fillers', 22), ('cutout_raw.webm', 'Cutting you out of the background', 35), ('probe.webm', 'Finding you in the frame', 25),
           ('speaker keyframes', 'Finding you in the frame', 30), ('generate', 'Generating the set', 40), ('scenes:', 'Building the edit', 55), ('studio:', 'Building the edit', 55), ('grid:', 'Building the edit', 55), ('float:', 'Building the edit', 55), ('spiral:', 'Building the edit', 55), ('phonk:', 'Building the edit', 55), ('gallery:', 'Building the edit', 55), ('room:', 'Building the edit', 55),
           ('story:', 'Building the edit', 55), ('creator:', 'Building the edit', 55), ('signature:', 'Building the edit', 55), ('cues:', 'Adding sound effects', 60),
@@ -179,21 +180,27 @@ def _run(j, args, log, after, env):
             time.sleep(0.6)
             update(j, log)
         update(j, log)
+    j.pop('pid', None)
     j['code'] = p.returncode
     if j.get('cancelled'):
         j.update(status='error', error='Cancelled')
     elif p.returncode == 0:
         try:
+            completed = dict(progress=100, stage='Done')
             if after:
                 res = after()
                 if isinstance(res, dict) and skipped(log):
                     res['skipped'] = skipped(log)
                 if isinstance(res, dict) and left_out(log):
                     res['left'] = left_out(log)
-                j['result'] = res                          # before 'done': the page reads the result as soon as it sees that
-            j.update(status='done', progress=100, stage='Done')
+                completed['result'] = res
+            with JOB_FINISH:
+                if j.get('cancelled'):
+                    j.update(status='error', error='Cancelled')
+                else:
+                    j.update(**completed, status='done')
         except Exception as e:
-            j.update(status='error', error=str(e))
+            j.update(status='error', error='Cancelled' if j.get('cancelled') else str(e))
     else:
         err, why = reason(open(log, errors='ignore').read()[-6000:])
         j.update(status='error', error=err, problem=why)
@@ -329,9 +336,9 @@ def inserts_dir(pid):
     return os.path.join(project_dir(pid), 'inserts')
 
 
-def retime_words(old, new, clock=None, moved=None):
-    """Carry the timeline's editable transcript without waiting for another speech pass."""
-    from .. import video_tools
+def retime_words(old, new, clock=None, moved=None, *, duration=None):
+    """Rebuild the chat analysis from the edited transcript without another speech pass."""
+    from .. import brain, video_tools
     plan = os.path.join(project_dir(old), 'plan')
     source = os.path.join(plan, 'build', 'words_src.json')
     if not os.path.isfile(source):
@@ -350,6 +357,14 @@ def retime_words(old, new, clock=None, moved=None):
     os.makedirs(dest, exist_ok=True)
     with open(os.path.join(dest, 'words_src.json'), 'w') as f:
         json.dump(words, f)
+    # Reordering or changing speed invalidates the old hook, hero words and cues.
+    # A newly added clip needs a full analysis before we can claim coverage.
+    if not moved or all(was for was, _ in moved):
+        if duration is None:
+            duration = max((w['t1'] for w in words), default=0)
+        edl = brain.resolve(brain.analyze(words, duration))
+        with open(os.path.join(dest, 'edl.json'), 'w') as f:
+            json.dump(edl, f)
     lang = os.path.join(plan, 'build', 'lang.json')
     if os.path.isfile(lang):
         shutil.copy(lang, dest)
@@ -959,7 +974,8 @@ class H(BaseHTTPRequestHandler):
                     carry(old, pid, [], clock)
                     with open(os.path.join(d, 'project.json'), 'w') as f:
                         json.dump(meta, f)
-                    return dict(meta, clock=clock, url=f'/files/{pid}/joined.mp4', images=images(pid), timed=retime_words(old, pid, clock))
+                    return dict(meta, clock=clock, url=f'/files/{pid}/joined.mp4', images=images(pid),
+                                timed=retime_words(old, pid, clock, duration=pi['dur']))
                 return self.send_json({'job': new_job('video-edit', pid, [spec], after=edited)})
             if p == '/api/merge':                                   # clips -> one new project with the joined video, always made from the clips themselves
                 o = self.body()                                     # parts: [{id, name, a, b, was}] (a-b: the seconds used; was: where that sat in the project `keep`)
@@ -992,7 +1008,7 @@ class H(BaseHTTPRequestHandler):
                     if o.get('keep'):
                         moved = [(x.get('was'), c['start']) for x, c in zip(parts, clips)]
                         carry(o['keep'], pid, moved)
-                        timed = retime_words(o['keep'], pid, moved=moved)
+                        timed = retime_words(o['keep'], pid, moved=moved, duration=pi['dur'])
                     json.dump(meta, open(os.path.join(d, 'project.json'), 'w'))
                     return dict(meta, url=f'/files/{pid}/joined.mp4', images=images(pid), timed=timed)
                 return self.send_json({'job': new_job('merge', pid, args, after=done)})
@@ -1078,7 +1094,6 @@ class H(BaseHTTPRequestHandler):
                     json.dump(dict(args=args, work=work, prompt=framing.instruction(o) + '\n' + str(o.get('prompt') or '')[:4000], idea=idea, reframe=bool(o.get('reframe')) and not idea, history=o.get('history') or [], ref=os.path.join(d, 'ref') if o.get('ref') else None,
                                    pictures=[os.path.join(images_dir(pid), x['name']) for x in images(pid) if not x['clip']], video=os.path.join(d, name + '.mp4'), out=res), f, ensure_ascii=False)
                 def own_done():
-                    framing.verify_export(os.path.join(d, name + '.mp4'), o)
                     with open(res, encoding='utf-8') as f:
                         r = json.load(f)
                     return dict(r, video=f'/files/{pid}/{name}.mp4', srt=f'/files/{pid}/{name}.srt' if os.path.exists(os.path.join(d, name + '.srt')) else None)
@@ -1174,8 +1189,6 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json({'job': new_job('live', pid, args, env=dict(env, REELFX_LIVE='1'), **own,
                                                           after=lambda: dict(page=f'/files/{pid}/{wrel}/index.html?live=1&v={int(time.time() * 1000)}', live=True, rows=timeline()))})
                 def after(work=work):
-                    if not o.get('preview'):
-                        framing.verify_export(out, o)
                     snaps = sorted(f for f in os.listdir(os.path.join(work, 'snapshots')) if f.endswith('.png')) if os.path.isdir(os.path.join(work, 'snapshots')) else []
                     sub = os.path.splitext(rel)[0] + '.srt'
                     return dict(video=f'/files/{pid}/{rel}', srt=f'/files/{pid}/{sub}' if not o.get('preview') and os.path.exists(os.path.join(project_dir(pid), sub)) else None, rows=timeline(), preview=bool(o.get('preview')), snapshots=[f'/files/{pid}/{os.path.relpath(work, project_dir(pid))}/snapshots/{s}' for s in snaps])
@@ -1276,10 +1289,12 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json({'error': str(e)}, 400)
             if p.startswith('/api/job/') and p.endswith('/cancel'):
                 j = JOBS.get(p.split('/')[3])
-                if j and j['status'] == 'running':
-                    j['cancelled'] = True
+                with JOB_FINISH:
+                    running = j and j['status'] == 'running'
+                    if running:
+                        j.update(cancelled=True, status='error', error='Cancelled')
+                if running:
                     stop(j)
-                    j.update(status='error', error='Cancelled')
                 return self.send_json(j or {})
             return self.send_json({'error': 'not found'}, 404)
         except (ValueError, KeyError, FileNotFoundError) as e:

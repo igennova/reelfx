@@ -5,11 +5,13 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from reelfx import framing, prep
+from reelfx import framing, prep, project
+from reelfx.app import server
 from reelfx.util import probe
 
 
@@ -47,12 +49,51 @@ for bad in [dict(format='square'), dict(framing='stretched'), dict(fps=48)]:
     except ValueError:
         pass
 
+# During the first AI edit a format change must reframe the saved result before
+# showing it. Only the original job may invoke the AI model.
+editor = (ROOT / 'reelfx/app/static/index.html').read_text(encoding='utf-8')
+start = editor.index('async function makeOwn(')
+make_own = editor[start:editor.index('// something went wrong:', start)]
+subprocess.run(['node', '-'], text=True, check=True, input=make_own + """
+const assert = require('node:assert/strict');
+const S = {project:{id:'one'},drop:[],keep:[]}, requests = [], shown = [];
+const initial = {format:'9:16',framing:'smart',fps:30}, changed = {format:'16:9',framing:'fit',fps:24};
+let current = initial, models = 0;
+const formats = {settings:()=>({...current}),matches:o=>Object.keys(current).every(k=>o[k]===current[k])};
+const $ = () => ({style:{},classList:{contains:()=>false}}), trim = () => ({});
+const modelOk = async () => models++, chatAdd = () => ({querySelector:()=>({})});
+const api = async (_, body) => {
+  requests.push(body);
+  if (requests.length === 1) current = changed;
+  else assert.deepEqual(S.own, {name:'Saved', ...initial});
+  return {job:requests.length};
+};
+const watch = (id,ok) => ok({idea:'Saved',video:'out.mp4',message:'Ready'});
+const showProblem = (_,err) => {throw err}, esc = t => t, outSrt = () => {}, setStage = () => {};
+const showVid = () => shown.push(S.own);
+makeOwn('Start', [], {name:'Test'}).then(() => {
+  assert.equal(models, 1);
+  assert.deepEqual(requests.map(b=>[b.format,b.fps,b.reframe]), [['9:16',30,false],['16:9',24,true]]);
+  assert.deepEqual(shown, [{name:'Saved', ...changed}]);
+}).catch(e=>{console.error(e);process.exitCode=1});
+""")
+
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     b, assets = folder / 'build', folder / 'assets'
     b.mkdir()
     assets.mkdir()
     wide, tall = fixture(folder), fixture(folder, vertical=True)
+
+    # Reproduce a cancellation after the worker exits, while collecting the result.
+    job = dict(kind='render', status='running')
+    def cancel():
+        job['cancelled'] = True
+        return dict(video='stale.mp4')
+
+    with patch.object(server, 'SELF', [sys.executable, '-c']), patch.object(server, 'update'):
+        server._run(job, ['pass'], str(folder / 'job.log'), cancel, None)
+    assert job['status'] == 'error' and job['error'] == 'Cancelled' and 'result' not in job
 
     def render(src, mode, w, h, keys=.5):
         os.environ['REELFX_FRAMING'] = mode
@@ -76,7 +117,10 @@ with tempfile.TemporaryDirectory() as tmp:
     for shape, fps in [('16:9', 24), ('9:16', 30), ('9:16', 60)]:
         w, h = framing.SIZES[shape]
         cam = render(tall if w > h else wide, 'fit', w, h)
-        framing.verify_export(cam, dict(format=shape, fps=fps))
+        # Use the generated camera file as the renderer's output. The worker
+        # itself must now check and, if needed, convert the finished file.
+        with patch.dict(os.environ, framing.environment(dict(format=shape, fps=fps))), patch.object(project, 'npx_hf'):
+            project.render(tmp, cam)
         streams = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-of', 'json',
                              '-show_entries', 'stream=codec_name,width,height,avg_frame_rate,duration', cam]))['streams']
         video, audio = streams

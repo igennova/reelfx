@@ -70,12 +70,13 @@ def comparison(cue):
         raise ValueError("use a six-digit hex accent")
     if spec["placement"] not in ("upper", "lower") or spec["side"] not in ("left", "right"):
         raise ValueError("use upper/lower for placement and left/right for side")
-    js = "const chart = " + json.dumps(spec, allow_nan=False) + ";\n" + (SKILL / "assets/comparison.js").read_text(encoding="utf-8")
-    effect = dict(name="Motion comparison", hidden=True, front="", back="", css="", js=js)
+    js = (SKILL / "assets/comparison.js").read_text(encoding="utf-8")
+    effect = dict(name="Motion comparison", hidden=True, front="", back="", css="", js=js, data=spec)
     error = maker.problem(effect)
     if error:
         raise ValueError(error)
-    return "motion-" + hashlib.sha256(js.encode()).hexdigest()[:20], effect
+    key = json.dumps(effect, sort_keys=True, allow_nan=False).encode()
+    return "motion-" + hashlib.sha256(key).hexdigest()[:20], effect
 
 
 def compile_plan(brief, transcript, duration, overlay=False):
@@ -107,7 +108,8 @@ def compile_plan(brief, transcript, duration, overlay=False):
             if "t0" in cue or "t1" in cue:
                 raise ValueError("use phrase or at with duration in the brief")
             a, b = span(cue, words)
-            if a < 0 or b > round(duration, 3) or b - a <= .05:
+            milliseconds = round(b * 1000) - round(a * 1000)
+            if a < 0 or b > round(duration, 3) or milliseconds <= 50:
                 raise ValueError(f"check range {a}–{b} against source duration {duration}")
             if kind == "hook" and (a != 0 or any(s["type"] == "hook" for s in segments)):
                 raise ValueError("use a single opening hook at 0")
@@ -126,7 +128,7 @@ def compile_plan(brief, transcript, duration, overlay=False):
                     raise ValueError(f"overlapping {kind} cues")
                 ranges[kind].append((a, b))
             if kind == "compare":
-                if b - a < 1:
+                if milliseconds < 1000:
                     raise ValueError("allow at least a second for the bar reveal")
                 key, effect = comparison(cue)
                 effects[key] = effect

@@ -3,12 +3,15 @@ import hashlib
 import json
 import math
 import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 from .merge import frame_size
-from .util import FPS, probe, run
+from .util import FPS, probe, run, tool
+
+REVERSE_BUFFER_BYTES = 320_000_000
 
 
 def number(value, low, high):
@@ -68,7 +71,7 @@ def remap(cues, clock):
 
     for cue in cues:
         l, r = cue['t0'], cue['t1']
-        if not clock['reverse']:
+        if not clock['reverse'] or a == b:
             # A cue spanning the edit boundary is still one cue. Extend it across a hold.
             left = l if l < a else l + a + d - b if l >= b else at(l)
             right = r if r <= a else r + a + d - b if r > b else at(r)
@@ -120,6 +123,20 @@ def tempo(rate):
     return steps
 
 
+def ramp_chunks(length, speed, end, tolerance=1/120):
+    """Source ranges with equal output durations and bounded tempo interpolation error."""
+    if speed == end:
+        return [(0, length)]
+    # For the video clock f, |f''| = |slope| / speed(t)^2. The error of a
+    # chord over dx seconds is at most max(|f''|) * dx^2 / 8. Limit the
+    # relative speed change per piece, so even the slow end stays in sync.
+    slope = (end - speed) / length
+    log_ratio = math.log1p((end - speed) / speed)
+    count = max(1, math.ceil(abs(log_ratio) / math.log1p(math.sqrt(8 * tolerance * abs(slope)))))
+    edges = [0] + [speed * math.expm1(log_ratio * i / count) / slope for i in range(1, count)] + [length]
+    return list(zip(edges, edges[1:]))
+
+
 def audio(fc, i, length, new, cfg):
     speed, end = (cfg['speed'], cfg['endSpeed']) if cfg else (1, 1)
     chain = f'[{i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=duration={length:.8f},asetpts=PTS-STARTPTS'
@@ -127,36 +144,55 @@ def audio(fc, i, length, new, cfg):
         chain += ',areverse'
     if speed != end:
         # Short pitch-preserving tempo changes follow the same clock as the video.
-        n = min(96, max(2, round(length / 0.3)))
+        chunks = ramp_chunks(length, speed, end)
+        n = len(chunks)
         fc.append(chain + f',asplit={n}' + ''.join(f'[s{k}]' for k in range(n)))
-        for k in range(n):
-            x, y = length*k/n, length*(k+1)/n
-            dt = elapsed(y, length, speed, end) - elapsed(x, length, speed, end)
-            part = [f'[s{k}]atrim={x:.8f}:{y:.8f}', 'asetpts=PTS-STARTPTS', *tempo((y-x)/dt)]
+        for k, (x, y) in enumerate(chunks):
+            # atempo can return a few extra or missing samples. Match each
+            # boundary to the video clock before concatenating the pieces.
+            samples = round(new * (k+1) / n * 48000) - round(new * k / n * 48000)
+            part = [f'[s{k}]atrim={x:.8f}:{y:.8f}', 'asetpts=PTS-STARTPTS', *tempo((y-x)*n/new),
+                    f'apad=whole_len={samples}', f'atrim=end_sample={samples}', 'asetpts=N/SR/TB']
             fc.append(','.join(part) + f'[p{k}]')
         chain = ''.join(f'[p{k}]' for k in range(n)) + f'concat=n={n}:v=0:a=1'
     else:
         chain = ','.join([chain, *tempo(speed)])
-    fc.append(chain + f',apad,atrim=duration={new:.8f},asetpts=PTS-STARTPTS[a{i}]')
+    samples = round(new * 48000)
+    fc.append(chain + f',apad=whole_len={samples},atrim=end_sample={samples},asetpts=N/SR/TB[a{i}]')
 
 
 def reverse_chunks(src, tmp, info, start, length, w, h):
     """Bound reverse's frame buffer for long HD/4K clips by reversing batches on disk."""
-    batch = max(0.25, int(320e6 / (w*h*1.5)) / FPS)
+    batch = max(0.25, int(REVERSE_BUFFER_BYTES / (w*h*1.5)) / FPS)
     parts = []
     end = length
     while end > 0.0001:
         begin = max(0, end - batch)
         name = f'part{len(parts)}.mkv'
+        samples = round(end * 48000) - round(begin * 48000)
+        sound = (f'aresample=48000,aformat=channel_layouts=stereo,apad=whole_len={samples},'
+                 f'atrim=end_sample={samples},areverse,asetpts=N/SR/TB')
         run(['ffmpeg', '-v', 'error', '-ss', str(start+begin), '-t', str(end-begin), '-i', src,
              '-map', '0:v:0', '-vf', f'scale={w}:{h},fps={FPS},reverse', '-c:v', 'libx264', '-crf', '14', '-preset', 'veryfast',
-             *(['-map', '0:a:0', '-af', 'areverse', '-c:a', 'pcm_s16le'] if info['audio'] else ['-an']), str(tmp/name)])
+             *(['-map', '0:a:0', '-af', sound, '-c:a', 'pcm_s16le'] if info['audio'] else ['-an']), str(tmp/name)])
         parts.append(f'file {name}\n')
         end = begin
     (tmp/'parts.txt').write_text(''.join(parts))
     dest = str(tmp/'reversed.mkv')
     run(['ffmpeg', '-v', 'error', '-f', 'concat', '-i', str(tmp/'parts.txt'), '-c', 'copy', dest])
     return dest
+
+
+def filter_args(filters, folder):
+    """Use a file for complex ramps that could exceed the OS argument limit."""
+    graph = ';'.join(filters)
+    if len(graph) < 24000:
+        return ['-filter_complex', graph]
+    path = Path(folder) / 'filters.txt'
+    path.write_text(graph, encoding='utf-8')
+    # Older FFmpeg uses a separate option for loading a graph from a file.
+    options = subprocess.check_output([tool('ffmpeg'), '-hide_banner', '-h', 'full'], stderr=subprocess.STDOUT)
+    return ['-filter_complex_script' if b'-filter_complex_script' in options else '-/filter_complex', str(path)]
 
 
 def render(src, out, cfg):
@@ -204,7 +240,7 @@ def render(src, out, cfg):
             else:
                 audio(fc, i, length, new, edit)
         fc.append(''.join(f'[v{i}][a{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=1[v][a]')
-        run(['ffmpeg', '-v', 'error', '-y', *args, '-filter_complex', ';'.join(fc), '-map', '[v]', '-map', '[a]',
+        run(['ffmpeg', '-v', 'error', '-y', *args, *filter_args(fc, folder), '-map', '[v]', '-map', '[a]',
              '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', '-r', str(FPS),
              '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', out], heavy=True)
     return clock

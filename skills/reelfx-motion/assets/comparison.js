@@ -1,4 +1,5 @@
-// 'chart' is the validated configuration supplied by plan_motion.py.
+// Display text comes from JSON and is only assigned through textContent.
+const chart = fx.data;
 // Build the two rows on the foreground layer. All geometry scales with the frame.
 const {W, H, dur} = fx;
 const wide = W > H;

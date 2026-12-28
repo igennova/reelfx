@@ -104,6 +104,11 @@ def render(work, out_mp4, quality='looks'):
     fps = os.environ.get('REELFX_RENDER_FPS')            # previews render at a lower frame rate (about 2x faster)
     npx_hf('render', work, '-o', os.path.abspath(out_mp4), '-q', quality, '--quiet', *(['--fps', fps] if fps else []),
            *(['--no-browser-gpu'] if software_gl(work) else []), heavy=True)
+    # Keep ffprobe and any corrective encode in the cancellable render process
+    # group. This also covers the AI editor's temporary MP4 before publication.
+    if os.environ.get('REELFX_CANVAS') and quality != 'draft':
+        from . import framing
+        framing.verify_export(os.fspath(out_mp4), dict(format=os.environ['REELFX_CANVAS'], fps=int(fps or 30)))
     log('rendered', out_mp4)
     if SRT['save']:
         from . import srt

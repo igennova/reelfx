@@ -84,6 +84,22 @@ assert.equal(removed.length,1);
     server.carry(old, new, list(zip(cuts, (0, 1))))
     text = Path(srt.beside(str(joined))).read_text()
     assert text.index('Last') < text.index('First')
+    # AI chat needs both the edited words and the new edit decisions.
+    (joined.parent / 'project.json').write_text(json.dumps(dict(file=joined.name)))
+    build = src.parent / 'plan/build'
+    build.mkdir(parents=True)
+    (build / 'words_src.json').write_text(json.dumps([
+        dict(w='First', t0=.1, t1=.7), dict(w='Last', t0=2.1, t1=2.7)]))
+    server.retime_words(old, new, moved=list(zip(cuts, (0, 1))), duration=2)
+    summary = server.plan_summary(new)
+    assert summary['words'] == ['Last', 'First'] and summary['edl']['hook']['text'].startswith('Last')
+    clock = dict(start=0, end=3, speed=2, endSpeed=2, reverse=False, length=1.5)
+    timed = server.retime_words(old, 'eeee5555', clock=clock, duration=1.5)
+    assert timed[1]['t0'] == 1.05
+    decisions = json.loads((work / 'eeee5555/plan/build/edl.json').read_text())
+    assert decisions['hook']['text'].startswith('First')
+    server.retime_words(old, 'ffff6666', moved=[((0, 1), 0), (None, 1)], duration=2)
+    assert not (work / 'ffff6666/plan/build/edl.json').exists()
     for at, channel in [('0.5', 2), ('1.5', 0)]:
         rgb = subprocess.check_output(['ffmpeg', '-v', 'error', '-ss', at, '-i', str(joined), '-vf', 'scale=1:1',
                                        '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', 'pipe:1'])

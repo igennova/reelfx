@@ -2038,12 +2038,13 @@ async function remake(list, crossfade) {
       const mine = moveMine(S.mine, list, meta.clips, oldDur, meta.duration), drop = moveSpans(S.drop, list, meta.clips), keep = moveSpans(S.keep, list, meta.clips);
       loadProject(meta, list.length > 1 ? `${list.length} clips` : list[0].name, true);
       S.undo = stack; historyButtons();
-      S.analyzed = heard; S.srt = srt;
+      const added = list.some(x => !x.was);
+      S.analyzed = heard && !added && timed.length > 0; S.srt = srt;
       setWords(timed, true); srtHint(); $('trBox').style.display = timed.length ? '' : 'none';
       Object.assign(S, { segs:moved, mine, drop, keep, words, cards, fmtPick, history, pics:meta.images || [] }); renderSegs(); renderChips(); renderPics(); drawTl();
       const note = `${list.length === 1 ? 'One clip' : list.length + ' clips'} in your video. Your edit is still there` + (lost ? `, but ${lost} effect${lost > 1 ? 's were' : ' was'} on a part you removed.` : '.');
       setStage(note, 0);
-      if ((heard || S.mode === 'ai') && list.some(x => !x.was))
+      if ((heard || S.mode === 'ai') && added)
         S.analyzing = analyzeP().then(() => { if (S.project === meta) setStage(note, 0); }).catch(() => {});
     });
   } catch (e) { setStage('Could not update clips. ' + e.message, 0); }
@@ -2528,7 +2529,8 @@ async function makeOwn(q, hist, idea, reframe = false) {
   try {
     if (!reframe) await modelOk();
     if (S.liveJob && S.liveJob !== true) { S.liveDrop = S.liveJob; try { await api(`/api/job/${S.liveJob}/cancel`, {}); } catch (e) {} }
-    const b = { id:pid, prompt:q, history:hist, idea, reframe, ref:!!S.ref, ...formats.settings(), lang:$('lang').value, clean_voice:$('voiceSw').classList.contains('on'), ...trim(), ...(S.drop.length ? { drop:S.drop } : {}), ...(S.keep.length ? { keep:S.keep } : {}) };
+    const submitted = formats.settings();
+    const b = { id:pid, prompt:q, history:hist, idea, reframe, ref:!!S.ref, ...submitted, lang:$('lang').value, clean_voice:$('voiceSw').classList.contains('on'), ...trim(), ...(S.drop.length ? { drop:S.drop } : {}), ...(S.keep.length ? { keep:S.keep } : {}) };
     const { job } = await api('/api/own', b);
     const steps = reframe ? ['Reframe the video','Resize the animation','Update layers','Render the video'] : idea ? ['Cut the pauses, cut you out', `Make “${idea.name}”`, 'Look at every scene, fix what is off', 'Render the video'] : ['Look at the edit', 'Change it', 'Check it', 'Render the video'];
     const r = await new Promise((ok, no) => watch(job, ok, (e, why) => no(Object.assign(new Error(e), { problem:why })), '', j => {
@@ -2536,7 +2538,11 @@ async function makeOwn(q, hist, idea, reframe = false) {
       wait.innerHTML = `<div class="prog"><div class="h">${esc(j.stage || 'Working')}<span>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span></div><div class="b"><i style="width:${j.progress || 2}%"></i></div>
         <ol>${steps.map((t, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}">${esc(t)}</li>`).join('')}</ol><div class="acts"><button class="btn sm" onclick="cancelJob()">Stop</button></div></div>`; }));
     if (!here()) throw new Error('This was for the video you had open before.');
-    S.own = { name:r.idea, ...formats.settings() };
+    S.own = { name:r.idea, ...submitted };
+    if (!formats.matches(submitted)) {
+      wait.textContent = 'Edit ready. Updating the video format…';
+      return makeOwn('', [], null, true);
+    }
     $('outVid').src = r.video + '?t=' + Date.now(); $('dl').href = r.video; outSrt(r.srt); $('vtabs').style.display = ''; $('vtOut').style.display = ''; showVid('out'); setStage('Done. Your edit is ready.', 100);
     wait.innerHTML = `${esc(r.message)}<div class="sum">${esc(r.idea)} · no template${r.tokens ? ` · ${Math.round(r.tokens / 1000)}k tokens` : ''}</div>${(r.photos || []).length ? `<div class="sum">Free photos: ${r.photos.map(p => /^https?:\/\//.test(p.page) ? `<a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.title || 'photo')}</a>` : esc(p.title)).join(', ')}</div>` : ''}<div class="sum">Tell me what to change, or ask for something quite different.</div>
       <div class="acts"><a class="btn sm primary" href="${esc(r.video)}" download>Download</a><button class="btn sm">Other ideas</button></div>`;

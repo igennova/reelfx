@@ -13,6 +13,9 @@ function retimeEdit(clock, duration) {
   const {start:a, end:b} = clock;
   const point = (t, end) => +Math.max(0, Math.min(duration, videoTime(clock, t, end))).toFixed(3);
   const ranges = (l, r) => {
+    // An inserted hold extends a crossing cue. Keep starts and ends on
+    // opposite sides when either coincides with the insertion point.
+    if (a === b) return [[point(l), point(r, true)]];
     const edges = [l, ...new Set([a,b].filter(t => t > l && t < r)), r];
     return edges.slice(1).map((t,i) => [point(edges[i]),point(t,true)].sort((x,y) => x-y));
   };
@@ -207,7 +210,7 @@ window.videoTools = (() => {
         meta.parts = clips.map(({start,end}) => ({id:meta.id,name,a:start,b:end}));
         loadProject(meta,name,true);
         if (!S.tpl) selectTpl('custom');
-        Object.assign(S,{segs,mine,drop,keep,words,cards,fmtPick,history,srt,analyzed,undo:stack,pics:meta.images||[]});
+        Object.assign(S,{segs,mine,drop,keep,words,cards,fmtPick,history,srt,analyzed:analyzed && timed.length>0,undo:stack,pics:meta.images||[]});
         setWords(timed,ends[0] === 0 && ends[1] >= meta.duration-.05);
         $('trBox').style.display = timed.length ? '' : 'none';
         srtHint();

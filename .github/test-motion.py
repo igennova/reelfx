@@ -30,7 +30,20 @@ assert timed['segments'] == [dict(type='bw', t0=0, t1=1)]
 mixed, _ = motion.compile_plan(dict(cues=[dict(type='zoom', phrase='தமிழ்', shift=-0.1)]), words, 7)
 assert mixed['segments'][0]['t0'] == 5.4
 
+# A one-second comparison may start off a whole second. Text is data, even
+# when a label contains a word forbidden in executable effect code.
+manual = dict(type='compare', at=.4, duration=1, labels=['Manual worker', 'AI'], values=[40, 10], unit='min')
+one, charts = motion.compile_plan(dict(cues=[manual]), [], 2)
+key = one['segments'][0]['id']
+effect = charts[key]
+assert effect['data']['labels'] == manual['labels'] and 'Manual worker' not in effect['js']
+assert maker.problem(effect) is None and maker.problem(dict(effect, js='fetch("x")'))
+assert motion.comparison(dict(manual, unit='location'))[0] != key
+_, escaped = motion.comparison(dict(manual, labels=['</script>', 'AI']))
+assert r'<\/script>' in maker.html(escaped, 360, 640, 1, [], [])
+
 for cues, reason, overlay in [
+    ([dict(manual, duration=.999)], 'at least a second', False),
     ([dict(type='zoom', phrase='minutes')], 'occurrence', False),
     ([dict(zoom, occurrence=3)], 'occurrence', False),
     ([dict(zoom, phrase='missing')], 'no match', False),
@@ -61,5 +74,7 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(maker, 'HOME', tmp):
             motion.main()
         assert json.loads(out.read_text(encoding='utf-8')) == dict(effects=[first, compare])
     assert len(list(folder.glob('motion-*.json'))) == 1
-    assert maker.load(compare['id'])['js'] == effects[compare['id']]['js']
+    saved = maker.load(compare['id'])
+    assert saved['js'] == effects[compare['id']]['js']
+    assert saved['data'] == effects[compare['id']]['data'] and maker.problem(saved) is None
 print('ok: speech timing, overlay plans, invalid cues and chart reuse')

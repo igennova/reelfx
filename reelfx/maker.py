@@ -104,7 +104,7 @@ def html(e, W, H, dur, words, where):
     faces = ''.join(f'@font-face{{font-family:"{n}";src:url("assets/fonts/{f}");font-weight:100 900}}' for n, f in FONTS.items())
     hide = 'window, self, globalThis, parent, top, frames, navigator'
     code = json.dumps(e.get('js') or '').replace('</', '<\\/')
-    data = json.dumps(dict(W=W, H=H, dur=dur, words=words, where=where), ensure_ascii=False).replace('</', '<\\/')
+    data = json.dumps(dict(W=W, H=H, dur=dur, words=words, where=where, data=e.get('data')), ensure_ascii=False).replace('</', '<\\/')
     return f'''<!doctype html>
 <html lang="en" data-resolution="portrait"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="{CSP}">
 <script src="{project.GSAP}"></script>
@@ -119,7 +119,7 @@ window.__timelines = {{}};
 const tl = gsap.timeline({{paused: true}}), D = {data}, each = [], clock = {{t: 0}};
 let seed = 7;
 const bad = (e) => console.error('MADE-ERROR ' + (e && e.message || e));
-const fx = {{ W: D.W, H: D.H, dur: D.dur, words: D.words, back: document.getElementById('back'), front: document.getElementById('front'),
+const fx = {{ W: D.W, H: D.H, dur: D.dur, words: D.words, data: D.data, back: document.getElementById('back'), front: document.getElementById('front'),
   rand: () => {{ seed = (seed * 16807) % 2147483647; return seed / 2147483647; }},
   frame: (f) => {{ each.push(f); }},
   at: (t) => {{ const w = D.where, k = Math.min(Math.max(t, 0) * 15, w.length - 1), i = Math.floor(k), a = w[i], b = w[Math.min(i + 1, w.length - 1)], m = k - i;
