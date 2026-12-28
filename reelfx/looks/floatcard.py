@@ -81,7 +81,7 @@ def build(r, replan=False, captions=True, words=None):
     if replan or words or not os.path.exists(pf):
         json.dump(plan(tl, dur, words, port), open(pf, 'w'), indent=1, ensure_ascii=False)
     P = json.load(open(pf))
-    if 'focus' not in P:                               # where the speaker sits in a wide clip (the frame crops round them)
+    if 'focus' not in P and not os.environ.get('REELFX_CANVAS'):
         P['focus'] = 0.5
         try:
             from ..prep import speaker_x
@@ -98,9 +98,11 @@ def build(r, replan=False, captions=True, words=None):
     from .papercut import library_sounds, cue
     lib = library_sounds(A, SFX.write_all(A), SOUNDS, 'float')
     # the frame: a 4:5 glass card in portrait, as big as leaves room for captions; centred a little high
-    fh = H * (0.5 if port else 0.78); fw = fh * 0.8
+    # The app has already framed the video. Keep the card from cropping it a second time.
+    aspect = W / H if os.environ.get('REELFX_CANVAS') else .8
+    fh = H * (0.5 if port else 0.78); fw = fh * aspect
     if fw > W * 0.82:
-        fw = W * 0.82; fh = fw / 0.8
+        fw = W * 0.82; fh = fw / aspect
     fx, fy = (W - fw) / 2, H * (0.415 if port else 0.47) - fh / 2
     rad = round(44 * k)
     cap_top = round(fy + fh + H * 0.045) if port else round(H * 0.86)

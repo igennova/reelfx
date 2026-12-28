@@ -4,6 +4,7 @@ edits.json:
   {"captions": "creator" | "none",                       # base caption style for every word not covered by a text segment
    "segments": [ {"type": "text",    "style": "neon", "t0": 3.2, "t1": 7.9},      # a caption style on just this range
                  {"type": "overlay", "query": "confetti", "t0": 5, "t1": 6.5},     # a VFX overlay from the asset library
+                 {"type": "audio", "src": "voice.wav", "t0": 1, "t1": 4, "offset": 0, "vol": 0.7, "fade": true, "loop": false},
                  {"type": "zoom",    "t0": 2, "t1": 4},                            # punch-in
                  {"type": "shake",   "t0": 9, "t1": 9.5},
                  {"type": "bw",      "t0": 12, "t1": 15},                          # black and white
@@ -38,7 +39,8 @@ def build(r, edits, captions=True):
     ws = tl['words']
     segs_map = r.get('segs')
     mp = (lambda t: to_cut(t, segs_map, dur)) if segs_map and len(segs_map) > 1 else (lambda t: min(max(t, 0), dur))
-    drawn = [s for s in edits.get('segments', []) if over.by_code(s)['type'] in (*over.DRAWN, 'made', 'hook')]     # glitch, flash, confetti: over.apply draws them on
+    drawn = [s for s in edits.get('segments', []) if over.by_code(s)['type'] in (*over.DRAWN, 'made', 'hook', 'audio', 'pip')
+             or (s['type'] == 'title' and s.get('target'))]
     over.save(work, drawn)                                                                    # the finished page, captions and all
     segs = []
     for s in edits.get('segments', []):

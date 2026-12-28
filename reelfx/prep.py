@@ -5,10 +5,10 @@ All times after cutting are in OUTPUT seconds (the cut timeline)."""
 import re
 import json, math, os, re, subprocess, wave, array
 from . import model, srt
+from .framing import SIZES as FORMATS
 from .util import FPS, log, run, npx_hf, probe, whisper_model, whisper_program, fresh, no_runtime, RUNTIME
 
 PRE, POST, MAXGAP = 0.08, 0.14, 0.32   # padding kept around speech; gaps longer than MAXGAP are cut
-FORMATS = {'9:16': (1080, 1920), '16:9': (1920, 1080), '4:5': (1080, 1350)}
 
 
 # ---------------------------------------------------------------- the language of the captions
@@ -577,17 +577,41 @@ def steady(runs, least, found):
     return runs
 
 
-def speaker_x(src, b, info):
-    """Where the speaker is, as [[source s, fraction of frame width, shot], ...]. A new shot number is a hard cut: the camera cut,
+def face_center(matte, x, top, visible):
+    """Estimate the vertical centre from the width of the head in a person mask.
+
+    A crop that keeps headroom on a distant speaker can cut off a close speaker's
+    mouth. Measure a few rows below the crown, stopping at gaps between people.
+    """
+    import numpy as np
+    h, w = matte.shape
+    col = min(w - 1, round(x * w))
+    widths = []
+    for fraction in (.18, .25, .32):
+        row = matte[min(h - 1, round((top + min(.11, visible * fraction)) * h))] > .5
+        if not row[col]:
+            continue
+        left, right = np.flatnonzero(~row[:col]), np.flatnonzero(~row[col:])
+        start = int(left[-1]) + 1 if len(left) else 0
+        end = col + int(right[0]) if len(right) else w
+        widths.append((end - start) / h)
+    head = float(np.median(widths)) if widths else 0
+    return min(1., top + max(.36 * visible, min(.32, .98 * head)))
+
+
+def speaker_x(src, b, info, vertical=False):
+    """Where the speaker is, as [[source s, fraction along the crop axis, shot], ...]. A new shot number is a hard cut: the camera cut,
     or the frame jumps from one person to the other."""
-    out = f'{b}/speaker_x.json'
+    axis = 'y' if vertical else 'x'
+    version = 5 if vertical else 4
+    out = f'{b}/speaker_{axis}.json'
     if fresh(out, src):
         d = json.load(open(out))
-        if d.get('v') == 4:
+        if d.get('v') == version:
             return d['shots']
     # shared cache: the same footage is only scanned once, whatever the template (the scan is a background removal)
     import hashlib
-    hsh = hashlib.sha1(f'heads4|{os.path.getsize(src)}'.encode())
+    hsh = hashlib.sha1(f'heads{version}{axis}|{os.path.getsize(src)}'.encode())
     with open(src, 'rb') as fh:
         hsh.update(fh.read(4 << 20)); fh.seek(max(0, os.path.getsize(src) - (4 << 20))); hsh.update(fh.read())
     cache = os.path.join(os.path.expanduser('~/.reelfx/cache/speaker'), hsh.hexdigest()[:24] + '.json')
@@ -610,6 +634,11 @@ def speaker_x(src, b, info):
     A = mattes(src, ts, b, info)
     import numpy as np
     found = [heads(a) for a in A[:len(ts)]] + [[]] * max(len(ts) - len(A), 0)
+    if vertical:
+        # The head detector gives the top edge. Keep some headroom in a wide cut of a tall shot.
+        visible = min(1.0, info['w'] / info['h'] * 9/16)
+        found = [[(face_center(A[i], x, top, visible), x, size) for x, top, size in hs]
+                 for i, hs in enumerate(found)]
     keys, shot = [], 0
     seen = [h[0] for hs in found for h in hs[:1]]
     last = float(np.median(seen)) if seen else 0.5
@@ -634,7 +663,7 @@ def speaker_x(src, b, info):
             t0 = a if not q else (ts[rn[0][0]] + ts[rn[0][0] - 1]) / 2     # each run starts exactly at its cut
             keys += [[round(t0 if not n else ts[i], 3), round(x, 3), shot] for n, ((i, _), x) in enumerate(zip(rn, sm))]
             shot += 1
-    d = {'shots': keys, 'v': 4}
+    d = {'shots': keys, 'v': version}
     json.dump(d, open(out, 'w'))
     os.makedirs(os.path.dirname(cache), exist_ok=True)
     json.dump(d, open(cache, 'w'))
@@ -666,7 +695,8 @@ def sound(segs, k=0, silent=False):
 def render_cam(src, b, assets, info, segs, W, H, cx):
     out = f'{assets}/cam.mp4'
     key, akey, skey = f'{b}/cam.key', f'{b}/cam_sound.key', f'{b}/cam_src.key'
-    sig = json.dumps([segs, W, H, cx if isinstance(cx, list) else round(cx, 3)])
+    mode = os.environ.get('REELFX_FRAMING', 'smart')
+    sig = json.dumps([segs, W, H, mode, FPS, cx if isinstance(cx, list) else round(cx, 3)])
     wav, me = voiced(src, b, info), os.path.abspath(src)
     mine = not os.path.exists(skey) or open(skey, encoding='utf-8').read() == me       # (another video in the same --work folder; older folders have no note)
     if mine and os.path.exists(out) and os.path.exists(key) and open(key).read() == sig and fresh(out, src):
@@ -680,14 +710,18 @@ def render_cam(src, b, assets, info, segs, W, H, cx):
         return out
     sw, sh = info['w'], info['h']
     full = f'{b}/cam_full.mp4'
-    if sw / sh > W / H + 0.01:                       # source wider than target -> crop around the speaker
-        fh = min(sh, 1080) // 2 * 2; fw = int(sw * fh / sh) // 2 * 2
-        cw = int(fh * W / H) // 2 * 2
+    horizontal = sw / sh > W / H + 0.01
+    if mode == 'smart' and (horizontal or isinstance(cx, list)):
+        scale = min(1, 1920/max(sw,sh))
+        fw, fh = max(2, int(sw*scale)//2*2), max(2, int(sh*scale)//2*2)
+        cw = max(2,int(fh*W/H)//2*2) if horizontal else fw
+        ch = fh if horizontal else max(2,int(fw*H/W)//2*2)
+        full_dim, crop_dim = (fw,cw) if horizontal else (fh,ch)
         keys = cx if isinstance(cx, list) else [[0.0, cx, 0]]
         keys = [k if len(k) == 3 else [k[0], k[1], i] for i, k in enumerate(keys)]
         m, total = cutmap(segs)
-        xs = [(to_cut(a, m, total), int(min(max(f * fw - cw / 2, 0), fw - cw)), sh) for a, f, sh in keys]
-        # crop x (output time): glides between keyframes of the same shot, jumps at camera cuts
+        xs = [(to_cut(a, m, total), int(min(max(f * full_dim - crop_dim / 2, 0), full_dim - crop_dim)), sh) for a, f, sh in keys]
+        # Crop position in output time glides within a shot and jumps at camera cuts.
         pieces = []
         for k in range(len(xs) - 1):
             (t0, x0, s0), (t1, x1, s1) = xs[k], xs[k + 1]
@@ -701,12 +735,19 @@ def render_cam(src, b, assets, info, segs, W, H, cx):
             return f'if(lt(t,{xs[mid + 1][0]:.3f}),{tree(lo, mid)},{tree(mid + 1, hi)})'
         expr = tree(0, len(pieces) - 1)
         expr = f'trunc(({expr})/2)*2'
-        geo = f"crop={cw}:{fh}:'{expr}':0,scale={W}:{H}:flags=lanczos"
+        xy = f"'{expr}':0" if horizontal else f"0:'{expr}'"
+        geo = f"crop={cw}:{ch}:{xy},scale={W}:{H}:flags=lanczos"
         pre = f'scale={fw}:{fh}:flags=lanczos,fps={FPS},setsar=1,format=yuv420p,split[vf][vs];[vs]'
         # the person matte is cut on this full frame (segmentation is much cleaner with the whole scene in view)
         open(f'{b}/matte_geo.txt', 'w').write(geo)
     else:
         geo = f'scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H}'
+        if mode in ('fit','blur'):
+            fit = f'scale={W}:{H}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,setsar=1'
+            if mode == 'fit':
+                geo = f'{fit},pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:black'
+            else:
+                geo = f'split[fg][bg];[bg]{geo},gblur=sigma=32,eq=brightness=-0.12[back];[fg]{fit}[front];[back][front]overlay=(W-w)/2:(H-h)/2'
         pre = None
         if os.path.exists(f'{b}/matte_geo.txt'):
             os.remove(f'{b}/matte_geo.txt')
@@ -758,7 +799,7 @@ def cutout(b, assets, W, H):
 
 def align(cam, raw, out, W, H, geo):
     """remove-background can drop/duplicate frames, so the matte drifts behind the cam (looks like a shaky head).
-    Pair every cam frame with its best-matching cutout frame (smoothed, monotonic) and re-encode at constant 30 fps."""
+    Pair each camera frame with its matching cutout and encode at the selected frame rate."""
     import numpy as np
     pi = probe(cam)
     sw, sh = (68, 120) if pi['h'] > pi['w'] else (120, 68)
@@ -867,7 +908,7 @@ def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=No
         own_was = srt.put_back(b)
     part = f'{b}/part.key'                              # trimmed before and whole now (or the other way): what was heard and seen in the other one is not true here
     if not os.path.exists(part) or open(part).read() != src:
-        for f in ('heard.wav', 'speaker_x.json'):
+        for f in ('heard.wav', 'speaker_x.json', 'speaker_y.json'):
             if os.path.exists(f'{b}/{f}'):
                 os.remove(f'{b}/{f}')
         open(part, 'w').write(src)
@@ -896,7 +937,7 @@ def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=No
     words = spread(words)
     talk = [dict(w) for w in talk] if cues is not None else None     # what you say but did not caption is still talk: it is not cut out as a pause
     heard = None
-    if cut and words:                                   # pauses are cut by what is heard, not by where Whisper says a word ends
+    if cut and words and info['audio']:                 # a silent source may still have captions imported from an SRT
         wav = f'{b}/heard.wav'
         if not fresh(wav, src):
             run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-vn', '-ac', '1', '-ar', '16000', wav])
@@ -926,7 +967,15 @@ def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=No
         words = [w for w in words if not any(a <= off + (w['t0'] + w['t1']) / 2 < b for a, b in MINE['drop'])]
         segs = by_hand(segs, off, info['dur'])
     m, dur = cutmap(segs)
-    cx = speaker_x(src, b, info) if not light and info['w'] / info['h'] > W / H + 0.01 else 0.5
+    mode = os.environ.get('REELFX_FRAMING', 'smart')
+    vertical = info['w'] / info['h'] < W / H - 0.01
+    follow_y = vertical and W > H and 'REELFX_CANVAS' in os.environ
+    cx = .5
+    if not light and mode == 'smart' and (info['w'] / info['h'] > W / H + .01 or follow_y):
+        try:
+            cx = speaker_x(src, b, info, vertical=follow_y)
+        except (OSError, ValueError, subprocess.CalledProcessError) as err:
+            log(f'framing: subject tracking unavailable, using center crop ({type(err).__name__})')
     if lock and isinstance(cx, list):                   # locked-off camera inside each shot (effects that need a still background)
         med = {}
         for t, x, k in cx:
@@ -934,6 +983,9 @@ def prepare(src, work, fmt='9:16', cut=True, cut_person=True, start=None, end=No
         cx = [[t, round(sorted(med[k])[len(med[k]) // 2], 3), k] for t, x, k in cx]
     if not light:
         render_cam(src, b, assets, info, segs, W, H, cx)
+        with open(f'{b}/framing.json', 'w') as f:
+            json.dump(dict(mode=mode, axis='y' if vertical else 'x', offset=float(start or 0),
+                           keys=cx if isinstance(cx,list) else []), f)
     cw = []
     for w in words:
         t0, t1 = to_cut(w['t0'], m, dur), to_cut(w['t1'], m, dur)

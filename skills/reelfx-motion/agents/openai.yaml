@@ -1,0 +1,4 @@
+interface:
+  display_name: "reelfx Motion Editor"
+  short_description: "Edit footage with speech-timed motion graphics"
+  default_prompt: "Use $reelfx-motion to turn my clip into a clear, tightly edited reel with motion graphics timed to the spoken words."

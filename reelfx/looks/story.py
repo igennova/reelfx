@@ -61,7 +61,7 @@ def build(r, replan=False, captions=True, proofs=None, palette=None):
     if replan or proofs or palette or not os.path.exists(pf):
         json.dump(plan(tl, dur, palette or auto_palette(f'{A}/cam.mp4'), proofs), open(pf, 'w'), indent=1)
     P = json.load(open(pf))
-    if 'focus' not in P:
+    if 'focus' not in P and not os.environ.get('REELFX_CANVAS'):
         sx = f'{b}/speaker_x.json'
         P['focus'] = 0.5
         try:
@@ -73,13 +73,13 @@ def build(r, replan=False, captions=True, proofs=None, palette=None):
         except Exception:
             pass
         json.dump(P, open(pf, 'w'), indent=1)
-    k = W / 1080
+    k = min(W, H) / 1080
     snd = SFX.write_all(A)
     os.makedirs(f'{A}/proof', exist_ok=True)
     # the card keeps the clip's own shape, as big as fits the upper 62% of the frame
     vw, vh = [int(x) for x in subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
                                                  '-of', 'csv=p=0', f'{A}/cam.mp4'], capture_output=True, text=True).stdout.strip().split(',')[:2]]
-    asp = min(max(vw / vh, 0.56), 0.8)              # a portrait-ish card: wide clips are cropped round the speaker
+    asp = vw / vh if os.environ.get('REELFX_CANVAS') else min(max(vw / vh, 0.56), 0.8)
     cw = min(W * 0.8, H * 0.6 * asp); ch = cw / asp
     cx, cy = (W - cw) / 2, H * 0.08 + (H * 0.6 - ch) / 2
     rad = round(36 * k)

@@ -94,6 +94,21 @@ jobs:
       - name: Export from the new editor (timeline, B-roll, captions)
         shell: cmd
         run: .venv\Scripts\python.exe .github\test-srt.py && .venv\Scripts\python.exe .github\test-hooks.py && .venv\Scripts\python.exe .github\test-meet.py --render && .venv\Scripts\python.exe .github\test-own.py && .venv\Scripts\python.exe .github\test-burst.py && .venv\Scripts\python.exe .github\test-ai.py && .venv\Scripts\python.exe .github\test-parts.py && .venv\Scripts\python.exe .github\test-export.py clip.mp4
+      - name: Motion editor cue plans
+        shell: cmd
+        run: .venv\Scripts\python.exe -X utf8 .github\test-motion.py
+      - name: Timeline audio
+        shell: cmd
+        run: .venv\Scripts\python.exe -X utf8 .github\test-audio.py
+      - name: Timeline cuts and text placement
+        shell: cmd
+        run: .venv\Scripts\python.exe -X utf8 .github\test-timeline.py
+      - name: Video controls and picture-in-picture
+        shell: cmd
+        run: .venv\Scripts\python.exe -X utf8 .github\test-video-tools.py
+      - name: Canvas framing and export rates
+        shell: cmd
+        run: .venv\Scripts\python.exe -X utf8 .github\test-formats.py
       - name: The app answers
         shell: pwsh
         run: |
@@ -147,6 +162,16 @@ jobs:
         run: bin/reelfx custom clip.mp4 --captions-style pop --hook-style appear --draft -o custom.mp4 && ls clip.reelfx/custom/assets/hook_*.mp4
       - name: Export from the new editor (timeline, B-roll, captions)
         run: .venv/bin/python .github/test-srt.py && .venv/bin/python .github/test-hooks.py && .venv/bin/python .github/test-meet.py && .venv/bin/python .github/test-own.py && .venv/bin/python .github/test-burst.py && .venv/bin/python .github/test-ai.py && .venv/bin/python .github/test-parts.py && .venv/bin/python .github/test-export.py clip.mp4
+      - name: Motion editor cue plans
+        run: .venv/bin/python .github/test-motion.py
+      - name: Timeline audio
+        run: .venv/bin/python .github/test-audio.py
+      - name: Timeline cuts and text placement
+        run: .venv/bin/python .github/test-timeline.py
+      - name: Video controls and picture-in-picture
+        run: .venv/bin/python .github/test-video-tools.py
+      - name: Canvas framing and export rates
+        run: .venv/bin/python .github/test-formats.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

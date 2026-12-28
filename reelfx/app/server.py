@@ -10,6 +10,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 
 PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(PKG)
+from .. import framing
 from ..util import SELF, WIN, probe, whisper_cli, whisper_program
 HOME = os.path.expanduser('~/.reelfx')
 PROJ = os.path.join(HOME, 'projects')
@@ -168,7 +169,8 @@ def run_job(jid, args, log, out=None, after=None, env=None, work=None, before=No
 
 def _run(j, args, log, after, env):
     with open(log, 'w') as lf:
-        p = subprocess.Popen(SELF + args, stdout=lf, stderr=subprocess.STDOUT, cwd=ROOT, env=dict(os.environ, **(env or {})),
+        command = SELF[:-1] + ['reelfx.video_tools'] if j['kind'] == 'video-edit' else SELF
+        p = subprocess.Popen(command + args, stdout=lf, stderr=subprocess.STDOUT, cwd=ROOT, env=dict(os.environ, **(env or {})),
                              start_new_session=os.name != 'nt')
         j['pid'] = p.pid
         if j.get('cancelled'):
@@ -297,36 +299,82 @@ def new_job(kind, pid, args, out=None, after=None, env=None, work=None, before=N
     return jid
 
 
-def carry(old, new, moved):
+def carry(old, new, moved, clock=None):
     """What you made in project `old` goes on in `new`, the same video with clips added, moved or removed: your pictures, and the
     words you corrected at their new times. moved: [((from, to) in the old video or None, where it starts now), ...]."""
     if os.path.isdir(images_dir(old)):
         shutil.copytree(images_dir(old), images_dir(new), dirs_exist_ok=True)
     if os.path.isdir(inserts_dir(old)):
         shutil.copytree(inserts_dir(old), inserts_dir(new), dirs_exist_ok=True)
-    from .. import srt
+    from .. import srt, video_tools
     own = srt.beside(input_file(old)[0])
     if os.path.exists(own):                                # your own subtitle file
-        cues = srt.read(own); cues = [c for was, at in moved if was for c in srt.shift(cues, was[0], was[1], at)]
+        cues = srt.read(own)
+        cues = video_tools.remap(cues, clock) if clock else [c for was, at in moved if was for c in srt.shift(cues, was[0], was[1], at)]
         if cues:
             with open(srt.beside(os.path.join(project_dir(new), 'joined.mp4')), 'w', encoding='utf-8') as fh:
                 fh.write(srt.write(sorted(cues, key=lambda c: c['t0'])))
     f = input_file(old)[0] + '.fixes.json'
     if os.path.exists(f):
-        fixes = [dict(x, t0=round(x['t0'] - was[0] + at, 3), t1=round(x['t1'] - was[0] + at, 3))
-                 for x in json.load(open(f)) for was, at in moved if was and was[0] <= (x['t0'] + x['t1']) / 2 < was[1]]
+        original = json.load(open(f))
+        fixes = video_tools.remap(original, clock) if clock else [
+            dict(x, t0=round(x['t0'] - was[0] + at, 3), t1=round(x['t1'] - was[0] + at, 3))
+            for x in original for was, at in moved if was and was[0] <= (x['t0'] + x['t1']) / 2 < was[1]]
         if fixes:
             json.dump(sorted(fixes, key=lambda x: x['t0']), open(os.path.join(project_dir(new), 'joined.mp4.fixes.json'), 'w'), indent=1, ensure_ascii=False)
 
 
 def inserts_dir(pid):
-    """The pictures you put on the timeline (Gallery's and Room's own are in images_dir)."""
+    """Project-local pictures and audio placed on the timeline."""
     return os.path.join(project_dir(pid), 'inserts')
 
 
-def with_files(pid, segs):
-    """The effects, with where each timeline picture is on this computer: always one of this project's own."""
-    return [dict({k: v for k, v in s.items() if k != 'src'}, src=os.path.join(inserts_dir(pid), os.path.basename(str(s.get('pic') or '')))) if s.get('type') == 'pic' else s for s in segs or []]
+def retime_words(old, new, clock=None, moved=None):
+    """Carry the timeline's editable transcript without waiting for another speech pass."""
+    from .. import video_tools
+    plan = os.path.join(project_dir(old), 'plan')
+    source = os.path.join(plan, 'build', 'words_src.json')
+    if not os.path.isfile(source):
+        return []
+    trim = os.path.join(plan, 'trim.json')
+    offset = float(json.load(open(trim)).get('start') or 0) if os.path.isfile(trim) else 0
+    words = [dict(w, t0=w['t0'] + offset, t1=w['t1'] + offset) for w in json.load(open(source))]
+    if clock:
+        words = video_tools.remap(words, clock)
+    else:
+        words = [dict(w, t0=round(max(w['t0'], was[0]) - was[0] + at, 3),
+                      t1=round(min(w['t1'], was[1]) - was[0] + at, 3))
+                 for was, at in moved if was for w in words if was[0] <= (w['t0'] + w['t1']) / 2 < was[1]]
+        words.sort(key=lambda w: w['t0'])
+    dest = os.path.join(project_dir(new), 'plan', 'build')
+    os.makedirs(dest, exist_ok=True)
+    with open(os.path.join(dest, 'words_src.json'), 'w') as f:
+        json.dump(words, f)
+    lang = os.path.join(plan, 'build', 'lang.json')
+    if os.path.isfile(lang):
+        shutil.copy(lang, dest)
+    return [dict(w=w['w'].strip(), t0=w['t0'], t1=w['t1']) for w in words[:60000]]
+
+
+def with_files(pid, segs, start=0):
+    """Resolve timeline assets inside this project, ignoring paths supplied by the browser."""
+    result = []
+    for s in segs or []:
+        if s.get('type') == 'pic':
+            s = dict(s, src=os.path.join(inserts_dir(pid), os.path.basename(str(s.get('pic') or ''))))
+        elif s.get('type') == 'pip':
+            path, meta = input_file(s['video'])
+            offset = float(s.get('offset', 0)) + max(0, start - float(s['t0']))
+            s = dict(s, src=path, offset=offset, w=meta['w'], h=meta['h'])
+        elif s.get('type') == 'audio':
+            name = str(s.get('audio') or '')
+            if not re.fullmatch(r'[0-9a-f]{32}\.wav', name) or not os.path.isfile(os.path.join(inserts_dir(pid), name)):
+                raise ValueError('This audio clip is missing. Add the file again.')
+            # A trim or a short that starts inside a track must keep its place in the recording.
+            offset = float(s.get('offset', 0)) + max(0, start - float(s['t0']))
+            s = dict(s, src=os.path.join(inserts_dir(pid), name), offset=offset)
+        result.append(s)
+    return result
 
 
 def images_dir(pid):
@@ -400,8 +448,7 @@ def common_args(o, inp, work):
     for k in ('drop', 'keep'):                              # what you cut out or brought back on the timeline
         if o.get(k):
             a += [f'--{k}', ','.join(f'{max(float(x), 0):.3f}-{float(y):.3f}' for x, y in o[k])]
-    if o.get('format'):
-        a += ['--format', o['format']]
+    a += ['--format', framing.options(o)[0]]
     a += lang_args(o)
     if o.get('grade') and o['grade'] != 'auto':
         a += ['--grade', o['grade']]
@@ -450,7 +497,7 @@ def plan_summary(pid, clips=False):
     ws = json.load(open(ws_f)) if os.path.exists(ws_f) else []
     from .. import srt
     own = srt.beside(input_file(pid)[0])
-    best = best_clips(pid, fresh=True) if clips else []    # the whole video was analyzed: its best clips, for shorts
+    best = best_clips(pid, fresh=True) if clips and ws else []   # silent source videos have no transcript file
     return dict(edl=edl, lang=heard_in(pid), srt=len(srt.read(own)) if os.path.exists(own) else 0, clips=best, transcript=' '.join(w['w'].strip() for w in ws), words=[w['w'].strip() for w in ws][:2000],
                 timed=[dict(w=w['w'].strip(), t0=round(w['t0'], 2), t1=round(w['t1'], 2)) for w in ws][:60000],
                 duration=round(ws[-1]['t1'], 1) if ws else 0)
@@ -693,14 +740,12 @@ class H(BaseHTTPRequestHandler):
                             break
                         f.write(chunk); left -= len(chunk)
                 try:
-                    info = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration',
-                                           '-of', 'json', os.path.join(d, name)], capture_output=True, text=True).stdout
-                    pj = json.loads(info); w, h = pj['streams'][0]['width'], pj['streams'][0]['height']; dur = float(pj['format']['duration'])
+                    info = probe(os.path.join(d, name))
                 except Exception:
                     shutil.rmtree(d, ignore_errors=True)
                     why = ffprobe_broken()                 # not the file's fault
                     return self.send_json({'error': why or 'That file is not a video ffmpeg can read.'}, 500 if why else 400)
-                meta = dict(id=pid, file=name, w=w, h=h, duration=dur, created=time.time())
+                meta = dict(id=pid, file=name, w=info['w'], h=info['h'], duration=info['dur'], fps=info['fps'], created=time.time())
                 json.dump(meta, open(os.path.join(d, 'project.json'), 'w'))
                 return self.send_json(dict(meta, url=f'/files/{pid}/{name}'))
             if p == '/api/srt':                                     # raw body = your .srt or .vtt
@@ -793,6 +838,17 @@ class H(BaseHTTPRequestHandler):
                     if os.path.exists(part):
                         os.remove(part)
                 return self.send_json(dict(images=images(pid)))
+            if p == '/api/audio':
+                from .. import timeline_audio
+                q = parse_qs(u.query)
+                pid, name = q.get('id', [''])[0], q.get('name', [''])[0]
+                if not os.path.isdir(project_dir(pid)):
+                    return self.send_json({'error': 'Drop a video first.'}, 400)
+                try:
+                    clip = timeline_audio.upload(inserts_dir(pid), name, self.rfile, int(self.headers.get('Content-Length') or 0))
+                except ValueError as e:
+                    return self.send_json({'error': str(e)}, 400)
+                return self.send_json(clip)
             if p == '/api/insert':                                  # raw body = a picture for the timeline
                 from ..looks.gallery import IMG
                 q = parse_qs(u.query)
@@ -882,6 +938,29 @@ class H(BaseHTTPRequestHandler):
                     json.dump(meta, open(os.path.join(d, 'project.json'), 'w'))
                     return dict(meta, url=f'/files/{pid}/story.mp4')
                 return self.send_json({'job': new_job('story', pid, ['export', eid, '--no-captions', '-o', out], after=made, env={'REELFX_EDITS': footage.EDITS})})
+            if p == '/api/video-edit':
+                from .. import video_tools
+                o = self.body()
+                old = o['id']
+                source, original = input_file(old)
+                cfg = video_tools.settings(o, original['duration'])
+                clock = video_tools.timing(cfg)
+                pid = uuid.uuid4().hex[:12]
+                d = project_dir(pid)
+                os.makedirs(d)
+                out = os.path.join(d, 'joined.mp4')
+                spec = os.path.join(d, 'video-edit.json')
+                with open(spec, 'w', encoding='utf-8') as f:
+                    json.dump(dict(source=source, output=out, settings=cfg), f)
+
+                def edited():
+                    pi = probe(out)
+                    meta = dict(id=pid, file='joined.mp4', w=pi['w'], h=pi['h'], fps=pi['fps'], duration=pi['dur'], created=time.time())
+                    carry(old, pid, [], clock)
+                    with open(os.path.join(d, 'project.json'), 'w') as f:
+                        json.dump(meta, f)
+                    return dict(meta, clock=clock, url=f'/files/{pid}/joined.mp4', images=images(pid), timed=retime_words(old, pid, clock))
+                return self.send_json({'job': new_job('video-edit', pid, [spec], after=edited)})
             if p == '/api/merge':                                   # clips -> one new project with the joined video, always made from the clips themselves
                 o = self.body()                                     # parts: [{id, name, a, b, was}] (a-b: the seconds used; was: where that sat in the project `keep`)
                 parts = o.get('parts') or [dict(id=i) for i in o.get('ids') or []]
@@ -907,17 +986,20 @@ class H(BaseHTTPRequestHandler):
                 def done():
                     pi = probe(out)
                     clips = json.load(open(os.path.join(d, 'joined.clips.json')))['clips']
-                    meta = dict(id=pid, file='joined.mp4', w=pi['w'], h=pi['h'], duration=pi['dur'], created=time.time(), clips=clips, crossfade=xf,
+                    meta = dict(id=pid, file='joined.mp4', w=pi['w'], h=pi['h'], fps=pi['fps'], duration=pi['dur'], created=time.time(), clips=clips, crossfade=xf,
                                 parts=[dict(id=x['id'], name=x['name'], a=x['a'], b=x['b']) for x in parts])
+                    timed = []
                     if o.get('keep'):
-                        carry(o['keep'], pid, [(x.get('was'), c['start']) for x, c in zip(parts, clips)])
+                        moved = [(x.get('was'), c['start']) for x, c in zip(parts, clips)]
+                        carry(o['keep'], pid, moved)
+                        timed = retime_words(o['keep'], pid, moved=moved)
                     json.dump(meta, open(os.path.join(d, 'project.json'), 'w'))
-                    return dict(meta, url=f'/files/{pid}/joined.mp4', images=images(pid))
+                    return dict(meta, url=f'/files/{pid}/joined.mp4', images=images(pid), timed=timed)
                 return self.send_json({'job': new_job('merge', pid, args, after=done)})
             if p == '/api/analyze':                                 # transcript + the editor brain's plan
                 o = self.body(); pid = o['id']
                 inp, meta = input_file(pid)
-                args = ['plan', inp, '--work', os.path.join(project_dir(pid), 'plan'), '--format', '9:16'] + lang_args(o)
+                args = ['plan', inp, '--work', os.path.join(project_dir(pid), 'plan'), '--format', framing.options(o)[0]] + lang_args(o)
                 for k in ('start', 'end'):
                     if o.get(k) not in (None, ''):
                         args += [f'--{k}', str(float(o[k]))]
@@ -976,7 +1058,7 @@ class H(BaseHTTPRequestHandler):
                 ref = reference.load(os.path.join(project_dir(pid), 'ref')) if o.get('ref') else None
                 mine = [os.path.join(images_dir(pid), x['name']) for x in images(pid) if not x['clip']]
                 try:
-                    return self.send_json(own.ideas(inp, ws, a, z, str(o.get('prompt') or '')[:4000], os.path.join(project_dir(pid), 'ideas.jpg'), [str(x)[:300] for x in o.get('not_these') or []][:12], o.get('history') or [], ref, mine))
+                    return self.send_json(own.ideas(inp, ws, a, z, framing.instruction(o) + '\n' + str(o.get('prompt') or '')[:4000], os.path.join(project_dir(pid), 'ideas.jpg'), [str(x)[:300] for x in o.get('not_these') or []][:12], o.get('history') or [], ref, mine))
                 except subprocess.CalledProcessError:
                     return self.send_json({'error': 'reelfx could not take pictures of your video.'}, 500)
                 except Exception as e:
@@ -993,15 +1075,18 @@ class H(BaseHTTPRequestHandler):
                 args = ['custom'] + common_args(dict(o, captions=True), inp, work) + ['--no-render', '--edits', ef, '--cut-silence'] + (['--replan'] if os.path.exists(inp + '.fixes.json') else [])
                 n = len([f for f in os.listdir(d) if f.startswith('edit_') and f.endswith('.mp4')]) + 1; name = f'edit_{n:02d}_own'
                 with open(jf, 'w', encoding='utf-8') as f:
-                    json.dump(dict(args=args, work=work, prompt=str(o.get('prompt') or '')[:4000], idea=idea, history=o.get('history') or [], ref=os.path.join(d, 'ref') if o.get('ref') else None,
+                    json.dump(dict(args=args, work=work, prompt=framing.instruction(o) + '\n' + str(o.get('prompt') or '')[:4000], idea=idea, reframe=bool(o.get('reframe')) and not idea, history=o.get('history') or [], ref=os.path.join(d, 'ref') if o.get('ref') else None,
                                    pictures=[os.path.join(images_dir(pid), x['name']) for x in images(pid) if not x['clip']], video=os.path.join(d, name + '.mp4'), out=res), f, ensure_ascii=False)
                 def own_done():
+                    framing.verify_export(os.path.join(d, name + '.mp4'), o)
                     with open(res, encoding='utf-8') as f:
                         r = json.load(f)
                     return dict(r, video=f'/files/{pid}/{name}.mp4', srt=f'/files/{pid}/{name}.srt' if os.path.exists(os.path.join(d, name + '.srt')) else None)
-                return self.send_json({'job': new_job('own', pid, ['own', jf], after=own_done, work=work)})
+                return self.send_json({'job': new_job('own', pid, ['own', jf], after=own_done, work=work, env=framing.environment(o))})
             if p == '/api/render':
-                o = self.body(); pid = o['id']; t = BY_ID[o['template']]; o['segments'] = with_files(pid, o.get('segments'))
+                o = self.body(); pid = o['id']; t = BY_ID[o['template']]
+                env = framing.environment(o, bool(o.get('preview')))
+                o['segments'] = with_files(pid, o.get('segments'), float(o.get('start') or 0))
                 if t['id'] == 'custom' and o.get('captions') is False:
                     o['captions_style'], o['captions'] = 'none', True      # custom has no --no-captions: the style is 'none'
                 inp, meta = input_file(pid)
@@ -1052,7 +1137,7 @@ class H(BaseHTTPRequestHandler):
                 if cards:
                     args += ['--cards', json.dumps(cards, ensure_ascii=False)]
                 from .. import project, srt
-                what = [inp, os.path.getmtime(inp)] + [o.get(x) for x in ('start', 'end', 'format', 'words', 'hook', 'card', 'palette', 'smart')] + [pics, cards] + ([os.path.getmtime(srt.beside(inp))] if os.path.exists(srt.beside(inp)) else []) + [o[x] for x in ('drop', 'keep') if o.get(x)]
+                what = [inp, os.path.getmtime(inp)] + [o.get(x) for x in ('start', 'end', 'format', 'framing', 'fps', 'words', 'hook', 'card', 'palette', 'smart')] + [pics, cards] + ([os.path.getmtime(srt.beside(inp))] if os.path.exists(srt.beside(inp)) else []) + [o[x] for x in ('drop', 'keep') if o.get(x)]
                 from .. import mine as own_changes, over, rows
                 off = float(o.get('start') or 0)               # your effects on top of a template (Captions & Effects has its own way)
                 mine = [] if t['id'] == 'custom' else [dict(sg, t0=max(float(sg['t0']) - off, 0), t1=max(float(sg['t1']) - off, 0))
@@ -1062,6 +1147,10 @@ class H(BaseHTTPRequestHandler):
                 def timeline():                                # what the app's timeline shows: nothing is worth failing the edit for
                     try:
                         r, end = rows.read(work, off, meta['duration']), float(o.get('end') or meta['duration'])
+                        track = os.path.join(work, 'build', 'framing.json')
+                        if os.path.exists(track):
+                            with open(track) as fh:
+                                r['framing'] = json.load(fh)
                         r['mine'] = [*(o.get('drop') or []), [0, off], [end, meta['duration']]]      # which of its cuts are yours
                         return r
                     except Exception as x:
@@ -1073,23 +1162,25 @@ class H(BaseHTTPRequestHandler):
                 if pro:
                     jf, res = os.path.join(project_dir(pid), 'pro.json'), os.path.join(project_dir(pid), 'pro_result.json')
                     with open(jf, 'w', encoding='utf-8') as f:
-                        json.dump(dict(args=args, work=work, off=off, prompt=str(pro.get('prompt') or '')[:4000], history=pro.get('history') or [], light=str(pro.get('light') or ''), ref=os.path.join(project_dir(pid), 'ref') if pro.get('ref') else None, made=mades, sounds=theirs,
+                        json.dump(dict(args=args, work=work, off=off, prompt=framing.instruction(o) + '\n' + str(pro.get('prompt') or '')[:4000], history=pro.get('history') or [], light=str(pro.get('light') or ''), ref=os.path.join(project_dir(pid), 'ref') if pro.get('ref') else None, made=mades, sounds=theirs,
                                        template=dict(name=t['name'], look=t['desc'], captions=o.get('captions') is not False),
                                        plan={k: o.get(k) for k in ('words', 'hook', 'segments')}, out=res), f, ensure_ascii=False)
                     def result():
                         with open(res, encoding='utf-8') as f:
                             return json.load(f)
-                    return self.send_json({'job': new_job('pro', pid, ['pro', jf], after=result, **own)})
+                    return self.send_json({'job': new_job('pro', pid, ['pro', jf], after=result, env=env, **own)})
                 if live:
                     wrel = os.path.relpath(work, project_dir(pid)).replace(os.sep, '/')
-                    return self.send_json({'job': new_job('live', pid, args, env={'REELFX_LIVE': '1'}, **own,
+                    return self.send_json({'job': new_job('live', pid, args, env=dict(env, REELFX_LIVE='1'), **own,
                                                           after=lambda: dict(page=f'/files/{pid}/{wrel}/index.html?live=1&v={int(time.time() * 1000)}', live=True, rows=timeline()))})
                 def after(work=work):
+                    if not o.get('preview'):
+                        framing.verify_export(out, o)
                     snaps = sorted(f for f in os.listdir(os.path.join(work, 'snapshots')) if f.endswith('.png')) if os.path.isdir(os.path.join(work, 'snapshots')) else []
                     sub = os.path.splitext(rel)[0] + '.srt'
                     return dict(video=f'/files/{pid}/{rel}', srt=f'/files/{pid}/{sub}' if not o.get('preview') and os.path.exists(os.path.join(project_dir(pid), sub)) else None, rows=timeline(), preview=bool(o.get('preview')), snapshots=[f'/files/{pid}/{os.path.relpath(work, project_dir(pid))}/snapshots/{s}' for s in snaps])
                 return self.send_json({'job': new_job('preview' if o.get('preview') else 'render', pid, args, out=out, after=after, **own,
-                                                      env={'REELFX_RENDER_FPS': '15'} if o.get('preview') else None)})
+                                                      env=env)})
             if p in ('/api/ai', '/api/claude'):                     # the AI editor: your prompt -> template, words, settings, effects
                 from .. import ai_editor
                 o = self.body(); pid = o['id']
@@ -1112,9 +1203,10 @@ class H(BaseHTTPRequestHandler):
                 quiet = parts.pauses(prep.loudness(wav), off) if os.path.exists(wav) else []
                 try:
                     s = ai_editor.suggest([dict(id=t['id'], name=t['name'], description=t['desc']) for t in TEMPLATES], ws, edl, dur, clips,
-                                          prompt=o.get('prompt'), current=o.get('current'), history=o.get('history'), pictures=len(images(pid)), pro=bool(o.get('pro')), reference=ref, quiet=quiet)
+                                          prompt=framing.instruction(o) + '\n' + str(o.get('prompt') or ''), current=o.get('current'), history=o.get('history'), pictures=len(images(pid)), pro=bool(o.get('pro')), reference=ref, quiet=quiet)
                 except Exception as e:
                     return self.send_json({'error': str(e), 'problem': getattr(e, 'problem', None)}, 502)
+                s['format'] = framing.options(o)[0]
                 return self.send_json(s)
             if p == '/api/reference':                               # a video whose editing you like: a link, or the file sent before
                 from .. import fetch, reference

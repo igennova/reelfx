@@ -200,7 +200,8 @@ def stamp(work):
 def _key(work, a, z):
     """What the person's place depends on: the template, and the zooms and shakes on top of it."""
     with open(f'{work}/build/template.key') as fh:
-        parts = [2, fh.read(), project._size(work), round(a, 2), round(z, 2)]
+        parts = [3, fh.read(), project._size(work), round(a, 2), round(z, 2),
+                 FPS, os.environ.get('REELFX_FRAMING')]
     if os.path.exists(f'{work}/over.json'):
         with open(f'{work}/over.json', encoding='utf-8') as fh:
             parts += [[s['type'], s.get('t0'), s.get('t1')] for s in json.load(fh).get('effects', []) if s.get('type') in ('zoom', 'shake')]
@@ -233,7 +234,8 @@ def bake(e, work, a, z, draft=False):
     matte, at, where = _person(work, a, z) if needs_person(e) else (None, 0, [[W / 2, H * 0.2, H * 0.42, W * 0.6]])
     page = html(e, W, H, dur, words, where)
     d = f'{work}/assets/made'; os.makedirs(d, exist_ok=True)
-    out = f'{d}/{hashlib.sha1((page + str(matte) + str(at)).encode()).hexdigest()[:16]}' + ('.draft.mov' if draft else '.webm')
+    cache_key = f'{page}|{matte}|{at}|{FPS}'
+    out = f'{d}/{hashlib.sha1(cache_key.encode()).hexdigest()[:16]}' + ('.draft.mov' if draft else '.webm')
     said = out + '.txt'
     if os.path.exists(out):
         with open(said, encoding='utf-8') as fh:

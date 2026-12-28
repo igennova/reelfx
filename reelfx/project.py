@@ -129,6 +129,10 @@ def audio_tags(sfx, dur, track0=40, prefix='sx'):
 
 
 def page(W, H, dur, css, body, js):
+    layout = ''
+    if os.environ.get('REELFX_CANVAS'):
+        with open(os.path.join(PKG, 'app', 'static', 'text-layout.js'), encoding='utf-8') as f:
+            layout = f.read() + '\n      ReelText.prepare(document.getElementById("root"));'
     return f'''<!doctype html>
 <html lang="en" data-resolution="{'portrait' if H > W else 'landscape'}">
   <head>
@@ -150,6 +154,7 @@ def page(W, H, dur, css, body, js):
 {body}
     </div>
     <script>
+      {layout}
       window.__timelines = window.__timelines || {{}};
       const tl = gsap.timeline({{ paused: true }});
 {chr(10).join('      ' + j for j in js)}

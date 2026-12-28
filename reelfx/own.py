@@ -368,6 +368,17 @@ def _look(d, times, out, W, H):
     return sheets, err
 
 
+def _render_saved(job, words):
+    work = job['work']
+    log('own: rendering')
+    part = f'{work}/build/own.part.mp4'
+    project.render(f'{work}/own', part)
+    os.replace(part, job['video'])
+    if words:
+        from . import srt
+        srt.save(words, os.path.splitext(job['video'])[0] + '.srt')
+
+
 def run(job):
     """job: {args (cuts the clip, no look), work, prompt, idea (one of `ideas`) or None to change the edit that is there, history, ref, video, out}.
     Writes {message, tokens, rounds} to job['out'] and the finished video to job['video']."""
@@ -384,7 +395,16 @@ def run(job):
         raise RuntimeError(f'A whole edit works for up to {LONGEST} seconds, and this is {dur:.0f}. Trim it, or pick one of its best clips first.')
     parts = _parts(work, W, H, dur)
     words = [dict(w=w['w'].strip(), t0=round(w['t0'], 2), t1=round(w['t1'], 2)) for w in tl.get('words') or []]
-    lib = library.by_key(); listed = maker.sounds(); keys = {x['key'] for x in listed if x['key'] in lib}
+    lib = library.by_key()
+    if before and job.get('reframe'):
+        # Reuse the source code, layer assets and audio cues. The animation gets
+        # the new canvas and the positions measured in the reframed footage.
+        write(work, before['page'], W, H, dur, words, parts['where'], lib, before.get('pics') or [])
+        _render_saved(job, words)
+        with open(job['out'], 'w', encoding='utf-8') as fh:
+            json.dump(dict(message='Video format updated.', tokens=0, rounds=0, idea=before['idea']['name']), fh)
+        return
+    listed = maker.sounds(); keys = {x['key'] for x in listed if x['key'] in lib}
     ref = None
     if job.get('ref'):
         from . import reference
@@ -476,13 +496,7 @@ def run(job):
     if not good:
         raise RuntimeError('The AI could not get this idea to work. Try again, or pick another idea.')
     write(work, good, W, H, dur, words, parts['where'], lib, pics)
-    log('own: rendering')
-    part = f'{tmp}/video.mp4'
-    project.render(f'{work}/own', part)
-    os.replace(part, job['video'])
-    if words:
-        from . import srt
-        srt.save(words, os.path.splitext(job['video'])[0] + '.srt')
+    _render_saved(job, words)
     with open(saved, 'w', encoding='utf-8') as fh:
         json.dump(dict(idea=idea, page=good, pics=pics), fh, ensure_ascii=False)
     with open(job['out'], 'w', encoding='utf-8') as fh:

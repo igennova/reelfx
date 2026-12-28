@@ -1,0 +1,88 @@
+"""Canvas options, real crop paths, audio timing and H.264 output using generated media."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from reelfx import framing, prep
+from reelfx.util import probe
+
+
+def pixel(path, t, x, y):
+    return subprocess.check_output(['ffmpeg', '-v', 'error', '-ss', str(t), '-i', path, '-frames:v', '1',
+                                    '-vf', f'crop=8:8:{x}:{y},scale=1:1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'])
+
+
+def fixture(folder, vertical=False):
+    src = str(folder / ('tall.mp4' if vertical else 'wide.mp4'))
+    size = '90x160' if vertical else '160x90'
+    box = '0:80:90:80' if vertical else '80:0:80:90'
+    subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
+                    f'color=red:s={size}:r=60:d=1.2,drawbox={box}:blue:t=fill',
+                    '-f', 'lavfi', '-i', 'sine=frequency=420:duration=1.2', '-c:v', 'libx264',
+                    '-c:a', 'aac', src], check=True)
+    return src
+
+
+assert framing.options({}) == ('9:16', 'smart', 30)
+# A close speaker needs a lower centre than a distant speaker with the same hairline.
+mask = np.zeros((360, 202))
+mask[18:, 88:114] = 1
+distant = prep.face_center(mask, .5, .05, .316)
+mask[18:, 49:153] = 1
+close = prep.face_center(mask, .5, .05, .316)
+assert .15 < distant < .18 and .31 < close < .36, (distant, close)
+assert framing.environment({'fps': 60})['REELFX_RENDER_FPS'] == '60'
+assert framing.brief({'format': '9:16'})['safe_insets_percent']['bottom'] > framing.brief({'format': '16:9'})['safe_insets_percent']['bottom']
+assert '1920 by 1080, 24 fps' in framing.instruction(dict(format='16:9', fps=24))
+for bad in [dict(format='square'), dict(framing='stretched'), dict(fps=48)]:
+    try:
+        framing.options(bad)
+        raise AssertionError(bad)
+    except ValueError:
+        pass
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    b, assets = folder / 'build', folder / 'assets'
+    b.mkdir()
+    assets.mkdir()
+    wide, tall = fixture(folder), fixture(folder, vertical=True)
+
+    def render(src, mode, w, h, keys=.5):
+        os.environ['REELFX_FRAMING'] = mode
+        return prep.render_cam(src, b, assets, probe(src), [(0, .5), (.7, 1.2)], w, h, keys)
+
+    # Exactly the same input, canvas and cuts. A framing change must invalidate the camera cache.
+    for mode in ['fit', 'blur', 'fill']:
+        cam = render(wide, mode, 180, 320)
+        edge = pixel(cam, .2, 20, 16)
+        assert (max(edge) < 12) == (mode == 'fit'), (mode, edge)
+        assert pixel(cam, .2, 25, 150)[0] > 200
+        assert pixel(cam, .2, 150, 150)[2] > 200
+        if mode == 'blur':
+            assert 25 < max(pixel(cam, .2, 86, 16)) < 180
+
+    for src, w, h in [(wide, 180, 320), (tall, 320, 180)]:
+        cam = render(src, 'smart', w, h, [[0, .2, 0], [.7, .8, 1]])
+        assert pixel(cam, .2, w//2, h//2)[0] > 200
+        assert pixel(cam, .8, w//2, h//2)[2] > 200
+
+    for shape, fps in [('16:9', 24), ('9:16', 30), ('9:16', 60)]:
+        w, h = framing.SIZES[shape]
+        cam = render(tall if w > h else wide, 'fit', w, h)
+        framing.verify_export(cam, dict(format=shape, fps=fps))
+        streams = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-of', 'json',
+                             '-show_entries', 'stream=codec_name,width,height,avg_frame_rate,duration', cam]))['streams']
+        video, audio = streams
+        assert (video['codec_name'], video['width'], video['height'], video['avg_frame_rate']) == ('h264', w, h, f'{fps}/1'), streams
+        assert audio['codec_name'] == 'aac'
+        assert abs(float(video['duration']) - float(audio['duration'])) <= 1/fps, streams
+        assert abs(float(audio['duration']) - 1) < .03, streams
+
+print('Format selection, both tracking axes, Fit, Fill, Background blur and 24/30/60 fps exports passed.')

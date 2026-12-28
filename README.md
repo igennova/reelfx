@@ -69,6 +69,15 @@ reelfx app
   - **Pro, the whole edit:** say *"edit this crazy"* and the AI listens to your clip, shows you three different ideas, and builds the one you pick from nothing: no template, its own scenes, 3D, type and sounds. It looks at every scene and fixes it, and you can ask for changes after. It can use real photos too: yours, free public-domain ones, and Pixabay or Pexels if you paste their free key. For clips up to 60 seconds; it takes 10 to 20 minutes and uses a good part of your plan or key.
   - **Pro, one thing:** it also makes single effects: ask for *"balls flying around me and a laser"* and the AI writes the animation for your video, picks the sounds, looks at the result and fixes it. It takes minutes and uses more of your plan or key. What it makes stays in your effects list, to use again without AI. The code it writes runs apart from the app, with no internet access.
 - **Manual:** pick a template on the left, drag effects from the right onto the timeline, and export. No AI needed.
+- **Video format** — Choose YouTube / Instagram Video (1920 × 1080) or YouTube Shorts / Instagram Reels (1080 × 1920) before importing. Click the aspect ratio in the top bar to switch during editing. The editor rebuilds the preview while keeping timeline positions and layers. **Other sizes** keeps the existing 4:5 option.
+- **Framing and export** — **Fit** keeps the entire picture. **Background blur** fills the bars with a softened copy. **Fill** crops to the canvas, with optional **AI smart crop** to follow people. Toggle **Safe zones** to see where the platform may cover your content. The guides stay out of the MP4. H.264 export defaults to 30 fps and also supports 24 and 60 fps.
+- **Cut and move video** — Place the playhead and click **Split** or press **S**. Drag numbered labels to reorder pieces, drag the white edges to trim, or select a label and click **Merge** to join adjacent pieces. Use **+ video** to append another file.
+- **Remove a range** — Drag across the filmstrip below the labels. **Cut this out** leaves a striped region you can bring back. **Ripple delete** (`Shift+Delete`) closes the gap immediately. Selecting a numbered clip and clicking **Delete** also closes the gap.
+- **Fine cuts** — Press `,` or `.` to step one frame backward or forward. **Snap** aligns blocks and handles with nearby edits. Hold Alt to bypass it. Use **Cmd/Ctrl+Z** to undo and **Cmd/Ctrl+Shift+Z** to redo. History lasts for the current editing session.
+- **Video tools** — Select a range, a numbered clip or a video layer. Set speed from 0.25× to 4×, enable **Ramp** to choose an ending speed, or reverse playback. Rotate, flip, resize, crop, blur or stabilize, then apply the changes. **Insert hold** adds a silent freeze frame at the playhead. These operations create a new working video and leave the original intact.
+- **Picture-in-picture** — Click **+ Layer** or drop a video on the layer row. Drag the inset in **Live**, use the size slider and click **Front** to change stacking order. Move or trim the purple block on the timeline. Select a layer and press **S** to split it. Video layers play muted. The main video and audio tracks provide the sound.
+- **Place text** — Use **+ Text** to add a title at the playhead or over a selection. Drag the title, opening text or a caption in **Preview**. You can also select text on the timeline and click **Position**. Use arrow keys to fine-tune, **All captions** to apply the same shift, or **Reset** to restore the default position. Export keeps the placement.
+- **Music and voiceovers** — Click **+ Audio** at the playhead or drop an MP3, WAV, M4A, AAC, FLAC or OGG file on the timeline. Drag the waveform to move it and its edges to trim it. Select a clip to set its volume (initially 25%), loop it to the end of the selection or video, or fade both ends over half a second. You can layer tracks. Preview and Export mix them with the original sound.
 - **Live preview:** what you pick plays live in the Preview tab and updates as you change things; Export is the only render.
 - **Hooks:** drag *Appear* onto your video and you burn into your own dark room while your first words land around you in 3D metal. With *Invisible* your voice talks in an empty room before you show up; with *White flash* a white shape of you flashes in the dark. They work in front of any template.
 - **Subtitles in and out:** save the captions as `.srt` for YouTube or LinkedIn, or drop in your own `.srt` / `.vtt` and every template uses it.
@@ -95,6 +104,12 @@ The agent reads the transcript, picks the template and the words, looks at the f
 ```
 
 [Other agents and Claude Desktop](docs/GUIDE.md#edit-with-claude-or-any-ai-agent-optional).
+
+### Motion graphics timed to speech
+
+The [reelfx Motion Editor skill](skills/reelfx-motion/SKILL.md) turns spoken phrases or time ranges into editable cues. It can emphasize words, time a screenshot, or animate a two-bar comparison while keeping an existing template. For example, in Codex with the skill installed, try this request.
+
+> Use $reelfx-motion on my demo. Keep the Studio look, zoom on the first mention of editing time, and compare the old and new times when I say the second number.
 
 ## Templates
 
@@ -142,6 +157,7 @@ reelfx is free and open source. If you want to help it grow, [buy me a coffee �
 
 ## More
 
+- [Feature list and build checks](docs/FEATURES.md) covers the app templates, CLI commands, optional dependencies and local test results.
 - [The guide](docs/GUIDE.md): the app in detail, every template and 3D effect, AI agents and MCP, the editor brain, colour grading, how it works, known limits.
 - [AGENTS.md](AGENTS.md): instructions for AI agents.
 - MIT licence. reelfx runs HyperFrames, whisper.cpp, FFmpeg, GSAP and Three.js as separate tools: [credits and licences](docs/GUIDE.md#credits-and-licences).

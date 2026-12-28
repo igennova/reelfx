@@ -482,7 +482,9 @@ def main(argv=None):
         from .util import probe
         info = probe(a.input)
         fmt = a.format if a.format != 'source' else ('9:16' if info['h'] >= info['w'] else '16:9')
-        wide = info['w'] > info['h'] * 1.2
+        # Signature's original widescreen band is the Fit treatment. Other
+        # editor choices use the same framed camera as the rest of the looks.
+        wide = info['w'] > info['h'] * 1.2 and os.environ.get('REELFX_FRAMING', 'fit') == 'fit'
         r = prep.prepare(a.input, work, '16:9' if wide else fmt, cut=not a.no_cut, cut_person=False, start=a.start, end=a.end, smart=a.smart)
         r['W'], r['H'] = prep.FORMATS[fmt]
         from .looks import signature
@@ -528,7 +530,7 @@ def main(argv=None):
             print(work)
         return
     if look == 'float':                         # the clip sits in a glass frame; no cutout needed
-        r = prep.prepare(a.input, work, 'source', cut=not a.no_cut, cut_person=False, start=a.start, end=a.end, smart=a.smart)
+        r = prep.prepare(a.input, work, os.environ.get('REELFX_CANVAS', 'source'), cut=not a.no_cut, cut_person=False, start=a.start, end=a.end, smart=a.smart)
         r['W'], r['H'] = prep.FORMATS[a.format if a.format != 'source' else '9:16']
         from .looks import floatcard
         times = floatcard.build(r, replan=a.replan, captions=not a.no_captions,
@@ -542,7 +544,7 @@ def main(argv=None):
             print(work)
         return
     if look == 'story':                         # the clip keeps its own shape inside the card; no cutout needed
-        r = prep.prepare(a.input, work, 'source', cut=not a.no_cut, cut_person=False, start=a.start, end=a.end, smart=a.smart)
+        r = prep.prepare(a.input, work, os.environ.get('REELFX_CANVAS', 'source'), cut=not a.no_cut, cut_person=False, start=a.start, end=a.end, smart=a.smart)
         r['W'], r['H'] = prep.FORMATS[a.format if a.format != 'source' else '9:16']
         from .looks import story
         times = story.build(r, replan=a.replan, captions=not a.no_captions, proofs=a.proof, palette=a.palette)
