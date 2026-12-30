@@ -68,7 +68,7 @@ let capG = [], capKey = '';
 const capParts = () => S.segs.filter(g => g.type === 'text');
 const capOwner = (t) => capParts().find(g => g.t0 <= t && t < g.t1) || null;
 function capGroups() {                                   // the words, a caption at a time: each part of the video has its own style (compose.py)
-  const parts = capParts(), key = JSON.stringify([S.timed.length, S.fixRev, S.timed[0], S.baseCap, parts.map(g => [g.style, g.t0, g.t1])]); if (key === capKey) return capG;
+  const parts = capParts(), key = JSON.stringify([S.timed.length, S.fixRev, S.timed[0], S.baseCap, parts.map(g => [S.segs.indexOf(g), g.style, g.t0, g.t1])]); if (key === capKey) return capG;
   const by = new Map(); for (const w of S.timed) { const o = capOwner(w.t0), n = o ? S.segs.indexOf(o) : -1; by.has(n) ? by.get(n).push(w) : by.set(n, [w]); }
   capG = [];
   for (const [n, ws] of by) { const style = n < 0 ? S.baseCap : S.segs[n].style, [, , mw, mc] = CAP[style] || CAP.bold; let g = [];
@@ -108,7 +108,7 @@ function capTarget() {                                   // -> {g: a part that i
 const capNow = () => { const { g } = capTarget(); return g ? { style:g.style, look:g.cap || {} } : { style:S.baseCap, look:S.capLook }; };
 function capSet(style, look, target) {                   // look: the whole new one
   if (!S.project) { setStage('Drop a video first.'); return; }
-  if (S.guess && S.tpl.id !== 'custom') selectTpl('custom');      // a template reelfx picked by itself is not one to ask about
+  if (S.guess && S.tpl && S.tpl.id !== 'custom') selectTpl('custom');      // a template reelfx picked by itself is not one to ask about
   withFx('text', capName(style) + ' captions', () => {
     if (inPreview()) { const t = headTime(); showVid('src'); $('srcVid').currentTime = t; }      // you see the change at once there
     const { g, r } = target || capTarget(); $('capSw').classList.add('on'); S.hookOnly = false;
@@ -119,6 +119,10 @@ function capSet(style, look, target) {                   // look: the whole new 
 function addText(style) {                                // a style: its own colours, and the place and size you had
   const { x, y, size, big } = capNow().look, look = {}; if (big) look.big = big; if (x != null) Object.assign(look, { x, y }); if (size) look.size = size;
   if (style !== capNow().style || capTarget().r) capSet(style, look); else capSet(style, { ...capNow().look });
+}
+function capKept(old, g) {                               // the AI sent this part again: its look stays; in another style, only the place, the size and the big words
+  const near = old.filter(c => c.t0 < g.t1 && c.t1 > g.t0), same = near.find(c => c.style === g.style); if (same) return { cap:same.cap };
+  if (!near[0]) return {}; const { x, y, size, big } = near[0].cap || {}; return { cap:JSON.parse(JSON.stringify({ x, y, size, big })) };
 }
 function capChange(o) { const now = capNow(), look = { ...now.look, ...o }; Object.keys(look).forEach(k => look[k] == null && delete look[k]); capSet(now.style, look); }
 function capCarve(a, b) {                                // a new part takes the words of the ones under it
