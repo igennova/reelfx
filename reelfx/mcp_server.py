@@ -73,7 +73,7 @@ def _sheet(path, width=1400):
 
 
 def _edit_args(video, template, work, words=None, format=None, grade=None, start=None, end=None, captions=True,
-               smart=False, hook=None, card=None, palette=None, captions_style=None, segments=None, cut_silence=False, lang='auto', clean_voice=False, srt=None, save_srt=False):
+               smart=False, hook=None, card=None, palette=None, captions_style=None, segments=None, cut_silence=False, lang='auto', clean_voice=False, srt=None, save_srt=False, captions_look=None):
     T = {t['id']: t for t in _templates()}
     if template not in T:
         raise ValueError(f'unknown template {template!r}; call templates()')
@@ -97,7 +97,7 @@ def _edit_args(video, template, work, words=None, format=None, grade=None, start
         a.append('--save-srt')
     if template == 'custom':
         off = float(start or 0)
-        edits = dict(captions=(captions_style or 'bold') if captions else 'none',
+        edits = dict(captions=(captions_style or 'bold') if captions else 'none', look=captions_look or {},
                      segments=[dict(s, t0=max(float(s['t0']) - off, 0), t1=max(float(s['t1']) - off, 0)) for s in (segments or [])])
         os.makedirs(work, exist_ok=True)
         ef = os.path.join(work, 'edits.json'); json.dump(edits, open(ef, 'w'), indent=1)
@@ -151,6 +151,7 @@ def effects() -> str:
     from . import hooks, maker, shaders
     return json.dumps({
         'caption_styles (captions_style for the whole video, or segment {type:"text", style})': STYLES,
+        'caption_look (captions_look for the whole video, or cap on a text segment)': '{color, accent (spoken or hero word, box), glow: "#rrggbb"; size: 0.5-2; x, y: middle of the caption, 0-1 of the frame; bend: -100..100 for curve}',
         'glow_and_3d (segment type)': {'neon': 'neon outline round the body', 'aura': 'glow behind the person', 'echo': 'ghost trail copies',
                                        'focus': 'background blurs, person sharp', 'bgcolor': 'swap the room for a gradient', 'xray': 'glowing negative in a dark room',
                                        'helix': '3D light ribbons round the person (one 3D type per video)', 'coil': '3D spiral of the spoken words'},
@@ -216,11 +217,11 @@ def analyze(video: str, start: float | None = None, end: float | None = None, la
                       'clean_voice takes room noise out of the voice and evens its loudness; srt is a path to the user\'s own .srt/.vtt captions.')
 def preview(video: str, template: str, words: list[str] | None = None, format: str | None = None, grade: str | None = None,
             start: float | None = None, end: float | None = None, captions: bool = True, smart: bool = False, hook: str | None = None,
-            card: str | None = None, palette: str | None = None, captions_style: str | None = None, segments: list[dict] | None = None,
+            card: str | None = None, palette: str | None = None, captions_style: str | None = None, captions_look: dict | None = None, segments: list[dict] | None = None,
             cut_silence: bool = False, lang: str = 'auto', clean_voice: bool = False, srt: str | None = None) -> list:
     v = _video(video)
     work = os.path.join(HOME, _clip_id(v), template)
-    a = _edit_args(v, template, work, words, format, grade, start, end, captions, smart, hook, card, palette, captions_style, segments, cut_silence, lang, clean_voice, srt)
+    a = _edit_args(v, template, work, words, format, grade, start, end, captions, smart, hook, card, palette, captions_style, segments, cut_silence, lang, clean_voice, srt, captions_look=captions_look)
     _run(a + ['--no-render'])
     sheet = os.path.join(work, 'snapshots', 'contact-sheet.jpg')
     sz_sheet, sz_note = os.path.join(work, 'snapshots', 'safe-zones.jpg'), ''
@@ -242,13 +243,13 @@ def preview(video: str, template: str, words: list[str] | None = None, format: s
 @mcp.tool(description='Render the final MP4 (minutes). Same arguments as preview, and save_srt=True also writes the subtitles as .srt next to it. background=True returns a job id at once; poll job(id).')
 def render(video: str, template: str, output: str | None = None, words: list[str] | None = None, format: str | None = None,
            grade: str | None = None, start: float | None = None, end: float | None = None, captions: bool = True, smart: bool = False,
-           hook: str | None = None, card: str | None = None, palette: str | None = None, captions_style: str | None = None,
+           hook: str | None = None, card: str | None = None, palette: str | None = None, captions_style: str | None = None, captions_look: dict | None = None,
            segments: list[dict] | None = None, cut_silence: bool = False, lang: str = 'auto', clean_voice: bool = False, srt: str | None = None,
            save_srt: bool = False, background: bool = False) -> str:
     v = _video(video)
     work = os.path.join(HOME, _clip_id(v), template)
     out = os.path.abspath(os.path.expanduser(output)) if output else os.path.splitext(v)[0] + f'.{template}.mp4'
-    a = _edit_args(v, template, work, words, format, grade, start, end, captions, smart, hook, card, palette, captions_style, segments, cut_silence, lang, clean_voice, srt, save_srt) + ['-o', out]
+    a = _edit_args(v, template, work, words, format, grade, start, end, captions, smart, hook, card, palette, captions_style, segments, cut_silence, lang, clean_voice, srt, save_srt, captions_look) + ['-o', out]
     if not background:
         _run(a)
         return f'rendered {out}'

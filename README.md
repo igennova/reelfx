@@ -71,6 +71,7 @@ reelfx app
 - **Manual:** pick a template on the left, drag effects from the right onto the timeline, and export. No AI needed.
 - **Live preview:** what you pick plays live in the Preview tab and updates as you change things; Export is the only render.
 - **Hooks:** drag *Appear* onto your video and you burn into your own dark room while your first words land around you in 3D metal. With *Invisible* your voice talks in an empty room before you show up; with *White flash* a white shape of you flashes in the dark. They work in front of any template.
+- **Captions your way:** 23 styles (glow, curve, neon, handwritten ...), your own colours and size, drag them anywhere on the video, and use different ones in different parts.
 - **Subtitles in and out:** save the captions as `.srt` for YouTube or LinkedIn, or drop in your own `.srt` / `.vtt` and every template uses it.
 - **Clean voice:** one switch takes fan noise and hiss out of your voice and evens out its loudness.
 - **Several clips?** Drop them together, put them in order, press **Join clips**, then edit them as one video.
