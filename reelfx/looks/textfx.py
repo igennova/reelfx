@@ -43,6 +43,7 @@ EM = {'studio': .86, 'signature': .5, 'marker': .5, 'bubble': .6, 'typewriter': 
       'big': .52, 'shine': .6, 'solid': .54, 'chrome': .54, 'serif': .56, 'sticker': .62}      # a letter's width in its own size
 GROUP = {'curve': (4, 20), 'zoom': (1, 14), 'story': (6, 30), 'typewriter': (5, 26), 'colorbox': (3, 18), 'boxed': (4, 24)}   # words, chars per caption
 DUO = {'big': 200, 'shine': 165, 'solid': 205, 'chrome': 205, 'serif': 84, 'sticker': 160}          # two sizes: the huge word's
+LINE = {'big': .25, 'shine': .21, 'solid': .19, 'chrome': .19, 'serif': .53, 'sticker': .2}    # a letter's width in the small lines, in the huge word's size
 GROUP.update({s: (5, 28) for s in DUO})
 FONTS = '''      @font-face { font-family:"Unbounded"; src:url("assets/fonts/Unbounded.ttf"); font-weight:200 900; }
       @font-face { font-family:"Lilita"; src:url("assets/fonts/LilitaOne-Regular.ttf"); }
@@ -55,7 +56,7 @@ FONTS = '''      @font-face { font-family:"Unbounded"; src:url("assets/fonts/Unb
 def tidy(look):
     """A look as somebody sent it -> only what is known and in range:
     color, accent, glow: '#rrggbb'; size: 0.5-2 (1 = the style's own); x, y: the middle of the caption, 0-1 of the frame; bend: -100..100, for 'curve';
-    big: the words to make huge in a two-size style (without it, split picks)."""
+    big: the words to make huge in a two-size style (without it, split picks): 'word' in any caption, or 'before word after' in the one where it stands there."""
     look = look if isinstance(look, dict) else {}
     out = {k: look[k].lower() for k in ('color', 'accent', 'glow') if isinstance(look.get(k), str) and re.fullmatch('#[0-9a-fA-F]{6}', look[k])}
     for k, lo, hi in (('size', .5, 2), ('x', .2, .8), ('y', .05, .95), ('bend', -100, 100)):
@@ -63,7 +64,7 @@ def tidy(look):
         if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
             out[k] = round(min(max(v, lo), hi), 3)
     if isinstance(look.get('big'), list):
-        big = [p for p in (plain(w) for w in look['big'][:60] if isinstance(w, str)) if p and len(p) < 40]
+        big = [p for p in (' '.join(plain(x) for x in w.split(' ')) for w in look['big'][-200:] if isinstance(w, str)) if p.strip() and len(p) < 120 and p.count(' ') in (0, 2)]
         if big:
             out['big'] = big
     if ('x' in out) != ('y' in out):
@@ -86,6 +87,9 @@ AFTER = {'k', 'lakh', 'lakhs', 'crore', 'crores', 'percent', 'thousand', 'millio
 def split(words, big=()):
     """Which words of a caption are the huge ones -> (from, to). Yours; else a number with its currency; else the longest word that says something."""
     p = [plain(w) for w in words]
+    for i in range(len(p)):                            # the one you clicked, in this caption
+        if ' '.join([p[i - 1] if i else '', p[i], p[i + 1] if i + 1 < len(p) else '']) in big:
+            return i, i + 1
     for i, w in enumerate(p):
         if w and w in big:
             return i, i + 1
@@ -321,8 +325,10 @@ def render(style, groups, W, H, keys=(), prefix='tx', dur_end=1e9, track=60, sto
         if style in DUO:
             i, z = split([w['w'] for w in g], look.get('big', ()))
             huge = ' '.join(bare(w['w']) for w in g[i:z])
-            fit = min(wide / (len(huge) * EM[style] * base_fs), 1 if style == 'serif' else 1.3)      # a short word grows, a long one shrinks
-            own = f' style="--f:{fit:.3f}"'
+            fit = min(wide / ((len(huge) + .6) * EM[style] * base_fs), 1 if style == 'serif' else 1.3)      # a short word grows, a long one shrinks
+            long = max([len(w['w'].strip()) for w in g[:i] + g[z:]] or [1])
+            small = min(1, 1.8 * fit, wide / (long * LINE[style] * base_fs))      # whole words, and never as big as the huge one
+            own = f' style="--f:{fit:.3f};--g:{small:.3f}"'
             word = lambda w, t: f'<span class="w" data-t="{w["t0"]:.3f}" data-e="{w["t1"]:.3f}" data-w="{_esc(t)}">{_esc(t)}</span>'
             line = lambda cls, ws: f'<div class="{cls}">' + ' '.join(word(w, bare(w['w']) if cls == 'h' else w['w']) for w in ws) + '</div>' if ws else ''
             inner = ' '.join(x for x in (line('s', g[:i]), line('h', g[i:z]), line('s', g[z:])) if x)

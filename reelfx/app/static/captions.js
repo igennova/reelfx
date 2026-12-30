@@ -11,6 +11,7 @@ const CAP = {                 // id: [letters' size, how wide a letter is, words
   story:[70, .62, 6, 30, .70, '#ffffff', '#ffffff', 'Cursor'], typewriter:[50, .6, 5, 26, .72, '#ffffff', '#3df0c6', 'Cursor'], bounce:[66, .8, 4, 24, .70, '#ffffff', '#3df0c6', 'Hero word'],
   slide:[60, .66, 4, 24, .72, '#ffffff', '#ffd400', 'Hero word'], zoom:[150, .8, 1, 14, .60, '#ffffff', '#ffd400', 'Hero word'], outline:[78, .8, 4, 24, .70, '#ffffff', '#ffffff', 'Fill'], glitch:[68, .8, 4, 24, .70, '#ffffff'] };
 const DUO = ['big', 'shine', 'solid', 'chrome', 'serif', 'sticker'];      // two sizes, drawn by duo.css
+const LINE = { big:.25, shine:.21, solid:.19, chrome:.19, serif:.53, sticker:.2 };
 const INKS = ['#ffffff', '#111111', '#ffd400', '#ff7a1a', '#ff2a44', '#ff4f9a', '#a56bff', '#2ec4ff', '#3df0c6', '#b6ff2b'];
 const PLACE_Y = { Top:.2, Middle:.5, Bottom:.72 };
 const capName = (id) => (TEXT.find(t => t[0] === id) || [0, id])[1];
@@ -25,8 +26,9 @@ const SMALL = new Set(`a an the and or but so if of to in on at for from with by
 i im ive you your youre he she we they me my him her his our us them their what when where which who how why not no yes just really very also then than because about into
 will would can could should going like hai hain tha thi the ho hoga ka ki ke ko se me mein main aur ya par pe toh to bhi hi ye yeh wo woh jo kya ek nahi`.split(/\s+/));
 const BEFORE = ['rs', 'inr', 'usd', 'eur', 'top', 'number', 'no'], AFTER = ['k', 'lakh', 'lakhs', 'crore', 'crores', 'percent', 'thousand', 'million', 'billion', 'dollars', 'rupees', 'x'];
+const capHere = (p) => p.map((w, i) => `${p[i - 1] || ''} ${w} ${p[i + 1] || ''}`);      // a word and the ones beside it: the same word in another caption is another one
 function capSplit(words, big = []) {                     // the huge words of a caption -> [from, to]: split() in textfx.py
-  const p = words.map(capPlain), own = p.findIndex(w => w && big.includes(w)); if (own >= 0) return [own, own + 1];
+  const p = words.map(capPlain), here = capHere(p); let own = here.findIndex(w => big.includes(w)); if (own < 0) own = p.findIndex(w => w && big.includes(w)); if (own >= 0) return [own, own + 1];
   let best = -1, at = 0; p.forEach((w, i) => { const n = /\p{Nd}/u.test(w) ? 100 : SMALL.has(w) ? 0 : [...w].length; if (n >= best) { best = n; at = i; } });
   let a = at, z = at + 1; if (best === 100) { if (a && BEFORE.includes(p[a - 1])) a--; if (z < p.length && AFTER.includes(p[z])) z++; } return [a, z];
 }
@@ -54,9 +56,9 @@ function capHtml(style, look, ws, i, id) {               // ws: [{w, said, on, k
   const d = CAP[style], size = look.size || 1, [box, wide] = capBox(style, look), svg = style === 'curve', long = Math.max(...ws.map(w => w.w.trim().length));
   const words = ws.map((w, n) => `<${svg ? 'tspan' : 'span'} class="w ${w.said ? 'said' : ''} ${w.on ? 'on' : ''} ${w.k ? 'k' : ''} c${n % (style === 'pop' ? 4 : 3)}">${esc(w.w.trim())}</${svg ? 'tspan' : 'span'}>`).join(' ');
   let inner = words, fit = '';
-  if (DUO.includes(style)) { const [a, z] = capSplit(ws.map(w => w.w), look.big), f = Math.min(style === 'serif' ? 1 : 1.3, wide / ([...ws.slice(a, z).map(w => capBare(w.w)).join(' ')].length * d[1] * capPx(style) * size));
+  if (DUO.includes(style)) { const [a, z] = capSplit(ws.map(w => w.w), look.big), f = Math.min(style === 'serif' ? 1 : 1.3, wide / (([...ws.slice(a, z).map(w => capBare(w.w)).join(' ')].length + .6) * d[1] * capPx(style) * size));
     const line = (cls, part) => part.length ? `<div class="${cls}">${part.map(w => { const t = esc(cls === 'h' ? capBare(w.w) : w.w.trim()); return `<span class="w ${w.said ? 'said' : ''}" data-w="${t}">${t}</span>`; }).join(' ')}</div>` : '';
-    inner = [line('s', ws.slice(0, a)), line('h', ws.slice(a, z)), line('s', ws.slice(z))].filter(Boolean).join(' '); fit = `font-size:calc(${id.startsWith('arc_') ? d[0] : capPx(style)} * var(--k));` + `--f:${f};`; }
+    inner = [line('s', ws.slice(0, a)), line('h', ws.slice(a, z)), line('s', ws.slice(z))].filter(Boolean).join(' '); fit = `font-size:calc(${id.startsWith('arc_') ? d[0] : capPx(style)} * var(--k));` + `--f:${f};--g:${Math.min(1, 1.8 * f, wide / (Math.max(1, ...[...ws.slice(0, a), ...ws.slice(z)].map(w => w.w.trim().length)) * LINE[style] * capPx(style) * size))};`; }
   else if (svg) { const [path, tall, fs] = capArc(ws.map(w => w.w.trim()).join(' '), d[0] * size, wide, look.bend ?? 45);
     inner = `<svg viewBox="0 0 ${wide} ${tall}" style="width:calc(${wide} * var(--k1));height:calc(${tall} * var(--k1))"><path id="${id}" d="${path}" fill="none"/><text style="font-size:${fs}px;stroke-width:${Math.max(2, fs * .07)}px"><textPath href="#${id}" startOffset="50%">${words}</textPath></text></svg>`; }
   else { const f = wide / (long * d[1] * d[0] * size); if (Object.keys(look).length && f < 1) fit = `font-size:calc(${d[0] * f} * var(--k));`; }
@@ -77,7 +79,7 @@ function capGroups() {                                   // the words, a caption
     if (g.length) capG.push({ n, ws:g }); }
   capG.sort((a, b) => a.ws[0].t0 - b.ws[0].t0); capKey = key; return capG;
 }
-let capHtmlNow = '', capAt = -1;
+let capHtmlNow = '', capAt = -1, capOn = null;
 function drawLive() {
   const live = $('live'); if (!live || !S.project) return;
   const showCaps = $('capSw').classList.contains('on') && S.timed.length && (!S.tpl || S.tpl.id === 'custom');
@@ -91,7 +93,7 @@ function drawLive() {
     if (i < 0 && capOpen() && $('srcVid').paused && G.length) i = G.reduce((m, g, j) => Math.abs(g.ws[0].t0 - t) < Math.abs(G[m].ws[0].t0 - t) ? j : m, 0);
     const g = G[i], seg = g && g.n >= 0 ? S.segs[g.n] : null, st = g && (seg ? seg.style : S.baseCap);
     if (g && st !== 'none' && CAP[st]) { const at = Math.max(t, g.ws[0].t0 + .01), keys = new Set(S.words);
-      live.dataset.n = g.n; if (capAt !== i) { capAt = i; capBig(); }
+      live.dataset.n = g.n; if (capOn !== g) { capOn = g; capAt = i; capBig(); }
       html = capHtml(st, (seg ? seg.cap : S.capLook) || {}, g.ws.map(w => ({ w:w.w, said:w.t0 <= at, on:w.t0 <= at && at < w.t1 + .05, k:keys.has(norm(w.w)) })), i, 'livearc'); }
   }
   if (html !== capHtmlNow) { live.innerHTML = html; capHtmlNow = html; }
@@ -121,8 +123,12 @@ function addText(style) {                                // a style: its own col
   if (style !== capNow().style || capTarget().r) capSet(style, look); else capSet(style, { ...capNow().look });
 }
 function capKept(old, g) {                               // the AI sent this part again: its look stays; in another style, only the place, the size and the big words
-  const near = old.filter(c => c.t0 < g.t1 && c.t1 > g.t0), same = near.find(c => c.style === g.style); if (same) return { cap:same.cap };
+  const over = (c) => Math.min(c.t1, g.t1) - Math.max(c.t0, g.t0), near = old.filter(c => over(c) > 0).sort((a, b) => over(b) - over(a)), same = near.find(c => c.style === g.style); if (same) return { cap:same.cap };
   if (!near[0]) return {}; const { x, y, size, big } = near[0].cap || {}; return { cap:JSON.parse(JSON.stringify({ x, y, size, big })) };
+}
+function capAsked(was, now) {                            // what the AI changed in the look of the whole video goes to the parts too: "make the captions green" is all of them
+  const o = ['color', 'accent', 'glow', 'size', 'x', 'y'].filter(k => was[k] !== now[k]); if (!o.length) return;
+  for (const g of capParts()) { g.cap = { ...g.cap }; for (const k of o) if (now[k] == null) delete g.cap[k]; else g.cap[k] = now[k]; }
 }
 function capChange(o) { const now = capNow(), look = { ...now.look, ...o }; Object.keys(look).forEach(k => look[k] == null && delete look[k]); capSet(now.style, look); }
 function capCarve(a, b) {                                // a new part takes the words of the ones under it
@@ -139,8 +145,8 @@ function capBig() {                                      // two sizes: the words
   $('capBig').innerHTML = ws.map((w, i) => `<button class="${i >= a && i < z ? 'on' : ''}" aria-pressed="${i >= a && i < z}" onclick="capPick(${i})">${esc(capBare(w))}</button>`).join('');
 }
 function capPick(i) {
-  const g = capG[capAt], seg = g.n >= 0 ? S.segs[g.n] : null, look = { ...((seg ? seg.cap : S.capLook) || {}) }, mine = g.ws.map(w => capPlain(w.w));
-  look.big = [...(look.big || []).filter(w => !mine.includes(w)), mine[i]].slice(-60); snap(); if (seg) seg.cap = look; else S.capLook = look; drawTl(); capBig();
+  const g = capG[capAt], seg = g.n >= 0 ? S.segs[g.n] : null, look = { ...((seg ? seg.cap : S.capLook) || {}) }, mine = capHere(g.ws.map(w => capPlain(w.w)));
+  look.big = [...(look.big || []).filter(w => !mine.includes(w)), mine[i]].slice(-200); snap(); if (seg) seg.cap = look; else S.capLook = look; drawTl(); capBig();
 }
 const FIRST = 9;
 function renderCap() {

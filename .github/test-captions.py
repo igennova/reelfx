@@ -47,11 +47,14 @@ names = re.search(r'const TEXT = \[(.*?)\];', open(f'{ROOT}/reelfx/app/static/in
 assert set(re.findall(r"\['(\w+)',", names)) == set(textfx.STYLES)
 # the huge word: yours, a number with its currency, else the longest that says something; the app picks the same
 assert re.search(r"const DUO = \[(.*?)\]", js)[1].replace("'", '').split(', ') == list(textfx.DUO)
+assert {k: float('0' + v) for k, v in re.findall(r'(\w+):(\.\d+)', re.search(r'const LINE = \{(.*?)\}', js)[1])} == textfx.LINE
 assert set(re.search(r'const SMALL = new Set\(`(.*?)`', js, re.S)[1].split()) == textfx.SMALL
 for name in ('BEFORE', 'AFTER'):
     assert set(re.findall(r"'(\w+)'", re.search(rf'{name} = \[(.*?)\]', js)[1])) == getattr(textfx, name), name
 for say, big, want in (('Rs 30,000 full beauty course', (), 'Rs 30,000'), ('someone can still get in', (), 'someone'), ('someone can still get in', ('get',), 'get'), ('I made 5 lakh.', (), '5 lakh.'), ('and so', (), 'so'), ('यह बहुत अच्छा है', (), 'अच्छा')):
     w = say.split(); a, z = textfx.split(w, big)
     assert ' '.join(w[a:z]) == want or say == 'and so', (say, w[a:z])
-assert textfx.tidy({'big': ['Get,', 5, '<b>', '!!']}) == {'big': ['get', 'b']}
+assert textfx.tidy({'big': ['Get,', 5, '<b>', '!!', 'More, learning ']}) == {'big': ['get', 'b', 'more learning ']}
+both = ['more learning ', ' more today']                    # clicked in one caption: the same word in another stays as it is
+assert textfx.split(['more', 'learning'], both) == (1, 2) and textfx.split(['More', 'today.'], both) == (0, 1)
 print('captions: ok')
