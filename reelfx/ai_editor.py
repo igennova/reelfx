@@ -28,7 +28,7 @@ PROVIDERS = {   # id -> (name, default model, needs a key)
     'gemini': ('Google Gemini', 'gemini-flash-latest', True),
     'openrouter': ('OpenRouter', 'openrouter/auto', True),
 }
-TEXT_STYLES = ['bold', 'cinema', 'creator', 'studio', 'signature', 'story', 'boxed', 'highlight', 'pop', 'bounce', 'plain', 'glow', 'curve', 'marker', 'bubble', 'neon', 'gradient', 'typewriter']
+TEXT_STYLES = ['big', 'shine', 'solid', 'chrome', 'serif', 'sticker', 'bold', 'cinema', 'creator', 'studio', 'signature', 'story', 'boxed', 'highlight', 'pop', 'bounce', 'plain', 'glow', 'curve', 'marker', 'bubble', 'neon', 'gradient', 'typewriter']
 OVERLAYS = ['light leak', 'speed lines']
 EFFECTS = ['hook', 'text', 'title', 'glitch', 'flash', 'confetti', 'brush', 'blocks', 'cards', 'overlay', 'zoom', 'shake', 'bw', 'focus', 'bgcolor', 'outline', 'halftone', 'thermal', 'silver', 'paper', 'galaxy']
 

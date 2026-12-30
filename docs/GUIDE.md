@@ -74,7 +74,7 @@ They are loud: 2 to 3 seconds on a hook or a strong word works best (20 seconds 
 
 **Sounds and VFX tabs:** browse your own sound and overlay library (every folder you added with `reelfx library add`), listen or watch, then click to add one at the playhead or drag it onto the timeline.
 
-**Captions tab:** 23 styles (plain, glow, curve, handwritten, bubble, neon, gradient ...). Click one and it's on your video at once. Then:
+**Captions tab:** 29 styles. The first six (Big word, Big glow, 3D, Chrome, Editorial, Sticker) are in two sizes: one huge word per caption with small lines round it. reelfx picks the number or the strongest word; click another under **Big word in this caption**. Click a style and it's on your video at once. Then:
 - **Drag the caption on the video** to put it where you like, or press Top, Middle or Bottom. On 9:16 the app's own buttons show while you drag, so you stay clear of them.
 - Pick the **colours** (text, spoken word, glow), the **size**, and for Curve how much it bends.
 - **Different captions in one video:** drag a style onto the timeline, drag across the timeline first, or click one caption there. That part gets its own style, colours and place; the rest stays.

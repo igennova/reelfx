@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>reelfx</title>
+<link rel="stylesheet" href="/static/duo.css">
 <style>
   :root {
     color-scheme:dark; --bg:#0b0b0c; --surface:#141416; --raised:#ffffff0d; --hover:#ffffff17; --line:#ffffff14; --line2:#ffffff26; --field:#0000004d;
@@ -257,6 +258,7 @@
   @font-face { font-family:"JBMono"; src:url("/fonts/JetBrainsMono.ttf"); font-weight:100 800; }
   @font-face { font-family:"Lilita"; src:url("/fonts/LilitaOne-Regular.ttf"); }
   @font-face { font-family:"CaveatBrush"; src:url("/fonts/CaveatBrush-Regular.ttf"); }
+  @font-face { font-family:"InterTight"; src:url("/fonts/InterTight-700.woff2"); }
   @font-face { font-family:"Playfair"; src:url("/fonts/PlayfairDisplay-Italic.ttf"); font-style:italic; font-weight:400 900; }
   .frame { position:relative; height:100%; max-width:100%; border-radius:12px; overflow:hidden; background:#000; box-shadow:0 20px 60px #000a, 0 0 0 1px var(--line); container-type:size; }
   .frame video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:0; box-shadow:none; max-height:none; }
@@ -274,6 +276,7 @@
   .sz span { position:absolute; left:6px; top:4px; font:600 10px/1.2 Inter, sans-serif; color:#fff; text-shadow:0 1px 3px #000; }
   .lc { position:absolute; text-align:center; line-height:1.1; user-select:none; -webkit-user-select:none; } .lc .in { pointer-events:auto; cursor:grab; touch-action:none; }
   .lc .w { display:inline-block; margin:0 .12em; transition:color .08s, background .08s, opacity .08s, transform .12s; }
+  .lc.duo .w { opacity:0; } .lc.duo .w.said { opacity:1; } .lc.duo .h .w { transform:scale(1.5); } .lc.duo .h .w.said { transform:none; transition:transform .24s cubic-bezier(.3,1.5,.5,1), opacity .08s; }
   .lc.plain { font:700 calc(54 * var(--k))/1.2 Montserrat; color:var(--c); text-shadow:0 2px 5px #0009,0 4px 20px #0008; }
   .lc.glow { font:800 calc(66 * var(--k))/1.15 Montserrat; color:var(--c); } .lc.glow .w { opacity:.45; text-shadow:0 0 .06em var(--a),0 0 .22em var(--a),0 0 .5em var(--a),0 0 1em var(--a); } .lc.glow .w.said { opacity:1; }
   .lc.curve { font:900 calc(74 * var(--k)) Montserrat; text-transform:uppercase; } .lc.curve svg { display:block; overflow:visible; margin:0 auto; } .lc.curve text { fill:var(--c); stroke:#000; paint-order:stroke fill; stroke-linejoin:round; text-anchor:middle; } .lc.curve .w.on { fill:var(--a); }
@@ -665,6 +668,7 @@
         <button class="btn ghost sm" id="capMoreBtn" onclick="S.capMore=true;renderCap()" style="width:100%;justify-content:center;margin-top:8px">More styles</button>
         <div id="capOpts">
           <div class="label">Place</div><div class="seg" id="capPlace" role="group" aria-label="Place"></div><div class="muted" style="margin-top:6px">Or drag the caption on the video.</div>
+          <div id="capBigBox" style="display:none"><div class="label">Big word in this caption</div><div class="seg" id="capBig" role="group" aria-label="Big word" style="flex-wrap:wrap"></div></div>
           <div id="capCols"></div>
           <div class="label">Size</div><div class="capr"><input type="range" id="capSize" min="0.5" max="2" step="0.05" aria-label="Size"><output id="capSizeO"></output></div>
           <div id="capBendBox"><div class="label">Curve</div><div class="capr"><input type="range" id="capBend" min="-100" max="100" step="5" aria-label="Curve" title="Left: a smile. Right: an arch"></div></div>
@@ -737,7 +741,7 @@
 const $ = (id) => document.getElementById(id);
 const S = { project:null, templates:[], tpl:null, format:'9:16', words:[], job:null, analyzed:false, claude:false, cat:'all', sel:null, segs:[], baseCap:'bold', timed:[], pics:[], cards:[] };
 const CATS = [['all','All'],['captions','Captions'],['cinematic','Cinematic'],['viral','Viral'],['party','Party'],['story','Story']];
-const TEXT = [['bold','Bold karaoke','yellow word'],['cinema','Cinema','film subtitles'],['creator','Creator','outline + white box'],['studio','Studio','clean wide'],
+const TEXT = [['big','Big word',''],['shine','Big glow',''],['solid','3D',''],['chrome','Chrome',''],['serif','Editorial',''],['sticker','Sticker',''],['bold','Bold karaoke','yellow word'],['cinema','Cinema','film subtitles'],['creator','Creator','outline + white box'],['studio','Studio','clean wide'],
   ['signature','Signature','Anton + red'],['story','Story','typed + cursor'],['boxed','Boxed','black box'],['highlight','Highlight','moving pill'],
   ['pop','Pop pills','colour pills'],['bounce','Bounce','words drop in'],['plain','Plain',''],['glow','Glow',''],['curve','Curve',''],['marker','Marker',''],['bubble','Bubble',''],['gradient','Gradient',''],
   ['neon','Neon',''],['colorbox','Colour box',''],['typewriter','Typewriter',''],['slide','Slide in',''],['zoom','Zoom',''],['outline','Outline',''],['glitch','Glitch text','']];

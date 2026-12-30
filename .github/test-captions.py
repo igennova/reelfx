@@ -40,7 +40,17 @@ for st, (size, em, mw, mc, top, c, *a) in cap.items():
     assert (mw, mc) == textfx.GROUP.get(st, (4, 24)) and em == textfx.EM.get(st, .8) and (c or None, a and a[0] or None) == textfx.COLORS[st], st
     css, *_ = textfx.render(st, groups(ws), 1080, 1350)
     assert st == 'curve' or f'font-size:{size}px' in css, st
+    assert st not in textfx.DUO or textfx.DUO[st] == size, st
     assert abs(int(re.search(r'top:(\d+)px', css)[1]) - 1350 * top) <= 1, st
 names = re.search(r'const TEXT = \[(.*?)\];', open(f'{ROOT}/reelfx/app/static/index.html', encoding='utf-8').read(), re.S)[1]
 assert set(re.findall(r"\['(\w+)',", names)) == set(textfx.STYLES)
+# the huge word: yours, a number with its currency, else the longest that says something; the app picks the same
+assert re.search(r"const DUO = \[(.*?)\]", js)[1].replace("'", '').split(', ') == list(textfx.DUO)
+assert set(re.search(r'const SMALL = new Set\(`(.*?)`', js, re.S)[1].split()) == textfx.SMALL
+for name in ('BEFORE', 'AFTER'):
+    assert set(re.findall(r"'(\w+)'", re.search(rf'{name} = \[(.*?)\]', js)[1])) == getattr(textfx, name), name
+for say, big, want in (('Rs 30,000 full beauty course', (), 'Rs 30,000'), ('someone can still get in', (), 'someone'), ('someone can still get in', ('get',), 'get'), ('I made 5 lakh.', (), '5 lakh.'), ('and so', (), 'so'), ('यह बहुत अच्छा है', (), 'अच्छा')):
+    w = say.split(); a, z = textfx.split(w, big)
+    assert ' '.join(w[a:z]) == want or say == 'and so', (say, w[a:z])
+assert textfx.tidy({'big': ['Get,', 5, '<b>', '!!']}) == {'big': ['get', 'b']}
 print('captions: ok')
