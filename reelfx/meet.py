@@ -144,8 +144,8 @@ def cut(photo, im, tmp):
     eye = y + n * .41; chin = min(eye + w * .9, H - 1); t = np.linspace(0, np.pi, 25)
     hair = a[:int(eye), max(int(mid - w * 1.5), 0):int(mid + w * 1.5)] > .5
     beside = [b for b in (a[int(eye - n * .25):int(eye), :max(int(mid - w * 1.05), 0)], a[int(eye - n * .25):int(eye), int(mid + w * 1.05):]) if b.shape[1] > 4]
-    if (chin - np.where(hair.any(1))[0].min(initial=int(eye))) > w * 2.35 or (a[:int(eye)] > .5).sum(1).max(initial=0) > w * 2.5 or any(b.mean() > .5 for b in beside):
-        return None                                                         # far too tall or wide for a head: it took the wall for you
+    if (chin - np.where(hair.any(1))[0].min(initial=int(eye))) > w * 2.35 or (a[:int(eye)] > .5).sum(1).max(initial=0) > w * 2.5 or any(b.mean() > .5 for b in beside) or a[:int(eye)].mean() > .92:
+        return None                                                         # far too tall or wide for a head, or no background left above the eyes: it took the wall for you
     return out, np.c_[mid - w / 2 * np.sign(np.cos(t)) * np.abs(np.cos(t)) ** .9, eye + (chin - eye) * np.sin(t) ** .9] / [W, H]
 
 

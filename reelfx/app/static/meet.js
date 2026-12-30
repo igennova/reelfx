@@ -32,6 +32,7 @@
     <div class="mt-draw" id="mtDraw"><p>Draw one line all the way round your head and hair.</p><canvas id="mtCv"></canvas><div class="mt-act"><button class="btn" id="mtNo">Cancel</button></div></div><input type="file" id="mtFile" accept="image/*,.heic,.heif" multiple hidden>`;
   document.body.append(el);
   const note = (t, bad, preview) => { M.oops = !!preview; $('mtSay').textContent = t || ''; $('mtSay').classList.toggle('bad', !!bad); };
+  const cutting = 'Cutting it out…', cutDone = () => { if ($('mtSay').textContent === cutting) note(''); };      // (not a newer message)
   const file = f => `/files/${M.id}/${f}`, got = r => { M.id = r.id; localStorage.setItem('reelfx-meet', M.id); if (r.state) M.st = r.state; };
   const start = () => ({ name: '', who: 'they', role: 'creator', made: '', seed: Math.floor(Math.random() * 9000), music: 'tune', sounds: true, from: 0, wear: { top: 'hoodie', color: '#e2574c', bottom: 'trousers', legs: '#46648f' } });
   const opts = (l, v) => l.map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${n}</option>`).join('');
@@ -121,7 +122,7 @@
       const paint = () => { g.drawImage(im, 0, 0, c.width, c.height); if (!line) return; g.beginPath(); line.forEach(([x, y], n) => g[n ? 'lineTo' : 'moveTo'](x * c.width, y * c.height)); g.lineWidth = 5 * d; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.stroke(); };
       const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
       c.onpointerdown = e => { c.setPointerCapture(e.pointerId); line = [at(e)]; paint(); }; c.onpointermove = e => { if (line) { line.push(at(e)); paint(); } };
-      c.onpointerup = async () => { const pts = line; line = null; if (!pts || pts.length < 8) return; try { note('Cutting it out…'); got(await api('/api/meet/trace', { id: M.id, i, points: pts })); drawPics(); note(''); soon(0); shut(); } catch (x) { $('mtDraw').querySelector('p').textContent = x.message; paint(); note(''); } };
+      c.onpointerup = async () => { const pts = line; line = null; if (!pts || pts.length < 8) return; try { note(cutting); got(await api('/api/meet/trace', { id: M.id, i, points: pts })); drawPics(); cutDone(); soon(0); shut(); } catch (x) { $('mtDraw').querySelector('p').textContent = x.message; paint(); cutDone(); } };
       paint(); $('mtDraw').querySelector('p').textContent = 'Draw one line all the way round your head and hair.'; $('mtDraw').classList.add('open');
     };
     im.onerror = shut; im.src = file(M.st.faces[i].photo);

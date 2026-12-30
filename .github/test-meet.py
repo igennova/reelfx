@@ -40,6 +40,8 @@ with tempfile.TemporaryDirectory() as d:
         return meet.head(still, os.path.join(d, 'h.png'), d)
     real = meet.npx_hf; good = made(False); assert good and .4 < good['chin'][0] < .6 and good['chin'][1] > .9 and 1.2 < good['size'][1] / good['size'][0] < 2, good
     assert made(yy >= 0) is None, 'the whole photo is not a head'
+    seen_face = meet.face; meet.face = lambda im: (75., 50., 250.); close = os.path.join(d, 'close.png'); meet.save(np.full((400, 400, 4), 255.), close)      # a face that fills the photo
+    meet.npx_hf = lambda *q, **k: meet.save(np.full((400, 400, 4), 255.), q[q.index('-o') + 1]); assert meet.head(close, os.path.join(d, 'h.png'), d) is None, 'a close-up with its background is not a head'; meet.face = seen_face
     meet.npx_hf = lambda *q, **k: (_ for _ in ()).throw(OSError('offline')); assert meet.head(still, os.path.join(d, 'h.png'), d) is None; meet.npx_hf = real
     for wrong in (lambda: meet.add(p, 'faces', 'me.txt', data), lambda: meet.trace(p, 0, [[0, 0], [.5, 0], [1, 0], [1, .5], [1, 1], [.5, 1], [0, 1], [0, .5]]), lambda: meet.trace(p, 0, [[.2, .2], [.5, .2], [.8, .2], [.8, .5], [.8, .8], [.5, .8], [.2, .8], [.2, .5]]), lambda: meet.add(p, 'faces', 'me.jpg', b'no'), lambda: meet.trace(p, 0, ring[:3]), lambda: meet.trace(p, 9, ring), lambda: meet.add(p, '../x', 'a.png', data)):
         try:
