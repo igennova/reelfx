@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>reelfx</title>
+<link rel="stylesheet" href="/static/duo.css">
 <style>
   :root {
     color-scheme:dark; --bg:#0b0b0c; --surface:#141416; --raised:#ffffff0d; --hover:#ffffff17; --line:#ffffff14; --line2:#ffffff26; --field:#0000004d;
@@ -255,11 +256,14 @@
   @font-face { font-family:"Montserrat"; src:url("/fonts/Montserrat.ttf"); font-weight:100 900; }
   @font-face { font-family:"Unbounded"; src:url("/fonts/Unbounded.ttf"); font-weight:200 900; }
   @font-face { font-family:"JBMono"; src:url("/fonts/JetBrainsMono.ttf"); font-weight:100 800; }
+  @font-face { font-family:"Lilita"; src:url("/fonts/LilitaOne-Regular.ttf"); }
+  @font-face { font-family:"CaveatBrush"; src:url("/fonts/CaveatBrush-Regular.ttf"); }
+  @font-face { font-family:"InterTight"; src:url("/fonts/InterTight-700.woff2"); }
   @font-face { font-family:"Playfair"; src:url("/fonts/PlayfairDisplay-Italic.ttf"); font-style:italic; font-weight:400 900; }
   .frame { position:relative; height:100%; max-width:100%; border-radius:12px; overflow:hidden; background:#000; box-shadow:0 20px 60px #000a, 0 0 0 1px var(--line); container-type:size; }
   .frame video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:0; box-shadow:none; max-height:none; }
   .frame.fit video { object-fit:contain; }
-  .live { position:absolute; inset:0; pointer-events:none; --k:calc(100cqw / 1080); }
+  .live { position:absolute; inset:0; pointer-events:none; --k1:calc(100cqmin / 1080); --k:var(--k1); }
   .sz { position:absolute; inset:0; pointer-events:none; display:none; z-index:6; }
   .ovl { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; z-index:2; mix-blend-mode:screen; }
   .ovl.alpha { mix-blend-mode:normal; }
@@ -270,33 +274,45 @@
   .sz i { position:absolute; background:#ff3b3b3d; outline:1px dashed #ff6b6b99; outline-offset:-1px; }
   .sz i.am { background:#ffd23b26; outline-color:#ffd23b88; }
   .sz span { position:absolute; left:6px; top:4px; font:600 10px/1.2 Inter, sans-serif; color:#fff; text-shadow:0 1px 3px #000; }
-  .lc { position:absolute; left:6%; right:6%; text-align:center; line-height:1.1; }
+  .lc { position:absolute; text-align:center; line-height:1.1; user-select:none; -webkit-user-select:none; } .lc .in { pointer-events:auto; cursor:grab; touch-action:none; }
   .lc .w { display:inline-block; margin:0 .12em; transition:color .08s, background .08s, opacity .08s, transform .12s; }
-  .lc.bold { font:900 calc(74 * var(--k)) Montserrat; text-transform:uppercase; color:#fff; -webkit-text-stroke:calc(5 * var(--k)) #000; paint-order:stroke fill; }
-  .lc.bold .w.on { color:#FFD400; transform:scale(1.08); }
-  .lc.cinema { font:500 calc(44 * var(--k)) Montserrat; color:#fff; text-shadow:0 2px 10px #000b; } .lc.cinema .w { opacity:.38; } .lc.cinema .w.said { opacity:1; }
-  .lc.creator { font:900 calc(60 * var(--k)) Montserrat; text-transform:uppercase; color:#fff; -webkit-text-stroke:calc(3 * var(--k)) #000e; paint-order:stroke fill; }
-  .lc.creator .w { opacity:0; } .lc.creator .w.said { opacity:1; } .lc.creator .w.k { color:#0d0d0d; -webkit-text-stroke:0; background:#fff; padding:0 .14em; border-radius:.12em; font-size:1.2em; }
-  .lc.studio { font:500 calc(44 * var(--k)) Unbounded; color:#ffffff60; text-shadow:0 2px 12px #0008; } .lc.studio .w.said { color:#fff; }
-  .lc.signature { font:400 calc(78 * var(--k)) Anton; text-transform:uppercase; color:#f7f4ef; text-shadow:0 4px 0 #0008; } .lc.signature .w { opacity:0; } .lc.signature .w.said { opacity:1; } .lc.signature .w.k { color:#ff2a44; }
-  .lc.story { font:800 calc(70 * var(--k)) Montserrat; text-transform:lowercase; text-align:left; color:#fff; letter-spacing:-.02em; } .lc.story .w { display:none; } .lc.story .w.said { display:inline; }
-  .lc.story:after { content:""; display:inline-block; width:calc(8 * var(--k)); height:1em; background:#fff; vertical-align:-.12em; margin-left:.06em; }
-  .lc.neon { font:italic 900 calc(76 * var(--k)) Montserrat; text-transform:uppercase; color:#fff; } .lc.neon .w { opacity:0; } .lc.neon .w.said { opacity:1; }
-  .lc.neon .w.c0 { text-shadow:0 0 8px #fff,0 0 22px #ff2bd6,0 0 46px #ff2bd6; } .lc.neon .w.c1 { text-shadow:0 0 8px #fff,0 0 22px #2be8ff,0 0 46px #2be8ff; } .lc.neon .w.c2 { text-shadow:0 0 8px #fff,0 0 22px #b6ff2b,0 0 46px #b6ff2b; }
+  .lc.duo .w { opacity:0; } .lc.duo .w.said { opacity:1; } .lc.duo .h .w { transform:scale(1.5); } .lc.duo .h .w.said { transform:none; transition:transform .24s cubic-bezier(.3,1.5,.5,1), opacity .08s; }
+  .lc.plain { font:700 calc(54 * var(--k))/1.2 Montserrat; color:var(--c); text-shadow:0 2px 5px #0009,0 4px 20px #0008; }
+  .lc.glow { font:800 calc(66 * var(--k))/1.15 Montserrat; color:var(--c); } .lc.glow .w { opacity:.45; text-shadow:0 0 .06em var(--a),0 0 .22em var(--a),0 0 .5em var(--a),0 0 1em var(--a); } .lc.glow .w.said { opacity:1; }
+  .lc.curve { font:900 calc(74 * var(--k)) Montserrat; text-transform:uppercase; } .lc.curve svg { display:block; overflow:visible; margin:0 auto; } .lc.curve text { fill:var(--c); stroke:#000; paint-order:stroke fill; stroke-linejoin:round; text-anchor:middle; } .lc.curve .w.on { fill:var(--a); }
+  .lc.marker { font:400 calc(92 * var(--k))/1 CaveatBrush; color:var(--c); text-shadow:0 3px 4px #0008,0 6px 24px #0009; } .lc.marker .w { opacity:0; } .lc.marker .w.said { opacity:1; transform:rotate(-1.5deg); } .lc.marker .w.k { color:var(--a); }
+  .lc.bubble { font:400 calc(84 * var(--k))/1.08 Lilita; color:var(--c); -webkit-text-stroke:calc(13 * var(--k)) var(--a); paint-order:stroke fill; text-shadow:0 calc(9 * var(--k)) 0 #0006; } .lc.bubble .w { opacity:0; transform:scale(.3); } .lc.bubble .w.said { opacity:1; transform:none; transition:transform .3s cubic-bezier(.3,1.8,.5,1), opacity .1s; }
+  .lc.bold { font:900 calc(74 * var(--k)) Montserrat; text-transform:uppercase; color:var(--c); -webkit-text-stroke:calc(5 * var(--k)) #000; paint-order:stroke fill; }
+  .lc.bold .w.on { color:var(--a); transform:scale(1.08); }
+  .lc.cinema { font:500 calc(44 * var(--k)) Montserrat; color:var(--c); text-shadow:0 2px 10px #000b; } .lc.cinema .w { opacity:.38; } .lc.cinema .w.said { opacity:1; }
+  .lc.creator { font:900 calc(60 * var(--k)) Montserrat; text-transform:uppercase; color:var(--c); -webkit-text-stroke:calc(3 * var(--k)) #000e; paint-order:stroke fill; }
+  .lc.creator .w { opacity:0; } .lc.creator .w.said { opacity:1; } .lc.creator .w.k { color:var(--ia); -webkit-text-stroke:0; background:var(--a); padding:0 .14em; border-radius:.12em; font-size:1.2em; }
+  .lc.studio { font:500 calc(44 * var(--k)) Unbounded; color:color-mix(in srgb, var(--c) 38%, transparent); text-shadow:0 2px 12px #0008; } .lc.studio .w.said { color:var(--c); }
+  .lc.signature { font:400 calc(78 * var(--k)) Anton; text-transform:uppercase; color:var(--c); text-shadow:0 4px 0 #0008; } .lc.signature .w { opacity:0; } .lc.signature .w.said { opacity:1; } .lc.signature .w.k { color:var(--a); }
+  .lc.story { font:800 calc(70 * var(--k)) Montserrat; text-transform:lowercase; text-align:left; color:var(--c); letter-spacing:-.02em; } .lc.story .w { display:none; } .lc.story .w.said { display:inline; }
+  .lc.story .in:after { content:""; display:inline-block; width:calc(8 * var(--k)); height:1em; background:var(--a); vertical-align:-.12em; margin-left:.06em; }
+  .lc.neon { font:italic 900 calc(76 * var(--k)) Montserrat; text-transform:uppercase; color:var(--c); } .lc.neon .w { opacity:0; } .lc.neon .w.said { opacity:1; }
+  .lc.neon .w.c0 { text-shadow:0 0 8px #fff,0 0 .3em var(--a,#ff2bd6),0 0 .6em var(--a,#ff2bd6); } .lc.neon .w.c1 { text-shadow:0 0 8px #fff,0 0 .3em var(--a,#2be8ff),0 0 .6em var(--a,#2be8ff); } .lc.neon .w.c2 { text-shadow:0 0 8px #fff,0 0 .3em var(--a,#b6ff2b),0 0 .6em var(--a,#b6ff2b); }
   .lc.pop { font:900 calc(62 * var(--k)) Montserrat; text-transform:uppercase; color:#111; line-height:1.4; } .lc.pop .w { opacity:0; padding:.02em .28em; border-radius:.3em; } .lc.pop .w.said { opacity:1; }
-  .lc.pop .w.c0 { background:#ffd400; } .lc.pop .w.c1 { background:#ff5ec8; color:#fff; } .lc.pop .w.c2 { background:#3df0c6; } .lc.pop .w.c3 { background:#fff; }
-  .lc.boxed { font:800 calc(52 * var(--k)) Montserrat; color:#fff; } .lc.boxed span.ln { background:#0b0b0d; padding:.12em .42em; border-radius:.22em; box-decoration-break:clone; -webkit-box-decoration-break:clone; line-height:1.5; } .lc.boxed .w { opacity:.55; margin:0 .06em; } .lc.boxed .w.on { color:#FFD400; opacity:1; } .lc.boxed .w.said { opacity:1; }
-  .lc.highlight { font:900 calc(64 * var(--k)) Montserrat; text-transform:uppercase; color:#fff; text-shadow:0 4px 18px #0009; } .lc.highlight .w { padding:0 .16em; border-radius:.18em; } .lc.highlight .w.on { background:#7c5cff; }
-  .lc.zoom { font:900 calc(150 * var(--k)) Montserrat; text-transform:uppercase; color:#fff; text-shadow:0 10px 40px #0009; } .lc.zoom .w.k { color:#FFD400; }
-  .lc.bounce { font:900 calc(66 * var(--k)) Montserrat; text-transform:uppercase; color:#fff; -webkit-text-stroke:calc(3 * var(--k)) #000; paint-order:stroke fill; } .lc.bounce .w { opacity:0; transform:translateY(-.6em); } .lc.bounce .w.said { opacity:1; transform:none; transition:transform .35s cubic-bezier(.3,1.8,.5,1), opacity .1s; } .lc.bounce .w.k { color:#3df0c6; }
+  .lc.pop .w.c0 { background:var(--a,#ffd400); } .lc.pop .w.c1 { background:var(--a,#ff5ec8); color:#fff; } .lc.pop .w.c2 { background:var(--a,#3df0c6); } .lc.pop .w.c3 { background:var(--a,#fff); } .lc.pop.one .w { color:var(--ia); } .lc.pop.ink .w { color:var(--c); }
+  .lc.boxed { font:800 calc(52 * var(--k)) Montserrat; color:var(--c); } .lc.boxed span.ln { background:#0b0b0d; padding:.12em .42em; border-radius:.22em; box-decoration-break:clone; -webkit-box-decoration-break:clone; line-height:1.5; } .lc.boxed .w { opacity:.55; margin:0 .06em; } .lc.boxed .w.on { color:var(--a); opacity:1; } .lc.boxed .w.said { opacity:1; }
+  .lc.highlight { font:900 calc(64 * var(--k)) Montserrat; text-transform:uppercase; color:var(--c); text-shadow:0 4px 18px #0009; } .lc.highlight .w { padding:0 .16em; border-radius:.18em; } .lc.highlight .w.on { background:var(--a); }
+  .lc.zoom { font:900 calc(150 * var(--k)) Montserrat; text-transform:uppercase; color:var(--c); text-shadow:0 10px 40px #0009; } .lc.zoom .w.k { color:var(--a); }
+  .lc.bounce { font:900 calc(66 * var(--k)) Montserrat; text-transform:uppercase; color:var(--c); -webkit-text-stroke:calc(3 * var(--k)) #000; paint-order:stroke fill; } .lc.bounce .w { opacity:0; transform:translateY(-.6em); } .lc.bounce .w.said { opacity:1; transform:none; transition:transform .35s cubic-bezier(.3,1.8,.5,1), opacity .1s; } .lc.bounce .w.k { color:var(--a); }
   .lc.colorbox { font:900 calc(66 * var(--k)) Montserrat; text-transform:uppercase; color:#fff; } .lc.colorbox span.ln { display:inline-block; padding:.12em .4em; border-radius:.2em; }
-  .lc.colorbox.b0 span.ln { background:#FFD400; color:#111; } .lc.colorbox.b1 span.ln { background:#ff2e4d; } .lc.colorbox.b2 span.ln { background:#1f6bff; } .lc.colorbox.b3 span.ln { background:#fff; color:#111; }
-  .lc.slide { font:800 calc(60 * var(--k)) Montserrat; color:#fff; text-shadow:0 4px 18px #000a; } .lc.slide .w { opacity:0; transform:translateX(-40%); } .lc.slide .w.said { opacity:1; transform:none; } .lc.slide .w.k { color:#FFD400; }
-  .lc.typewriter { font:700 calc(50 * var(--k)) JBMono, monospace; color:#fff; text-shadow:0 2px 12px #000b; } .lc.typewriter .w { display:none; } .lc.typewriter .w.said { display:inline; }
-  .lc.typewriter:after { content:""; display:inline-block; width:.55em; height:1em; background:#3df0c6; vertical-align:-.15em; }
-  .lc.glitch { font:900 calc(68 * var(--k)) Montserrat; text-transform:uppercase; color:#fff; } .lc.glitch .w { opacity:0; } .lc.glitch .w.said { opacity:1; } .lc.glitch .w.on { text-shadow:-5px 0 #ff2bd6, 5px 0 #2be8ff; transform:skewX(8deg); }
-  .lc.gradient { font:900 calc(72 * var(--k)) Montserrat; text-transform:uppercase; } .lc.gradient .w { opacity:0; background:linear-gradient(90deg,#ff2bd6,#ffd400,#3df0c6,#7c5cff); -webkit-background-clip:text; background-clip:text; color:transparent; } .lc.gradient .w.said { opacity:1; }
-  .lc.outline { font:900 calc(78 * var(--k)) Montserrat; text-transform:uppercase; color:transparent; -webkit-text-stroke:calc(3 * var(--k)) #fff; } .lc.outline .w.said { color:#fff; }
+  .lc.colorbox.b0 span.ln { background:#FFD400; color:#111; } .lc.colorbox.b1 span.ln { background:#ff2e4d; } .lc.colorbox.b2 span.ln { background:#1f6bff; } .lc.colorbox.b3 span.ln { background:#fff; color:#111; } .lc.colorbox.one span.ln { background:var(--a); color:var(--ia); } .lc.colorbox.ink span.ln { color:var(--c); }
+  .lc.slide { font:800 calc(60 * var(--k)) Montserrat; color:var(--c); text-shadow:0 4px 18px #000a; } .lc.slide .w { opacity:0; transform:translateX(-40%); } .lc.slide .w.said { opacity:1; transform:none; } .lc.slide .w.k { color:var(--a); }
+  .lc.typewriter { font:700 calc(50 * var(--k)) JBMono, monospace; color:var(--c); text-shadow:0 2px 12px #000b; } .lc.typewriter .w { display:none; } .lc.typewriter .w.said { display:inline; }
+  .lc.typewriter .in:after { content:""; display:inline-block; width:.55em; height:1em; background:var(--a); vertical-align:-.15em; }
+  .lc.glitch { font:900 calc(68 * var(--k)) Montserrat; text-transform:uppercase; color:var(--c); } .lc.glitch .w { opacity:0; } .lc.glitch .w.said { opacity:1; } .lc.glitch .w.on { text-shadow:-5px 0 #ff2bd6, 5px 0 #2be8ff; transform:skewX(8deg); }
+  .lc.gradient { font:900 calc(72 * var(--k)) Montserrat; text-transform:uppercase; } .lc.gradient .w { opacity:0; background:linear-gradient(90deg,#ff2bd6,#ffd400,#3df0c6,#7c5cff); -webkit-background-clip:text; background-clip:text; color:transparent; } .lc.gradient .w.said { opacity:1; } .lc.gradient.one .w, .lc.gradient.ink .w { background-image:linear-gradient(90deg,var(--c,#ff2bd6),var(--a,#7c5cff)); }
+  .lc.outline { font:900 calc(78 * var(--k)) Montserrat; text-transform:uppercase; color:transparent; -webkit-text-stroke:calc(3 * var(--k)) var(--c); } .lc.outline .w.said { color:var(--a); }
+  body.capon .bigplay { display:none !important; }
+  .frame.capdrag .lc .in { cursor:grabbing; outline:1px dashed #fff9; outline-offset:4px; } .frame.mid:after { content:""; position:absolute; left:50%; top:0; bottom:0; width:1px; background:#2ec4ff; z-index:7; pointer-events:none; }
+  .csg { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px 8px; } .csc { min-width:0; } .csc .th { aspect-ratio:auto; height:62px; padding:0 4px; border-radius:11px !important; background:linear-gradient(150deg,#4a4f5c,#23252c) !important; --k:var(--k1); }
+  .csc .th .lc { position:static !important; width:100% !important; height:auto !important; } .csc .th .lc .in { pointer-events:none; } .csc b { font-size:11.5px !important; margin-top:5px !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .csc.sel .th { box-shadow:0 0 0 2px #fff !important; }
+  .capdots { flex-wrap:wrap; margin:0 0 4px; align-items:center; } .capdots .auto { width:auto; border-radius:11px; padding:0 9px; font-size:11.5px; color:var(--text); background:var(--raised); } .capdots label { width:22px; height:22px; border-radius:50%; overflow:hidden; cursor:pointer; background:conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red); box-shadow:0 0 0 1px var(--line2); } .capdots label.on { box-shadow:0 0 0 2px #fafafa; } .capdots label:focus-within { outline:2px solid #fff; outline-offset:2px; } .capdots input { opacity:0; width:22px; height:22px; cursor:pointer; padding:0; }
+  .lnk { background:none; border:0; padding:0; color:inherit; font:inherit; cursor:pointer; } .target .lnk { text-decoration:underline; } .capr { display:flex; align-items:center; gap:10px; } .capr input { flex:1; min-width:0; } .capr output { width:42px; text-align:right; font-size:12px; color:var(--muted); }
   .bigplay { position:absolute; left:50%; top:50%; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:50%; background:#000a; border:1px solid #ffffff40; color:#fff;
              display:flex; align-items:center; justify-content:center; font-size:22px; padding-left:4px; pointer-events:none; backdrop-filter:blur(6px); transition:opacity .15s; }
   .liveHint { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); font-size:11.5px; color:#fff; background:#000a; border:1px solid #ffffff26; padding:4px 10px; border-radius:99px; white-space:nowrap; }
@@ -431,7 +447,7 @@
   .btn.primary { background:linear-gradient(180deg,#fff,#dcdce0); border-color:transparent; box-shadow:0 6px 20px #0006,inset 0 1px 0 #fff; } .btn.primary:hover:not(:disabled) { background:#fff; box-shadow:0 8px 28px #ffffff2e; } .btn.ghost { background:none; box-shadow:none; }
   :is(button,a,input,select,textarea):focus-visible { outline:2px solid #ffffffb0; outline-offset:2px; } input:focus, select:focus { border-color:#ffffff80; box-shadow:0 0 0 4px #ffffff14; }
   .seg { background:var(--field); border-color:var(--line); border-radius:99px; padding:4px; box-shadow:inset 0 1px 3px #0006; } .seg button { border-radius:99px; white-space:nowrap; transition:color .15s, background .15s; } .seg button:hover { color:var(--text); } .seg button.on { background:linear-gradient(180deg,#ffffff2b,#ffffff17); box-shadow:var(--shine),0 2px 8px #0006; }
-  .lhead { border:0; padding:14px 14px 4px; } .lhead .seg button { flex:auto; padding:0 5px; font-size:12px; } .lttl { padding:20px 18px 6px; } .lttl b, .ttl { font-size:19px; } .lttl small { font-size:12.5px; margin-top:4px; }
+  .lhead { border:0; padding:14px 14px 4px; } .lhead .seg button { flex:auto; padding:0 5px; font-size:12px; } .pane.r .lhead .seg button { padding:0 2px; font-size:11.5px; letter-spacing:-.01em; } .lttl { padding:20px 18px 6px; } .lttl b, .ttl { font-size:19px; } .lttl small { font-size:12.5px; margin-top:4px; }
   .filters { padding:12px 16px 4px; gap:6px; } .filters button { height:30px; padding:0 13px; background:var(--raised); } .filters button.on { background:#f4f4f5; color:#000; border-color:transparent; }
   .sechead { padding:18px 18px 0; } .sechead b { font-size:13.5px; } .sechead small { font-size:12px; } .tgrid { padding:14px 16px; gap:18px 12px; } .fxsec { padding:4px 16px 18px; } .ins { padding:14px 18px 26px; }
   .tthumb, .fxc .th { background:#ffffff0a; border:0; box-shadow:0 0 0 1px var(--line),0 10px 26px #0005; transition:transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s; } .fxc .th { border-radius:14px; }
@@ -596,7 +612,7 @@
   </main>
 
   <aside class="pane r">
-    <div class="lhead"><div class="seg"><button class="on" id="libEdit" onclick="libTab('edit')">Edit</button><button id="libHook" onclick="libTab('hook')">Hooks</button><button id="libFx" onclick="libTab('fx')">Effects</button><button id="libShade" onclick="libTab('shade')">Shaders</button><button id="libSfx" onclick="libTab('sfx')">Sounds</button><button id="libVfx" onclick="libTab('vfx')">VFX</button></div></div>
+    <div class="lhead"><div class="seg"><button class="on" id="libEdit" onclick="libTab('edit')">Edit</button><button id="libCap" onclick="libTab('cap')">Captions</button><button id="libHook" onclick="libTab('hook')">Hooks</button><button id="libFx" onclick="libTab('fx')">Effects</button><button id="libShade" onclick="libTab('shade')">Shaders</button><button id="libSfx" onclick="libTab('sfx')">Sounds</button><button id="libVfx" onclick="libTab('vfx')">VFX</button></div></div>
     <div class="scroll ins" id="paneEdit">
       <div class="ttl" id="tplName">No template selected</div>
       <div class="desc" id="tplDesc">Pick one from the templates, or ask the AI.</div>
@@ -635,7 +651,6 @@
     <div id="paneFx" class="scroll" style="display:none">
       <div class="target" id="fxTarget">Applies to the <b>whole video</b>. Drag on the timeline to pick a part.</div>
       <div class="fxsec">
-        <div class="label">Text style</div><div class="fxg" id="fxText"></div>
         <div class="label">Background <small style="text-transform:none;letter-spacing:0;font-weight:500">· cuts you out, slower</small></div><div class="fxg" id="fxGlow"></div>
         <div class="label">Transitions <small style="text-transform:none;letter-spacing:0;font-weight:500">· into a closer shot and back, or from clip to clip</small></div><div class="fxg" id="fxCut"></div>
         <div class="seg" id="cutLook" role="group" aria-label="The closer shot"></div>
@@ -643,6 +658,22 @@
         <div class="label">Drawn around you <small style="text-transform:none;letter-spacing:0;font-weight:500">· behind and in front, slower</small></div><div class="fxg" id="fxMade"></div>
         <div class="label">Motion &amp; look</div><div class="fxg" id="fxMotion"></div>
         <div class="label">Title</div><div class="inl"><input type="text" id="titleIn" placeholder="e.g. DAY 1"><select id="titleSt" aria-label="Title style" style="width:auto;flex:none"><option value="">Plain</option><option value="glitch">Glitch</option></select><button class="btn" onclick="addTitle()">Add</button></div>
+      </div>
+    </div>
+    <div id="paneCap" class="scroll" style="display:none">
+      <div class="target" id="capTarget"></div>
+      <div class="fxsec">
+        <button class="btn primary" id="capWrite" onclick="analyze()" style="display:none;width:100%;justify-content:center;margin-bottom:10px">Write the captions</button>
+        <div class="label">Style</div><div class="csg" id="capList"></div>
+        <button class="btn ghost sm" id="capMoreBtn" onclick="S.capMore=true;renderCap()" style="width:100%;justify-content:center;margin-top:8px">More styles</button>
+        <div id="capOpts">
+          <div class="label">Place</div><div class="seg" id="capPlace" role="group" aria-label="Place"></div><div class="muted" style="margin-top:6px">Or drag the caption on the video.</div>
+          <div id="capBigBox" style="display:none"><div class="label">Big word in this caption</div><div class="seg" id="capBig" role="group" aria-label="Big word" style="flex-wrap:wrap"></div></div>
+          <div id="capCols"></div>
+          <div class="label">Size</div><div class="capr"><input type="range" id="capSize" min="0.5" max="2" step="0.05" aria-label="Size"><output id="capSizeO"></output></div>
+          <div id="capBendBox"><div class="label">Curve</div><div class="capr"><input type="range" id="capBend" min="-100" max="100" step="5" aria-label="Curve" title="Left: a smile. Right: an arch"></div></div>
+          <div class="seglist" id="capParts" style="margin-top:14px"></div>
+        </div>
       </div>
     </div>
     <div id="paneHook" class="scroll" style="display:none">
@@ -710,9 +741,10 @@
 const $ = (id) => document.getElementById(id);
 const S = { project:null, templates:[], tpl:null, format:'9:16', words:[], job:null, analyzed:false, claude:false, cat:'all', sel:null, segs:[], baseCap:'bold', timed:[], pics:[], cards:[] };
 const CATS = [['all','All'],['captions','Captions'],['cinematic','Cinematic'],['viral','Viral'],['party','Party'],['story','Story']];
-const TEXT = [['bold','Bold karaoke','yellow word'],['cinema','Cinema','film subtitles'],['creator','Creator','outline + white box'],['studio','Studio','clean wide'],
+const TEXT = [['big','Big word',''],['shine','Big glow',''],['solid','3D',''],['chrome','Chrome',''],['serif','Editorial',''],['sticker','Sticker',''],['bold','Bold karaoke','yellow word'],['cinema','Cinema','film subtitles'],['creator','Creator','outline + white box'],['studio','Studio','clean wide'],
   ['signature','Signature','Anton + red'],['story','Story','typed + cursor'],['boxed','Boxed','black box'],['highlight','Highlight','moving pill'],
-  ['pop','Pop pills','colour pills'],['bounce','Bounce','words drop in']];
+  ['pop','Pop pills','colour pills'],['bounce','Bounce','words drop in'],['plain','Plain',''],['glow','Glow',''],['curve','Curve',''],['marker','Marker',''],['bubble','Bubble',''],['gradient','Gradient',''],
+  ['neon','Neon',''],['colorbox','Colour box',''],['typewriter','Typewriter',''],['slide','Slide in',''],['zoom','Zoom',''],['outline','Outline',''],['glitch','Glitch text','']];
 const GLOW = [['focus','Focus blur','room blurs, you stay sharp'],['bgcolor','Colour room','swap the room for colour']];
 // shaders: id, name, what it does, where it can go, colours (the same names as COLORS in shaders.py; first = default)
 const SHADERS = [['outline','Outline Echo','lines spread from your body',['background'],{lime:'#c6f135',white:'#f4f3ee',orange:'#ff6a2b',violet:'#a98bff',sky:'#4cc9ff'}],
@@ -755,8 +787,9 @@ async function api(path, body) {
 const fmtT = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 function libTab(t) {
-  for (const [k, pane, btn] of [['edit','paneEdit','libEdit'],['hook','paneHook','libHook'],['fx','paneFx','libFx'],['shade','paneShade','libShade'],['sfx','paneSfx','libSfx'],['vfx','paneVfx','libVfx']]) {
+  for (const [k, pane, btn] of [['edit','paneEdit','libEdit'],['cap','paneCap','libCap'],['hook','paneHook','libHook'],['fx','paneFx','libFx'],['shade','paneShade','libShade'],['sfx','paneSfx','libSfx'],['vfx','paneVfx','libVfx']]) {
     $(pane).style.display = t === k ? '' : 'none'; $(btn).classList.toggle('on', t === k); }
+  S.lib = t; document.body.classList.toggle('capon', t === 'cap'); if (t === 'cap') { if (inPreview()) { const at = headTime(); showVid('src'); $('srcVid').currentTime = at; } renderCap(); }
   if (t === 'sfx' && !LIB.sfx) loadLib('sfx'); if (t === 'vfx' && !LIB.vfx) loadLib('vfx');
 }
 // your SFX / VFX library folders (reelfx library add <folder>), served by key
@@ -803,7 +836,7 @@ function renderCats() {
 }
 function setCat(c) { S.cat = c; renderCats(); }
 function selectTpl(id) {
-  S.tpl = S.templates.find(t => t.id === id); if (!S.tpl) return; S.own = null; S.hookWas = null;      // (from here the chat is about this template again)
+  S.tpl = S.templates.find(t => t.id === id); if (!S.tpl) return; S.guess = !!S.autoTpl; S.own = null; S.hookWas = null;      // (from here the chat is about this template again)
   if (S.hookOnly) { S.hookOnly = false; $('capSw').classList.add('on'); }      // the captions were only off for a hook on its own
   document.querySelectorAll('.tcard').forEach(c => c.classList.toggle('sel', c.dataset.id === id));
   $('tplName').textContent = S.tpl.name; $('tplDesc').textContent = S.tpl.desc;
@@ -852,38 +885,6 @@ window.addEventListener('keydown', e => { if (e.key !== ' ' || !S.project || /IN
 window.addEventListener('pointermove', look); window.addEventListener('dragover', look);
 function look(e) { if (S.project) return; document.querySelectorAll('#masc .eye').forEach(x => { const r = x.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2, far = Math.hypot(dx, dy) || 1, k = Math.min(far / 160, 1) * 0.2; x.firstChild.style.transform = `translate(${dx / far * k * r.width}px,${dy / far * k * r.height}px)`; }); }
 function togglePlay() { const v = $('srcVid'); showVid('src'); v.paused ? v.play() : v.pause(); }
-// live captions: the chosen style(s) drawn on the preview, synced to the words
-function liveGroups() {
-  const out = []; let g = [];
-  for (const w of S.timed) {
-    const prev = g[g.length - 1];
-    if (g.length && (g.length >= 3 || w.t0 - prev.t1 > 0.45 || /[.,?!;:]$/.test(prev.w) || g.map(x => x.w).join(' ').length + w.w.length > 20)) { out.push(g); g = []; }
-    g.push(w);
-  }
-  if (g.length) out.push(g);
-  return out;
-}
-let LG = [], LGkey = '';
-function styleAt(t) { const s = S.segs.find(g => g.type === 'text' && g.t0 <= t && t < g.t1); return s ? s.style : S.baseCap; }
-const TOPS = { bold:.72, cinema:.86, creator:.78, studio:.80, signature:.70, story:.70, neon:.66, pop:.66, boxed:.74, highlight:.72, zoom:.60, bounce:.70, colorbox:.70, slide:.72, typewriter:.72, glitch:.70, gradient:.70, outline:.70 };
-function drawLive() {
-  const live = $('live'); if (!live || !S.project) return;
-  const showCaps = $('capSw').classList.contains('on') && S.timed.length && (!S.tpl || S.tpl.id === 'custom');
-  const hk = !!theHook(), say = hk ? 'Press Preview to see the hook' : 'Live preview · captions appear after Analyze speech';
-  $('liveHint').style.display = S.timed.length && !hk ? 'none' : ''; if ($('liveHint').textContent !== say) $('liveHint').textContent = say;
-  if (!showCaps) { live.innerHTML = ''; return; }
-  if (LGkey !== S.timed.length) { LG = liveGroups(); LGkey = S.timed.length; }
-  const t = $('srcVid').currentTime;
-  const gi = LG.findIndex((g, i) => t >= g[0].t0 - 0.05 && t < (LG[i + 1] ? LG[i + 1][0].t0 - 0.04 : g[g.length - 1].t1 + 0.5));
-  if (gi < 0) { live.innerHTML = ''; return; }
-  let g = LG[gi], st = styleAt(g[0].t0);
-  if (st === 'none') { live.innerHTML = ''; return; }
-  if (st === 'zoom') { const w = [...g].reverse().find(x => x.t0 <= t) || g[0]; g = [w]; }
-  const keys = new Set(S.words);
-  const ws = g.map((w, i) => `<span class="w ${w.t0 <= t ? 'said' : ''} ${w.t0 <= t && t < w.t1 + 0.05 ? 'on' : ''} ${keys.has(norm(w.w)) ? 'k' : ''} c${i % (st === 'pop' ? 4 : 3)}">${w.w.replace(/</g, '&lt;')}</span>`).join(' ');
-  const inner = (st === 'boxed' || st === 'colorbox') ? `<span class="ln">${ws}</span>` : ws;
-  live.innerHTML = `<div class="lc ${st} b${gi % 4}" style="top:${(TOPS[st] || .72) * 100}%">${inner}</div>`;
-}
 const OVL = {}; let lastT = 0; const FIRED = new Set();
 function libItem(key, kind) { return (LIB[kind] || []).find(i => i.key === key); }
 function vfxFor(g) {                               // a library pick, or a built-in overlay by name ("light leak") from your VFX library
@@ -917,7 +918,6 @@ function drawFx() {                                // VFX overlays and sound eff
   lastT = t;
 }
 loadLib('sfx'); loadLib('vfx');                    // so dropped sounds and overlays can play at once
-(function tick() { drawLive(); drawFx(); requestAnimationFrame(tick); })();
 async function previewVideo() {                    // the live edit: built in the background as you change things, played right here
   if (!S.project || !S.tpl) return;
   if (S.liveLeft) { S.liveSig = null; S.liveLeft = false; }      // something could not be drawn: Preview tries it again
@@ -954,7 +954,7 @@ async function liveTick() {
   if (S.liveSaid && $('stage').textContent === S.liveSaid) setStage('', 0); S.liveSaid = null;
   const newShape = !!S.liveSig && JSON.parse(S.liveSig).format !== S.format;
   const hook = hookKey(), newHook = !!hook && hook !== S.hookSeen;
-  const tplName = newHook && (S.hookOnly || S.liveTpl === S.tpl.id) ? 'your hook' : S.tpl.name + (S.format === S.tpl.fmt && !newShape ? '' : ' in ' + S.format), newTpl = S.liveTpl !== S.tpl.id || newShape, wait = newTpl || newHook;
+  const tplName = newHook && (S.hookOnly || S.liveTpl === S.tpl.id) ? 'your hook' : S.tpl.name + (S.format === S.tpl.fmt && !newShape ? '' : ' in ' + S.format), newTpl = S.liveTpl !== S.tpl.id || newShape, wait = (newTpl || newHook) && !capOpen();
   liveLabel(first ? 'Building…' : 'Updating…', true);
   const busy = (on, stage, pct) => on ? cover(tplName, stage, pct) : cover();
   if (wait) { showVid('pv'); busy(true); }
@@ -972,7 +972,8 @@ async function liveTick() {
       if (j.status === 'done') {
         S.liveSig = sig; S.hookSeen = hook; S.liveReady = true; S.liveTpl = JSON.parse(sig).template; S.rows = j.result.rows; S.rowsOf = S.liveTpl; drawTl(); $('hfp').setAttribute('src', j.result.page); liveLabel('Preview', false); setTimeout(() => { sayLost(); const s = notIn(j.result); if (s) liveWarn(s); }, 0); S.liveLeft = !!(j.result.left || []).length;
         if (newTpl && S.focusT == null) S.focusT = 0.6;          // a new template: play it from the start
-        if (first || S.liveShow || S.focusT != null) {
+        if (capOpen() && !S.liveShow) S.focusT = null;            // you see your captions live there already
+        else if (first || S.liveShow || S.focusT != null) {
           showVid('pv'); setStage('Live preview ready. Change anything and it updates; Export renders the MP4.', 0);
           const ft = S.focusT; S.focusT = null;
           if (ft != null) (async () => {             // once the player has the new page: play from just before your effect
@@ -1000,7 +1001,6 @@ function fxBtn(nm, d, key, on, spec) {
   return `<button class="fxc" onclick="${on}" ${spec ? `data-fx="${key}" title="Click: add to the selected part (or whole video). Or drag it onto the timeline."` : ''} onmouseenter="this.querySelector('video')?.play().catch(()=>{})" onmouseleave="this.querySelector('video')?.pause()"><div class="th">${th}</div><b>${nm}</b>${d ? `<small>${d}</small>` : ''}</button>`; }
 async function renderFx() {
   try { FXPREV = new Set(await api('/api/fxpreviews')); } catch (e) {}
-  $('fxText').innerHTML = TEXT.map(([id, nm, d]) => fxBtn(nm, d, 'text_' + id, `addText('${id}')`, {type:'text', style:id, label:nm})).join('');
   $('fxGlow').innerHTML = GLOW.map(([id, nm, d]) => fxBtn(nm, d, id, `addSeg({type:'${id}', label:'${nm}'})`, {type:id, label:nm})).join('');
   $('fxOver').innerHTML = HITS.map(([id, nm, d, len]) => fxBtn(nm, d, id, `addHit('${id}')`, {type:id, label:nm, len})).join('') + OVER.map(([q, nm]) => fxBtn(nm, '', 'overlay_' + q.replace(/ /g, '-'), `addSeg({type:'overlay', query:'${q}', label:'${nm}'})`, {type:'overlay', query:q, label:nm})).join('');
   renderCuts(); renderShaders(); renderHooks(); loadMade();
@@ -1068,17 +1068,9 @@ function withFx(type, label, go) {                       // never drop somebody'
   $('swNo').onclick = () => { $('swap').style.display = 'none'; };
   $('swYes').onclick = () => { $('swap').style.display = 'none'; selectTpl('custom'); go(); };
 }
-function addText(style) {
-  if (!S.project) return;
-  const nm = TEXT.find(t => t[0] === style)[1];
-  withFx('text', nm + ' captions', () => {
-  if (!S.sel) { S.baseCap = style; $('baseCap').textContent = 'Captions: ' + nm; $('capSw').classList.add('on'); S.hookOnly = false; renderHooks(); }
-  else addSeg({type:'text', style, label:nm});
-  drawTl(); });
-}
 function addTitle() { const v = $('titleIn').value.trim(); if (!v || !S.project) return; addSeg({type:'title', text:v, ...($('titleSt').value ? { style:$('titleSt').value } : {}), label:'“' + v + '”'}, S.sel || [0, Math.min(2.5, dur())]); $('titleIn').value = ''; }
 function addSeg(seg, r) { if (!S.project) return; const [a, b] = r || range();
-  withFx(seg.type, seg.label, () => { snap(); if (seg.type === 'hook') S.segs = S.segs.filter(g => g.type !== 'hook'); S.segs.push({...seg, t0:+a.toFixed(2), t1:+b.toFixed(2)}); S.act = S.segs.length - 1; S.rw = null; S.focusT = +a; renderSegs(); drawTl();
+  withFx(seg.type, seg.label, () => { snap(); if (seg.type === 'hook') S.segs = S.segs.filter(g => g.type !== 'hook'); if (seg.type === 'text') { capCarve(a, b); S.cp = S.sel = null; if (!seg.cap && S.capLook.x != null) seg = { ...seg, cap:{ x:S.capLook.x, y:S.capLook.y } }; } S.segs.push({...seg, t0:+a.toFixed(2), t1:+b.toFixed(2)}); S.act = S.segs.length - 1; S.rw = null; S.focusT = +a; renderSegs(); drawTl();
     if (seg.type === 'hook') hookWait();
     if (seg.type === 'hook' && isLong()) setStage('Hook added. Your video is long, so it does not preview by itself: press Preview, or trim it first.', 0); }); }
 function delSeg(i) { snap(); S.segs.splice(i, 1); S.act = null; renderSegs(); drawTl(); }
@@ -1118,11 +1110,11 @@ function clipEnds() {                                    // where each clip begi
     return { a, b, l:x ? x[1] : a, r:y ? y[0] : b }; }).map(c => c.r - c.l > 0.05 ? c : { ...c, l:c.a, r:c.a, gone:true }).filter(c => !c.gone);
 }
 function setEnds(a, b) { $('start').value = a > 0.05 ? +a.toFixed(2) : ''; $('end').value = b < dur() - 0.05 ? +b.toFixed(2) : ''; }
-function snap() { S.undo.push(JSON.stringify([$('start').value, $('end').value, S.drop, S.keep, S.segs, S.mine])); if (S.undo.length > 60) S.undo.shift(); $('undoBtn').style.display = ''; }
+function snap() { S.undo.push(JSON.stringify([$('start').value, $('end').value, S.drop, S.keep, S.segs, S.mine, S.baseCap, S.capLook])); if (S.undo.length > 60) S.undo.shift(); $('undoBtn').style.display = ''; }
 function noUndo() { S.undo = []; $('undoBtn').style.display = 'none'; }
 function undo() {
   if (!S.undo.length) return;
-  const [a, b, drop, keep, segs, mine] = JSON.parse(S.undo.pop()); $('start').value = a; $('end').value = b; Object.assign(S, { drop, keep, segs, mine, act:null, sel:null, rw:null, cp:null });
+  const [a, b, drop, keep, segs, mine, baseCap, capLook] = JSON.parse(S.undo.pop()); $('start').value = a; $('end').value = b; Object.assign(S, { drop, keep, segs, mine, baseCap, capLook, act:null, sel:null, rw:null, cp:null });
   if (!S.undo.length) noUndo(); renderSegs(); drawTl();
 }
 function cutOut(a, b) {
@@ -1313,7 +1305,7 @@ function drawTl() {
     $('fxTarget').innerHTML = `Applies to <b>${S.sel[0].toFixed(1)}s – ${S.sel[1].toFixed(1)}s</b>`; }
   else { sel.style.display = 'none'; $('selHint').textContent = HINT;
     $('fxTarget').innerHTML = '<b>Drag an effect onto the timeline</b> to put it on a part, or click it for the whole video.'; }
-  drawPick();
+  drawPick(); $('baseCap').textContent = 'Captions: ' + capName(S.baseCap); if (capOpen()) renderCap();
 }
 function clearSel() { S.sel = null; drawTl(); }
 (function () {
@@ -1443,7 +1435,8 @@ function clearSel() { S.sel = null; drawTl(); }
     ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
     const over = dur() && overTl(e), spec = FXS[fx.key]; $('tlWrap').classList.toggle('drop', !!over);
     if (over && spec) { const { r, hit } = landing(spec, e); box.style.display = 'block'; box.style.left = r[0] / dur() * 100 + '%'; box.style.width = (r[1] - r[0]) / dur() * 100 + '%'; box.textContent = fx.label; guide(r[0], r[0].toFixed(1) + 's', hit); ghost.textContent = fx.label; }
-    else { noGuide(); ghost.textContent = dur() ? fx.label + ' · drop on the timeline' : 'Upload a video first'; }
+    else if (dur() && spec && spec.type === 'text' && overFrame(e)) { noGuide(); ghost.textContent = fx.label + ' · here'; }
+    else { noGuide(); ghost.textContent = dur() ? fx.label + ' · drop on the ' + (spec && spec.type === 'text' ? 'video or the timeline' : 'timeline') : 'Upload a video first'; }
   };
   document.addEventListener('pointermove', fxMove);
   function fxDrop(e) {
@@ -1451,7 +1444,7 @@ function clearSel() { S.sel = null; drawTl(); }
     if (!f.on) return;                                    // a plain click: the card's own onclick handles it
     swallow = true; setTimeout(() => swallow = false, 0);
     ghost.remove(); document.body.classList.remove('dragging'); $('tlWrap').classList.remove('drop'); noGuide();
-    const spec = FXS[f.key]; if (!e || !spec || !dur() || !overTl(e)) return;
+    const spec = FXS[f.key]; if (e && spec && spec.type === 'text' && dur() && overFrame(e)) { capDrop(spec, e); return; } if (!e || !spec || !dur() || !overTl(e)) return;
     const { len:_, ...g } = spec; addSeg(g, landing(spec, e).r);
   }
   document.addEventListener('pointerup', fxDrop);
@@ -1897,7 +1890,7 @@ function useLang(v) {
 }
 $('lang').value = localStorage.getItem('reelfx-lang') || 'auto'; if (!$('lang').value) $('lang').value = 'auto'; speech();
 function setWords(timed, whole) {                        // what is said: the transcript, the captions on the timeline and the live ones
-  S.timed = timed; LGkey = ''; if (whole) S.full = timed;
+  S.timed = timed; capKey = ''; if (whole) S.full = timed;
   $('transcript').innerHTML = timed.slice(0, 2000).map((x, i) => `<span data-i="${i}" title="Click: hero word · Double-click: fix the spelling">${x.w.replace(/</g, '&lt;')}</span>`).join(' ');
   document.querySelectorAll('#transcript span').forEach(s => {      // click: hero word; double-click: fix it (the click waits so a double-click doesn't toggle twice)
     s.onclick = () => { if (s.querySelector('input')) return; clearTimeout(s._t); s._t = setTimeout(() => toggleWord(s.textContent), 220); };
@@ -1935,7 +1928,7 @@ async function analyze(done) {
       if (!S.words.length && e.heroes) S.words = [...new Set(e.heroes.map(h => h.word))].slice(0, 4);
       renderChips(); drawTl();
       $('brainHint').innerHTML = `Suggested: <b style="color:var(--text)">${e.look.name}</b>. ${e.look.why}.`;
-      if (!S.tpl && e.look) { S.autoTpl = true; selectTpl(e.look.name); S.autoTpl = false; }      // (the shorts stay on "best for each clip")
+      if (!S.tpl && e.look) { S.autoTpl = true; selectTpl(capOpen() ? 'custom' : e.look.name); S.autoTpl = false; }      // (the shorts stay on "best for each clip")
       setStage(S.best.length ? `Found the ${S.best.length} best clips. Pick a template, then Export shorts (or Edit this clip).`
         : S.mode === 'ai' ? 'Analyzed. Tell the AI what you want.' : 'Analyzed. Pick a template, then Export.', 0); refresh();
       if (done) done();
@@ -1970,7 +1963,7 @@ function chatAdd(cls, html) { $('hello').style.display = 'none'; const d = docum
 const analyzeP = () => new Promise((ok, no) => analyze((e) => e ? no(e) : ok()));
 function currentEdit() {
   return { template:S.tpl ? S.tpl.id : null, format:S.format, grade:$('grade').value, words:S.words, ...trim(), drop:S.drop,
-    hook:$('hook').value || null, card:$('card').value || null, cards:S.cards, captions:$('capSw').classList.contains('on'), captions_style:S.baseCap,
+    hook:$('hook').value || null, card:$('card').value || null, cards:S.cards, captions:$('capSw').classList.contains('on'), captions_style:S.baseCap, captions_look:S.capLook,
     smart:$('smartSw').classList.contains('on'), clean_voice:$('voiceSw').classList.contains('on'), cut:$('cutSw').classList.contains('on'), effects:S.segs.filter(g => g.type !== 'pic').map(({label, look, ...g}) => look ? { ...g, style:look } : g) };
 }
 function fxLabel(g) {
@@ -1989,11 +1982,12 @@ function applyPlan(s) {
   if (s.drop) S.drop = s.drop;                           // the parts it cut out, striped on the timeline like the ones you cut
   $('hook').value = s.hook || ''; $('card').value = s.card || '';
   $('capSw').classList.toggle('on', s.captions !== false); $('smartSw').classList.toggle('on', !!s.smart); $('voiceSw').classList.toggle('on', !!s.clean_voice); $('cutSw').classList.toggle('on', !!s.cut);
-  S.baseCap = s.captions_style || 'bold'; $('baseCap').textContent = 'Captions: ' + ((TEXT.find(t => t[0] === S.baseCap) || [0, S.baseCap])[1]);
+  S.baseCap = s.captions_style || 'bold'; if (s.captions_look) S.capLook = s.captions_look;
+  const caps = capParts();                               // (the colours and place of a part: the AI does not know them, so they stay on it)
   const out = new Set(s.remove_made || []), cut = S.segs.filter(g => g.type === 'made' && out.has(g.name)),       // (its own sounds go with it)
     own = S.segs.filter(g => g.type === 'pic' || (g.lib && !(g.pro && cut.some(c => g.t0 >= c.t0 - 0.3 && g.t0 < c.t1))) || (g.type === 'made' && !out.has(g.name) && !(s.effects || []).some(e => e.type === 'made' && e.id === g.id)));                 // sounds and clips from your library: the AI does not know them, so it cannot drop them (what Pro made stays until you ask)
   const had = theHook();                                 // (the AI does not choose the hook's sound)
-  S.segs = (s.effects || []).map(g => ({...(g.type === 'hook' ? { sound:(had || S.hook).sound } : {}), ...g, label:fxLabel(g)})).concat(own); S.act = null;
+  S.segs = (s.effects || []).map(g => ({...(g.type === 'hook' ? { sound:(had || S.hook).sound } : {}), ...g, ...(g.type === 'text' ? capKept(caps, g) : {}), label:fxLabel(g)})).concat(own); S.act = null;
   S.hookOnly = s.template === 'custom' && s.captions === false && !!theHook();      // a hook on its own, as if you had picked it
   renderSegs(); drawTl();
 }
@@ -2172,7 +2166,7 @@ function exportBody() {
   return { id:S.project.id, template:S.tpl.id, format:S.format, lang:$('lang').value, grade:$('grade').value, words:S.words, ...trim(),
     captions:$('capSw').classList.contains('on'), smart:$('smartSw').classList.contains('on'), clean_voice:$('voiceSw').classList.contains('on'), srt:S.srtRev || 0,
     hook:$('hook').value || null, card:$('card').value || null, palette:$('palette').value || null, music:$('music').value || null, cards:S.cards, images:S.pics.map(p => p.name),
-    captions_style:S.baseCap, segments:S.segs.map(g => plainSeg(g, $('capSw').classList.contains('on'))), ...(S.drop.length ? { drop:S.drop } : {}), ...(S.keep.length ? { keep:S.keep } : {}), ...(myRows('words').length || myRows('sounds').length ? { mine:S.mine[S.tpl.id] } : {}), cut:$('cutSw').classList.contains('on'), fixes:S.fixRev || 0 };
+    captions_style:S.baseCap, ...(Object.keys(S.capLook).length ? { captions_look:S.capLook } : {}), segments:S.segs.map(g => plainSeg(g, $('capSw').classList.contains('on'))), ...(S.drop.length ? { drop:S.drop } : {}), ...(S.keep.length ? { keep:S.keep } : {}), ...(myRows('words').length || myRows('sounds').length ? { mine:S.mine[S.tpl.id] } : {}), cut:$('cutSw').classList.contains('on'), fixes:S.fixRev || 0 };
 }
 // ---- your pictures (Gallery: behind you, Room: on the tiles): kept in this project
 function renderPics() {
@@ -2352,6 +2346,7 @@ document.querySelectorAll('#views button').forEach(b => b.onclick = () => { docu
 window.addEventListener('resize', () => drawTl());
 $('offW').textContent = TERM; setMode(S.mode); loadTemplates(); loadSettings(); loadMusic(); renderFx(); renderSegs(); drawTl(); checkUpdate();
 </script>
+<script src="/static/captions.js"></script>
 <script src="/static/meet.js"></script>
 </body>
 </html>

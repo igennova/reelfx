@@ -28,7 +28,7 @@ PROVIDERS = {   # id -> (name, default model, needs a key)
     'gemini': ('Google Gemini', 'gemini-flash-latest', True),
     'openrouter': ('OpenRouter', 'openrouter/auto', True),
 }
-TEXT_STYLES = ['bold', 'cinema', 'creator', 'studio', 'signature', 'story', 'boxed', 'highlight', 'pop', 'bounce']
+TEXT_STYLES = ['big', 'shine', 'solid', 'chrome', 'serif', 'sticker', 'bold', 'cinema', 'creator', 'studio', 'signature', 'story', 'boxed', 'highlight', 'pop', 'bounce', 'plain', 'glow', 'curve', 'marker', 'bubble', 'neon', 'gradient', 'typewriter', 'zoom', 'colorbox', 'slide', 'glitch', 'outline']
 OVERLAYS = ['light leak', 'speed lines']
 EFFECTS = ['hook', 'text', 'title', 'glitch', 'flash', 'confetti', 'brush', 'blocks', 'cards', 'overlay', 'zoom', 'shake', 'bw', 'focus', 'bgcolor', 'outline', 'halftone', 'thermal', 'silver', 'paper', 'galaxy']
 
@@ -65,6 +65,11 @@ SCHEMA = {
             'required': ['word', 'icon', 'text', 'label'], 'additionalProperties': False}},
         'captions': {'type': 'boolean'},
         'captions_style': {'type': 'string', 'description': 'custom template caption style: ' + ' | '.join(TEXT_STYLES + ['none'])},
+        'captions_look': {'type': 'object', 'description': 'custom template: colours, size and place of the captions, only what the user asks for. "" (size 0) = as it is, "auto" = back to the style\'s own',
+            'properties': {'color': {'type': 'string', 'description': 'the text, #rrggbb'}, 'accent': {'type': 'string', 'description': 'the spoken or key word, or the box, #rrggbb'},
+                           'glow': {'type': 'string', 'description': 'a glow round the letters, #rrggbb'}, 'place': {'type': 'string', 'description': 'top | middle | bottom'},
+                           'size': {'type': 'number', 'description': '0.5-2, 1 = normal'}},
+            'required': ['color', 'accent', 'glow', 'place', 'size'], 'additionalProperties': False},
         'smart': {'type': 'boolean', 'description': 'add sound effects and overlays by meaning'},
         'cut': {'type': 'boolean', 'description': 'cut silences (custom template)'},
         'clean_voice': {'type': 'boolean', 'description': 'take room noise (fan, hiss, hum) out of the voice and even out its loudness'},
@@ -88,7 +93,7 @@ SCHEMA = {
         'remember': {'type': 'array', 'items': {'type': 'string'}, 'description': 'only a lasting taste the user states for all their videos ("never yellow captions", "I always want few sounds"), '
                      'one short sentence each; a wish for this video is not one; almost always []'},
     },
-    'required': ['message', 'template', 'format', 'grade', 'words', 'start', 'end', 'parts', 'seconds', 'hook', 'card', 'cards', 'captions', 'captions_style',
+    'required': ['message', 'template', 'format', 'grade', 'words', 'start', 'end', 'parts', 'seconds', 'hook', 'card', 'cards', 'captions', 'captions_style', 'captions_look',
                  'smart', 'cut', 'clean_voice', 'effects', 'reasons', 'remove_made', 'needs_pro', 'own_idea', 'remember'],
     'additionalProperties': False,
 }
@@ -775,6 +780,19 @@ def _ask(system, user, images=(), started=None, timeout=300):
     return out, n
 
 
+def caption_look(new, was):
+    """The look the captions had, with what the AI changed in it."""
+    from .looks.textfx import tidy
+    new, look = new if isinstance(new, dict) else {}, tidy(was)
+    y = {'top': .2, 'middle': .5, 'bottom': .72}.get(new.get('place'))
+    for k in ('color', 'accent', 'glow'):
+        if new.get(k) == 'auto':
+            look.pop(k, None)
+    if new.get('place') == 'auto':
+        look.pop('x', None); look.pop('y', None)
+    return {**look, **{k: v for k, v in tidy(dict(new, **(dict(x=.5, y=y) if y else {}))).items() if new.get(k) or y and k in 'xy'}}
+
+
 def _clean(out, catalog, edl, duration):
     """Keep the app consistent whatever the model sends: known ids, valid styles, effects inside the video."""
     ids = {c['id'] for c in catalog}
@@ -910,6 +928,7 @@ def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=
     user += f'\n<request>\n{prompt.strip() if prompt and prompt.strip() else "(no request: make the best edit)"}\n</request>'
     def answer(more=''):
         o = _clean(_plainly(_call, p, SYSTEM + (PRO if pro else ''), user + more), catalog, edl, duration)
+        o['captions_look'] = caption_look(o.get('captions_look'), (current or {}).get('captions_look'))
         keep = parts.picked(o.pop('parts', None), L); want = o.pop('seconds', None)
         if keep:
             o.update(parts.cuts(L, keep, duration, quiet), cut=True)

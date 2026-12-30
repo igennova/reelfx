@@ -1,0 +1,35 @@
+/* Captions in two sizes: a small line, one huge word, a small line. The app draws them live with this file and textfx.py puts the same file in the
+   export, so there is only one version of each. 1em is the huge word's size, --c the text colour, --a the huge word's colour, --f makes a long word fit. */
+.duo.duo { line-height:1.1; text-align:center; font-family:"InterTight","Montserrat"; font-weight:700; color:var(--c); }
+.duo.duo .w { display:inline-block; margin:0; white-space:pre; }
+.duo .s { font-size:.34em; line-height:1.12; letter-spacing:-.025em; text-shadow:0 .04em .1em #0008, 0 .1em .5em #0007; }
+.duo .h { font-size:calc(1em * var(--f, 1)); line-height:1.12; white-space:nowrap; }
+.duo .h .w { position:relative; }
+
+.duo.big .s, .duo.big .h { text-transform:capitalize; }
+.duo.big .h { font-family:"Anton"; font-weight:400; line-height:1.2; filter:drop-shadow(0 .025em .04em #0007) drop-shadow(0 .05em .16em #0006); }
+.duo.big .h .w { padding:0 .02em; background:linear-gradient(180deg, var(--a) 38%, color-mix(in srgb, var(--a) 22%, var(--c)) 84%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.duo.big .s { font-size:.4em; }
+.duo.big .h + .s { margin-top:-.2em; }
+
+.duo.shine .s, .duo.shine .h { letter-spacing:-.05em; }
+.duo.shine .h { line-height:1.1; color:var(--a); text-shadow:0 0 .05em color-mix(in srgb, var(--a) 70%, transparent), 0 0 .2em color-mix(in srgb, var(--a) 60%, transparent), 0 0 .55em color-mix(in srgb, var(--a) 45%, transparent); }
+
+/* solid letters: the sides are shadows, the face lies on top */
+.duo.solid .h, .duo.chrome .h { font-family:"Anton"; font-weight:400; line-height:1.2; text-transform:uppercase; transform:perspective(5em) rotateY(-16deg) rotateX(7deg); }
+.duo.solid.b1 .h, .duo.solid.b3 .h, .duo.chrome.b1 .h, .duo.chrome.b3 .h { transform:perspective(5em) rotateY(16deg) rotateX(7deg); }
+.duo.solid .s, .duo.chrome .s { text-transform:uppercase; letter-spacing:0; font-size:.26em; }
+.duo.solid .h .w, .duo.chrome .h .w { --d:color-mix(in srgb, var(--a) 45%, #1a0800); color:var(--d);
+  text-shadow:.008em .008em 0 var(--d), .016em .016em 0 var(--d), .024em .024em 0 var(--d), .032em .032em 0 var(--d), .04em .04em 0 var(--d), .048em .048em 0 var(--d), .056em .056em 0 var(--d), .064em .064em 0 var(--d), .1em .14em .16em #000a; }
+.duo.solid .h .w:after, .duo.chrome .h .w:after { content:attr(data-w); position:absolute; left:0; top:0; right:0; bottom:0; text-shadow:none; color:transparent; -webkit-background-clip:text; background-clip:text;
+  background-image:linear-gradient(180deg, color-mix(in srgb, var(--a) 72%, #fff) 14%, var(--a) 48%, color-mix(in srgb, var(--a) 84%, #000) 88%); }
+.duo.chrome .h .w { --d:color-mix(in srgb, var(--a) 30%, #14171c); }
+.duo.chrome .h .w:after { background-image:linear-gradient(180deg, #fff 16%, var(--a) 40%, color-mix(in srgb, var(--a) 45%, #20262e) 51%, #fff 56%, color-mix(in srgb, var(--a) 70%, #fff) 72%, color-mix(in srgb, var(--a) 60%, #39424d) 90%); }
+
+.duo.serif .s { font-size:.86em; letter-spacing:-.045em; text-shadow:0 .03em .08em #0007, 0 .06em .4em #0007; }
+.duo.serif .h { font-family:"Playfair"; font-style:italic; font-weight:500; letter-spacing:-.03em; line-height:1.15; color:var(--a); text-shadow:0 .03em .08em #0007, 0 .06em .4em #0007; }
+.duo.serif .s, .duo.serif .h { display:inline; }
+
+.duo.sticker .s { font-family:"CaveatBrush"; font-weight:400; font-size:.4em; letter-spacing:0; line-height:1.05; }
+.duo.sticker .h { font-family:"Lilita"; font-weight:400; line-height:1.12; color:var(--a); -webkit-text-stroke:.13em var(--c); paint-order:stroke fill; stroke-linejoin:round; transform:rotate(-2.5deg); filter:drop-shadow(0 .05em .03em #0007); }
+.duo.sticker.b1 .h, .duo.sticker.b3 .h { transform:rotate(2deg); }

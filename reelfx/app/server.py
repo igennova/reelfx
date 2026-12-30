@@ -1025,7 +1025,7 @@ class H(BaseHTTPRequestHandler):
                     shutil.rmtree(os.path.join(work, 'snapshots'), ignore_errors=True)   # only this preview's frames
                 if t['id'] == 'custom':
                     off = float(o.get('start') or 0)
-                    edits = dict(captions=o.get('captions_style') or 'bold',
+                    edits = dict(captions=o.get('captions_style') or 'bold', look=o.get('captions_look') or {},
                                  segments=[dict(sg, t0=max(float(sg['t0']) - off, 0), t1=max(float(sg['t1']) - off, 0)) for sg in o.get('segments', [])])
                     os.makedirs(work, exist_ok=True)
                     ef = os.path.join(work, 'edits.json'); json.dump(edits, open(ef, 'w'), indent=1)

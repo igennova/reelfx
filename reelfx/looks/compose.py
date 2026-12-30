@@ -2,7 +2,8 @@
 
 edits.json:
   {"captions": "creator" | "none",                       # base caption style for every word not covered by a text segment
-   "segments": [ {"type": "text",    "style": "neon", "t0": 3.2, "t1": 7.9},      # a caption style on just this range
+   "look": {"color": "#ffffff", "accent": "#ffd400", "glow": "#2ec4ff", "size": 1.2, "x": 0.5, "y": 0.3},     # its colours, size and place (textfx.tidy); all optional
+   "segments": [ {"type": "text",    "style": "neon", "t0": 3.2, "t1": 7.9},      # a caption style on just this range ("cap": {...} = its own look)
                  {"type": "overlay", "query": "confetti", "t0": 5, "t1": 6.5},     # a VFX overlay from the asset library
                  {"type": "zoom",    "t0": 2, "t1": 4},                            # punch-in
                  {"type": "shake",   "t0": 9, "t1": 9.5},
@@ -74,10 +75,10 @@ def build(r, edits, captions=True):
         plan = []
         for n, ((style, si), words) in enumerate(sorted(buckets.items(), key=lambda kv: kv[1][0]['t0'])):
             mw, mc = textfx.GROUP.get(style, (4, 24))
-            plan.append((n, style, groups(words, max_words=mw, max_chars=mc)))
-        stops = sorted(g[0]['t0'] for _, _, gs in plan for g in gs)
-        for n, style, gs in plan:
-            c, h, j = textfx.render(style, gs, W, H, keys, prefix=f'tx{n}', dur_end=dur, track=60 + n * 2, stops=stops)
+            plan.append((n, style, groups(words, max_words=mw, max_chars=mc), text_segs[si].get('cap') if si >= 0 else edits.get('look')))
+        stops = sorted(g[0]['t0'] for _, _, gs, _ in plan for g in gs)
+        for n, style, gs, look in plan:
+            c, h, j = textfx.render(style, gs, W, H, keys, prefix=f'tx{n}', dur_end=dur, track=60 + n * 2, stops=stops, look=look)
             css.append(c); body += ['      ' + x for x in h]; js += j
     # other segments
     for i, s in enumerate(segs):
