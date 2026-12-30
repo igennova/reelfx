@@ -8,8 +8,8 @@
   #meet { position:fixed; inset:0; z-index:9; display:none; background:var(--bg); } #meet.open { display:grid; grid-template-columns:minmax(340px,460px) 1fr; }
   .mt-f { overflow:auto; padding:20px 22px 40px; border-right:1px solid var(--line); } .mt-top { display:flex; align-items:center; gap:10px; margin-bottom:4px; } .mt-top h2 { font-size:21px; letter-spacing:-.03em; font-weight:650; flex:1; }
   .mt-f h3 { font-size:14px; font-weight:650; margin:26px 0 9px; } .mt-f h3 small, .mt-f p { color:var(--muted); font-weight:400; font-size:12.5px; } .mt-f h3 small { margin-left:7px; } .mt-f input[type=text], .mt-f select { width:100%; } .mt-r { display:flex; gap:8px; margin-top:8px; } .mt-r > * { flex:1; min-width:0; }
-  .mt-pics { display:flex; gap:9px; flex-wrap:wrap; } .mt-pic { position:relative; width:92px; height:104px; border-radius:14px; background:var(--field); border:1px solid var(--line2); overflow:hidden; } .mt-pic img { width:100%; height:100%; object-fit:contain; } .mt-pic.ph img { object-fit:cover; }
-  .mt-pic .x { position:absolute; top:5px; right:5px; width:22px; height:22px; border-radius:50%; border:0; background:#000a; color:#fff; cursor:pointer; line-height:1; } .mt-pic .o { position:absolute; left:5px; right:5px; bottom:5px; height:22px; border-radius:99px; border:0; background:#000a; color:#fff; font-size:11px; cursor:pointer; } .mt-pic.need { border-color:#ffb03a; } .mt-pic.need .o { background:#ffb03a; color:#000; font-weight:650; }
+  .mt-pics { display:flex; gap:9px; flex-wrap:wrap; } .mt-pic { position:relative; width:92px; height:104px; border-radius:14px; background:var(--field); border:1px solid var(--line2); overflow:hidden; } .mt-pic img { width:100%; height:100%; object-fit:contain; } .mt-pic.raw img { object-fit:cover; }
+  .mt-pic .x { position:absolute; top:3px; right:3px; width:28px; height:28px; border-radius:50%; border:0; font-size:16px; background:#000c; color:#fff; cursor:pointer; line-height:1; } .mt-pic .o { position:absolute; left:5px; right:5px; bottom:5px; height:22px; border-radius:99px; border:0; background:#000a; color:#fff; font-size:11px; cursor:pointer; } .mt-pic.need { border-color:#ffb03a; } .mt-pic.need .o { background:#ffb03a; color:#000; font-weight:650; }
   .mt-add { width:92px; height:104px; border-radius:14px; border:1px dashed var(--line2); background:var(--raised); color:var(--text); font:inherit; font-size:12px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; } .mt-add b { font-size:22px; font-weight:400; } .mt-add:hover, .mt-add.over { background:var(--hover); border-color:#fff; } .mt-add.big { width:100%; height:118px; font-size:13.5px; }
   .mt-f input[type=color] { width:42px; height:38px; flex:none; padding:3px; border-radius:12px; border:1px solid var(--line2); background:var(--field); cursor:pointer; } .mt-f details { margin-top:24px; border:1px solid var(--line); border-radius:16px; padding:12px 14px; } .mt-f summary { cursor:pointer; font-weight:600; font-size:13.5px; } .mt-f details label { display:block; margin-top:13px; font-size:12px; color:var(--muted); } .mt-f details input { margin-top:6px; }
   .mt-two { display:grid; grid-template-columns:1fr 1fr; gap:0 7px; } .mt-chk { display:flex; align-items:center; gap:9px; margin-top:22px; font-size:13.5px; cursor:pointer; }
@@ -36,7 +36,7 @@
   const start = () => ({ name: '', who: 'they', role: 'creator', made: '', seed: Math.floor(Math.random() * 9000), music: 'tune', sounds: true, from: 0, wear: { top: 'hoodie', color: '#e2574c', bottom: 'trousers', legs: '#46648f' } });
   const opts = (l, v) => l.map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${n}</option>`).join('');
   const pics = (kind, l) => l.map((p, i) => { const f = kind === 'faces' ? (p.head ? 'meet/' + p.head.src : p.photo) : 'meet/' + p, need = kind === 'faces' && !p.head;
-    return `<div class="mt-pic ${kind === 'faces' ? (need ? 'ph need' : '') : 'ph'}"><img src="${esc(file(f))}" alt=""><button class="x" data-x="${kind}" data-i="${i}" aria-label="Remove">×</button>${kind === 'faces' ? `<button class="o" data-o="${i}">${need ? 'Draw round it' : 'Fix the edge'}</button>` : ''}</div>`; }).join('');
+    return `<div class="mt-pic ${kind === 'faces' ? (need ? 'raw need' : '') : 'raw'}"><img src="${esc(file(f))}" alt=""><button class="x" data-x="${kind}" data-i="${i}" aria-label="Remove">×</button>${kind === 'faces' ? `<button class="o" data-o="${i}">${need ? 'Draw round it' : 'Fix the edge'}</button>` : ''}</div>`; }).join('');
   function drawPics() {
     const f = M.st.faces, p = M.st.posts;
     $('mtFaces').innerHTML = pics('faces', f) + (f.length < 4 ? `<button class="mt-add ${f.length ? '' : 'big'}" data-add="faces"><b>+</b>${f.length ? 'Another face' : 'Add your photo'}</button>` : '');
@@ -85,7 +85,7 @@
   $('mtMix').onclick = () => { M.b.seed = Math.floor(Math.random() * 9000); soon(0); };
   async function send(kind, files) {
     for (const f of files) {
-      note(kind === 'song' ? 'Adding your sound…' : 'Adding your picture…');
+      note(kind === 'song' ? 'Adding your sound…' : kind === 'faces' ? 'Cutting your head out… The first photo can take a few minutes.' : 'Adding your picture…');
       try {
         const r = await reach(`/api/meet/photo?kind=${kind}&name=${encodeURIComponent(f.name)}${M.id ? '&id=' + M.id : ''}`, { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error(j.error);
         got(j); drawPics(); drawSong(); note('');
@@ -121,7 +121,7 @@
       const paint = () => { g.drawImage(im, 0, 0, c.width, c.height); if (!line) return; g.beginPath(); line.forEach(([x, y], n) => g[n ? 'lineTo' : 'moveTo'](x * c.width, y * c.height)); g.lineWidth = 5 * d; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.stroke(); };
       const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
       c.onpointerdown = e => { c.setPointerCapture(e.pointerId); line = [at(e)]; paint(); }; c.onpointermove = e => { if (line) { line.push(at(e)); paint(); } };
-      c.onpointerup = async () => { const pts = line; line = null; if (!pts || pts.length < 8) return; try { note('Cutting it out…'); got(await api('/api/meet/trace', { id: M.id, i, points: pts })); drawPics(); note(''); soon(0); shut(); } catch (x) { $('mtDraw').querySelector('p').textContent = x.message; paint(); } };
+      c.onpointerup = async () => { const pts = line; line = null; if (!pts || pts.length < 8) return; try { note('Cutting it out…'); got(await api('/api/meet/trace', { id: M.id, i, points: pts })); drawPics(); note(''); soon(0); shut(); } catch (x) { $('mtDraw').querySelector('p').textContent = x.message; paint(); note(''); } };
       paint(); $('mtDraw').querySelector('p').textContent = 'Draw one line all the way round your head and hair.'; $('mtDraw').classList.add('open');
     };
     im.onerror = shut; im.src = file(M.st.faces[i].photo);
