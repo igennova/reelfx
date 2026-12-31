@@ -16,6 +16,7 @@ Everything else in reelfx works without AI."""
 import json, os, re, shutil, subprocess, textwrap, time, urllib.request, urllib.error
 
 from .over import TOP
+from . import pack_library
 
 MODEL = 'claude-opus-5-5'
 FALLBACK = ('claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5')   # models that take fallbacks='default'
@@ -28,9 +29,12 @@ PROVIDERS = {   # id -> (name, default model, needs a key)
     'gemini': ('Google Gemini', 'gemini-flash-latest', True),
     'openrouter': ('OpenRouter', 'openrouter/auto', True),
 }
-TEXT_STYLES = ['big', 'shine', 'solid', 'chrome', 'serif', 'sticker', 'bold', 'cinema', 'creator', 'studio', 'signature', 'story', 'boxed', 'highlight', 'pop', 'bounce', 'plain', 'glow', 'curve', 'marker', 'bubble', 'neon', 'gradient', 'typewriter', 'zoom', 'colorbox', 'slide', 'glitch', 'outline']
+# Only shipped template ids go in the brief. Personal template files stay local.
+_PACKS, _ = pack_library.catalog(None)
+TEXT_STYLES = list(pack_library.caption_names(_PACKS))
+VISUAL_STYLES = {k: {key: item['seconds'] for key, item in _PACKS[k].items()} for k in ('vfx', 'transitions')}
 OVERLAYS = ['light leak', 'speed lines']
-EFFECTS = ['hook', 'text', 'title', 'glitch', 'flash', 'confetti', 'brush', 'blocks', 'cards', 'overlay', 'zoom', 'shake', 'bw', 'focus', 'bgcolor', 'outline', 'halftone', 'thermal', 'silver', 'paper', 'galaxy']
+EFFECTS = [*VISUAL_STYLES, 'hook', 'text', 'title', 'glitch', 'flash', 'confetti', 'brush', 'blocks', 'cards', 'overlay', 'zoom', 'shake', 'bw', 'focus', 'bgcolor', 'outline', 'halftone', 'thermal', 'silver', 'paper', 'galaxy']
 
 HOOK_STYLES = ['appear', 'invisible', 'flash']                                   # and as STYLES there
 HOOK_COLORS = ['red', 'orange', 'gold', 'green', 'blue', 'violet', 'pink']      # the same names as COLORS in hooks.py
@@ -73,13 +77,13 @@ SCHEMA = {
         'smart': {'type': 'boolean', 'description': 'add sound effects and overlays by meaning'},
         'cut': {'type': 'boolean', 'description': 'cut silences (custom template)'},
         'clean_voice': {'type': 'boolean', 'description': 'take room noise (fan, hiss, hum) out of the voice and even out its loudness'},
-        'effects': {'type': 'array', 'description': 'effects on parts of the video; templates other than custom take only hook, title, glitch, flash, confetti, brush, blocks, cards, overlay, zoom, shake and bw', 'items': {
+        'effects': {'type': 'array', 'description': 'effects on parts of the video; templates other than custom take only hook, title, vfx, transitions, glitch, flash, confetti, brush, blocks, cards, overlay, zoom, shake and bw', 'items': {
             'type': 'object',
             'properties': {
                 'type': {'type': 'string', 'enum': EFFECTS},
                 't0': {'type': 'number', 'description': 'source seconds'},
                 't1': {'type': 'number'},
-                'style': {'type': ['string', 'null'], 'description': 'for type text: ' + ' | '.join(TEXT_STYLES) + '. For type title: glitch (the letters tear in red and cyan) or null. For type glitch: soft (less strong) or null (strong). For brush and blocks, the shot behind: dark (the usual one, it stands out most) | close (same colours, for a light edit) | mono (black and white). For type hook: ' + ' | '.join(HOOK_STYLES)},
+                'style': {'type': ['string', 'null'], 'description': 'for type text: ' + ' | '.join(TEXT_STYLES) + '. For vfx and transitions choose the matching style id from visual_styles_seconds. For type title: glitch (the letters tear in red and cyan) or null. For type glitch: soft (less strong) or null (strong). For brush and blocks, the shot behind: dark (the usual one, it stands out most) | close (same colours, for a light edit) | mono (black and white). For type hook: ' + ' | '.join(HOOK_STYLES)},
                 'query': {'type': ['string', 'null'], 'description': 'for type overlay: ' + ' | '.join(OVERLAYS)},
                 'text': {'type': ['string', 'null'], 'description': 'for type title: the title text, 2-6 words. For type hook: its 1-4 big words, or null for the first strong words they say'},
                 'on': {'type': ['string', 'null'], 'description': 'for halftone, thermal, paper and galaxy: person | background | all (the whole picture); for silver: person | all; else null'},
@@ -106,10 +110,12 @@ everything the request doesn't change (a follow-up like "remove the confetti" ch
 - Pick exactly one template from the catalog. When the request names one, even inside a sentence ("crazy studio effects" is Studio), use that one. Otherwise match it
   to the delivery and the content (the catalog says what each is for).
 - Hero words: 0-4 words copied exactly from the transcript that carry the idea (nouns, contrasts, numbers), never filler.
-- Effects: hook, title, glitch, flash, confetti, brush, blocks, cards, overlay, zoom, shake and bw (black-and-white) go on top of any template. Other templates have their own effects
+- Effects: hook, title, vfx, transitions, glitch, flash, confetti, brush, blocks, cards, overlay, zoom, shake and bw (black-and-white) go on top of any template. Other templates have their own effects
   already, so add these there only when the user asks, and keep the ones in the current edit. Text styles on a part, focus blur,
   colour room and shaders only render with the "custom" template (Captions & Effects): pick it if the user asks for those.
   Effect times are source seconds inside the video; 1.5-3 s each.
+- Use type "vfx" for a requested overlay and "transitions" for a preset that covers a cut. Use the style id in visual_styles_seconds under the same type.
+  The value is the suggested duration in seconds. Centre a transition on the cut. Keep the underlying clips and speech in sync.
 - "glitch" tears the whole picture into sideways slices with red and blue split apart, and has its own sound: 0.6-1.8 s, on the first
   second or on one strong word. "flash" is one white flash (give it 0.5 s). "confetti" shoots from both bottom corners (3 s).
 - "brush" and "blocks" are transitions, on any template. brush: the picture breaks into brush strokes that fly off, first the room, then the person,
@@ -811,6 +817,11 @@ def _clean(out, catalog, edl, duration):
         if b - a < 0.3:
             continue
         g = dict(type=t, t0=round(a, 2), t1=round(b, 2))
+        if t in VISUAL_STYLES:
+            preset = e.get('style')
+            if not isinstance(preset, str) or preset not in VISUAL_STYLES[t]:
+                continue
+            g.update(preset=preset, color=_PACKS[t][preset]['color'], intensity=1)
         if t == 'text':
             if e.get('style') not in TEXT_STYLES:
                 continue
@@ -910,7 +921,8 @@ def suggest(catalog, words_src, edl, duration, clips=None, prompt=None, current=
     brief = {
         'duration_seconds': round(duration, 1),
         'catalog': catalog,
-        'text_styles': TEXT_STYLES, 'overlays': OVERLAYS,
+        'text_styles': pack_library.caption_names(_PACKS), 'overlays': OVERLAYS,
+        'visual_styles_seconds': VISUAL_STYLES,
         'editor_brain': {k: edl.get(k) for k in ('hook', 'heroes', 'look', 'words_per_sec')},
         'moments': [{'t': m['t'], 'type': m['type'], 'trigger': m['trigger']} for m in edl.get('moments', [])][:40],
         'best_clips': clips or [], 'user_pictures': pictures,

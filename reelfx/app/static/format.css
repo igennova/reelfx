@@ -1,0 +1,87 @@
+/* Project format picker. Presets and editor settings share the same two cards. */
+#empty { width:min(100%,470px); max-width:470px; max-height:100%; overflow:auto; padding:12px 6px 16px; scrollbar-width:thin; }
+.startFormat h1 { font-size:clamp(21px,2.25vw,29px); letter-spacing:-.045em; line-height:1.15; font-weight:640; }
+.startFormat p { font-size:13.5px; margin-top:7px; color:var(--muted); }
+.shapeCards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+#startFormats { margin:22px 0 14px; }
+.shapeCard { text-align:left; display:flex; flex-direction:column; align-items:stretch; min-width:0; cursor:pointer; padding:6px 6px 15px; border:1px solid #ffffff26; border-radius:19px; background:linear-gradient(155deg,#29292d,#19191d); color:#f7f7fa; font:inherit; transition:border-color .16s, background-color .16s; }
+.shapeCard:hover { border-color:#ffffff66; }
+.shapeCard[aria-pressed=true] { border-color:#9beaff; box-shadow:0 0 0 1px inset #9beaff44; background:linear-gradient(145deg,#23363f,#17242c); }
+.shapeCard b { margin:13px 10px 7px; font-size:15px; font-weight:590; letter-spacing:-.025em; line-height:1.24; }
+.shapeSpecs,.shapeCard small { font-size:12px; line-height:1.45; color:#c9c9d2; margin:0 10px; }
+.shapeCard small { color:#9b9ba5; font-variant-numeric:tabular-nums; }
+.shapeCard[aria-pressed=true] .shapeSpecs { color:#9beaff; }
+.miniScene { position:relative; display:grid; place-items:center; height:120px; border-radius:13px; overflow:hidden; isolation:isolate; background:radial-gradient(ellipse at 68% 118%,#316788,transparent 78%),#151820; }
+[data-shape="9:16"] .miniScene { background:radial-gradient(ellipse at 38% 116%,#874d83,transparent 75%),#201923; }
+.miniScene:before { content:""; position:absolute; inset:0; opacity:.11; background-image:linear-gradient(#fff5 1px,transparent 1px),linear-gradient(90deg,#fff5 1px,transparent 1px); background-size:18px 18px; mask-image:linear-gradient(transparent,black); }
+.netIcons,.chosen { position:absolute; top:9px; }
+.netIcons { width:46px; left:10px; height:20px; }
+.chosen { width:17px; height:17px; top:11px; right:11px; border-radius:50%; border:1px solid #ffffff50; }
+[aria-pressed=true] .chosen { background:#9beaff; border-color:#9beaff; }
+[aria-pressed=true] .chosen:before { content:""; display:block; width:7px; height:4px; margin:4px auto; border:solid #0d2532; border-width:0 0 2px 2px; transform:rotate(-45deg); }
+.miniScreen { display:grid; place-items:center; position:relative; width:56%; max-width:112px; aspect-ratio:16/9; margin-top:19px; border-radius:7px; background:radial-gradient(ellipse at bottom left,#7fe0f3,transparent 56%),linear-gradient(135deg,#529fce,#384182); box-shadow:inset 0 0 0 1px #ffffff70,0 9px 18px #05051250; }
+[data-shape="9:16"] .miniScreen { width:43px; aspect-ratio:9/16; background:radial-gradient(ellipse at left bottom,#fea585,transparent 60%),linear-gradient(145deg,#a384f2,#c04986); }
+.miniScreen:before { content:""; border:solid transparent; border-width:6px 0 6px 10px; border-left-color:#fff; margin-left:2px; filter:drop-shadow(0 2px 4px #0002); }
+#empty #masc { display:none; }
+#drop { padding:20px 10px; border:1px dashed #ffffff36; border-radius:17px; background:#ffffff03; }
+#drop.over,#drop:hover { background:#ffffff09; box-shadow:none; border-color:#9beaff99; transform:none; }
+#drop .startUpload { display:inline-flex; align-items:center; gap:7px; }
+#drop .startDrag { color:var(--muted); margin-left:8px; font-size:13px; }
+#drop p { font-size:12px; margin:10px auto 0; color:var(--faint); }
+#empty .link { width:100%; max-width:100%; }
+#empty .clips { width:100%; max-width:100%; }
+#canvasSettings,#fmtSeg button { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+#canvasSettings { flex-shrink:0; font-size:12px; }
+#canvasSettings b { font-weight:580; }
+#canvasSettings span { color:var(--muted); }
+#canvasSettings i,#fmtSeg i { width:14px; height:9px; border:1.5px solid currentColor; border-radius:2px; }
+#canvasSettings[data-shape="9:16"] i,#fmtSeg [data-v="9:16"] i { width:9px; height:14px; }
+.noproj #canvasSettings { display:none; }
+#formatDialog { width:min(454px,94vw); max-height:94dvh; margin:auto; padding:20px; border-radius:24px; border:1px solid var(--line2); color:var(--text); background:linear-gradient(150deg,#26262a,#131315 70%); box-shadow:0 35px 120px #000c; }
+#formatDialog::backdrop { background:#08080bb8; backdrop-filter:blur(6px); }
+#formatDialog .editTop { margin-bottom:15px; }
+#formatDialog h3 { font-size:13px; margin:17px 0 8px; font-weight:560; }
+#formatDialog .miniScene { height:99px; }
+#formatDialog .miniScreen { transform:scale(.82); margin-top:18px; }
+#formatDialog .shapeCard { padding-bottom:10px; }
+#formatDialog .shapeCard b { margin-top:8px; font-size:14px; margin-bottom:4px; }
+.formatSeg { display:flex; background:#0c0c0e; padding:3px; border-radius:12px; border:1px solid #ffffff16; }
+.formatSeg button { height:31px; flex:1; white-space:nowrap; padding:0 9px; background:none; color:#b4b4be; cursor:pointer; border:0; border-radius:9px; font:inherit; font-size:12.5px; }
+#fitChoices [data-mode="blur"] { flex:1.75; }
+#formatDialog button:not(.shapeCard)[aria-pressed=true] { background:#333339; box-shadow:inset 0 1px #ffffff1a; color:white; }
+#trackOption:not([hidden]) { display:flex; align-items:center; gap:7px; margin-top:14px; font-size:13px; cursor:pointer; }
+#trackOption input { accent-color:#9beaff; }
+#trackOption span { margin-left:auto; color:var(--muted); font-size:12px; }
+#modeHint,#outputSummary,#otherShape { font-size:12px; line-height:1.4; margin-top:8px; color:var(--muted); }
+#otherShape { margin-top:12px; }
+#otherShape summary { cursor:pointer; }
+#otherShape button { margin-top:6px; }
+#formatDialog .editFoot { padding-top:14px; border-top:1px solid var(--line); margin-top:15px; }
+#outputSummary { margin:0; }
+#previewZones { inset:auto; pointer-events:none; z-index:7; overflow:hidden; border-radius:17px; }
+#sz { z-index:1200; }
+#blurBack { position:absolute; inset:-6%; width:112%; height:112%; filter:blur(10px) brightness(.78); }
+@media(max-width:760px) {
+  #canvasSettings span,#canvasSettings i,.top .crumb { display:none; }
+  .top #canvasSettings { gap:1px; padding:0 6px; }
+  .top #newBtn { font-size:12px; padding:0 5px; }
+  .shapeCard b { font-size:14px; }
+}
+@media(max-width:460px) {
+  #empty { padding:8px 0; }
+  #startFormats { margin-top:15px; }
+  .shapeCards { gap:8px; }
+  .shapeCard b,#formatDialog .shapeCard b { font-size:13px; margin:10px 5px 6px; }
+  .shapeSpecs,.shapeCard small { font-size:11px; margin:0 5px; }
+  .netIcons { width:36px; }
+  .miniScene { height:108px; }
+  #formatDialog { padding:14px; }
+  .top #canvasSettings svg { display:none; }
+  #fitChoices button { padding:0 4px; font-size:12px; }
+  .top #newBtn { font-size:0; }
+  .top #newBtn:before { content:"+ New"; font-size:12px; }
+}
+@media (max-width:760px) {
+  #tlScroll { max-height: min(24dvh,215px); }
+  .sz span { display:none; }
+}

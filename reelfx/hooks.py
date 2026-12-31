@@ -10,15 +10,15 @@ flash: a dark room and you as a white shape, two flashes, and on the next one yo
 import hashlib, html, json, os, re, shutil, subprocess, sys, tempfile
 import numpy as np
 from . import project
-from .util import HF, PKG, fresh, log, npx_hf, probe, tool
+from .util import FPS, HF, PKG, fresh, log, npx_hf, probe, tool
 
 STYLES = {'appear': 'Appear', 'invisible': 'Invisible', 'flash': 'White flash'}
 COLORS = {'red': (255, 31, 26), 'orange': (255, 122, 20), 'gold': (255, 190, 40), 'green': (40, 225, 90), 'blue': (30, 130, 255), 'violet': (138, 70, 255), 'pink': (255, 50, 150)}
 SOUNDS = ('glitch', 'whoosh', 'boom', 'none')
 WANT = {}                                 # --hook-style: a hook from the command line
 SHORTEST, LONGEST, USUAL = 1.4, 3.5, 2.2
-FPS = 30
 VERSION = hashlib.sha1(b''.join(open(f, 'rb').read() for f in (__file__, f'{PKG}/fx/hook_appear.html', f'{PKG}/fx/person.js'))).hexdigest()[:10]      # an update draws them anew
+VERSION += f'-{FPS}fps'
 EFFECT_SOUND = re.compile(r'<audio\b[^>]*></audio>')
 VOICE = re.compile(r'src="[^"]*/(cam|voice|src|cutout)\.')
 

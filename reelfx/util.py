@@ -3,7 +3,8 @@ import json, os, shlex, shutil, subprocess, sys
 
 PKG = os.path.dirname(os.path.abspath(__file__))
 HF = os.environ.get('REELFX_HYPERFRAMES', 'hyperframes@0.9.46')   # pinned HyperFrames CLI (npx)
-FPS = 30
+_rate = os.environ.get('REELFX_MEDIA_FPS')
+FPS = int(_rate) if _rate in ('24', '30', '60') else 30
 WIN = os.name == 'nt'
 ROOT = os.path.dirname(PKG)
 # reelfx itself as a command (the app, MCP server and preview builder run it); works the same on macOS, Linux and Windows

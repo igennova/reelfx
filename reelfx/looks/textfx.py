@@ -154,13 +154,20 @@ def render(style, groups, W, H, keys=(), prefix='tx', dur_end=1e9, track=60, sto
     css, body, js = '', [], []
     P = prefix
     look = tidy(look)
-    c, a = look.get('color') or COLORS[style][0], look.get('accent') or COLORS[style][1]
+    preset = None
+    if style not in STYLES:
+        from .. import pack_library
+        preset = pack_library.catalog()[0]['captions'].get(style)
+        if not preset:
+            raise ValueError(f'Unknown caption style: {style}')
+    default = ('#ffffff', preset['color']) if preset else COLORS[style]
+    c, a = look.get('color') or default[0], look.get('accent') or default[1]
     size = look.get('size', 1)
     dim = 'rgba(%d,%d,%d,.38)' % _rgb(c) if c else ''
     k *= size * (.72 if style in DUO and W > H else 1)      # (three lines are a lot of a wide frame: keep them off the face)
     top = {'bold': 0.72, 'cinema': 0.86, 'creator': 0.78, 'studio': 0.80, 'signature': 0.70, 'story': 0.70, 'neon': 0.66, 'pop': 0.66,
            'boxed': 0.74, 'highlight': 0.72, 'zoom': 0.60, 'bounce': 0.70, 'colorbox': 0.70, 'slide': 0.72, 'typewriter': 0.72,
-           'glitch': 0.70, 'gradient': 0.70, 'outline': 0.70, 'plain': 0.76, 'glow': 0.70, 'curve': 0.68, 'marker': 0.70, 'bubble': 0.70, 'serif': 0.72}.get(style, 0.56)
+           'glitch': 0.70, 'gradient': 0.70, 'outline': 0.70, 'plain': 0.76, 'glow': 0.70, 'curve': 0.68, 'marker': 0.70, 'bubble': 0.70, 'serif': 0.72}.get(style, .70 if preset else .56)
     if not port:
         top = min(top + 0.06, 0.88)
     if style in DUO:                                   # three lines of it stay inside the frame, also when it is made bigger
@@ -178,7 +185,13 @@ def render(style, groups, W, H, keys=(), prefix='tx', dur_end=1e9, track=60, sto
         box = (f'position:absolute; left:{round(look["x"] * W - half)}px; width:{round(2 * half)}px; top:{round(look["y"] * H - tall)}px; height:{round(2 * tall)}px; '
                'display:flex; flex-direction:column; justify-content:center; z-index:40; text-align:center;')
     wide = 2 * half if 'x' in look else W * (1 - 2 * side)
-    if style in DUO:
+    if preset:
+        css = (pack_library.ROOT / 'app/static/pack-captions.css').read_text(encoding='utf-8')
+        css += f'\n.{P} {{ {box} color:{c};font-family:{preset["font"]};font-size:{round(preset["size"]*k)}px;--ink:{a}; }}'
+        js.append(f'document.querySelectorAll(".{P} .w").forEach(w=>{{'
+                  'tl.set(w,{attr:{"data-said":"1","data-lit":"1"}},+w.dataset.t);'
+                  'tl.set(w,{attr:{"data-lit":"0"}},+w.dataset.e);});')
+    elif style in DUO:
         with open(os.path.join(os.path.dirname(__file__), '..', 'app', 'static', 'duo.css'), encoding='utf-8') as f:
             shared = re.sub(r'/\*.*?\*/', '', f.read(), flags=re.S)
         css = f'''      .{P} {{ {box} font-size:{round(DUO[style] * k)}px; --c:{c}; --a:{a}; }}
@@ -302,7 +315,7 @@ def render(style, groups, W, H, keys=(), prefix='tx', dur_end=1e9, track=60, sto
     if glow:
         css += f'\n      .{P} .in {{ filter:drop-shadow(0 0 {max(2, round(7 * k))}px {glow}) drop-shadow(0 0 {round(26 * k)}px {glow}); }}'
     base_fs = round({'bold': 74, 'cinema': 44, 'creator': 60, 'studio': 44, 'signature': 78, 'story': 70, 'neon': 76, 'pop': 62, 'boxed': 52, 'highlight': 64, 'zoom': 150, 'bounce': 66, 'colorbox': 66,
-                     'slide': 60, 'typewriter': 50, 'glitch': 68, 'gradient': 72, 'outline': 78, 'plain': 54, 'glow': 66, 'curve': 74, 'marker': 92, 'bubble': 84, **DUO}[style] * k)
+                     'slide': 60, 'typewriter': 50, 'glitch': 68, 'gradient': 72, 'outline': 78, 'plain': 54, 'glow': 66, 'curve': 74, 'marker': 92, 'bubble': 84, **DUO}.get(style, preset['size'] if preset else 60) * k)
     n = 0
     for g_i, g in enumerate(groups):
         t0, t1 = _span_times(g_i, groups, dur_end)
@@ -343,5 +356,7 @@ def render(style, groups, W, H, keys=(), prefix='tx', dur_end=1e9, track=60, sto
         cur = '<i class="cur"></i>' if style in ('story', 'typewriter') else ''
         inner = f'<div class="in">{inner}{cur}</div>' if look else inner + cur
         extra = f' b{g_i % 4}' if style == 'colorbox' else f' duo {style} b{g_i % 4}' if style in DUO else ''
+        if preset:
+            extra = ' packCap ' + preset['effect']
         body.append(f'<div id="{P}{g_i}" class="clip {P}{extra}" data-start="{max(t0 - 0.03, 0):.3f}" data-duration="{t1 - t0 + 0.03:.3f}" data-track-index="{track + g_i % 2}"{own}>{inner}</div>')
     return css, body, js

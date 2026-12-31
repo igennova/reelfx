@@ -15,6 +15,8 @@ reelfx doctor                 # tools + whisper model
 reelfx library                # asset folders; add the user's: reelfx library add ~/path/to/sfx-library
 ```
 
+For speech-timed motion graphics, animated comparisons or effects on a particular occurrence of a phrase, use [reelfx Motion Editor](../reelfx-motion/SKILL.md). It builds a Custom edit or an overlay for the selected template.
+
 ## 1. Find the clip (long videos only)
 
 `reelfx plan LONG.mp4` prints **BEST CLIPS**: sentence-aligned 20-60 s windows scored by hook + energy.

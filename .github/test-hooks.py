@@ -1,8 +1,19 @@
 """The hook at the start of an edit: its words, its length and the pieces it is drawn from. Usage: test-hooks.py"""
-import os, sys
+import os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
 from reelfx import hooks
+
+# A fresh render process must use the camera's frame clock for masks and animation.
+for rate in (24, 30, 60):
+    subprocess.run([sys.executable, '-c', """
+import os
+from reelfx import hooks, util
+fps = int(os.environ['REELFX_MEDIA_FPS'])
+assert hooks.FPS == util.FPS == fps
+assert hooks.length(1.72, [], 3) == round(1.72 * fps) / fps
+assert f'{fps}fps' in hooks.VERSION
+"""], cwd=sys.path[0], env=dict(os.environ, REELFX_MEDIA_FPS=str(rate)), check=True)
 
 W = lambda s, step=.3: [dict(w=w, t0=i * step + .1, t1=i * step + .1 + step * .9) for i, w in enumerate(s.split())]
 say = 'crazy hooks are not difficult if you know how'

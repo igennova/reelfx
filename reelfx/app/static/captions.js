@@ -49,9 +49,11 @@ function capArc(text, fs, wide, bend) {
 }
 function capVars(style, look) {
   const d = CAP[style], a = look.accent || d[6], c = look.color || d[5];
+  const preset=window.packLibrary?.preset(style);
+  if(preset)return 'color:'+c+';--ink:'+a+';font-family:'+preset.font+';font-size:calc('+preset.size*(look.size||1)+' * var(--k));';
   return (c ? `--c:${c};` : '') + (a ? `--a:${a};--ia:${inkOn(a)};` : '') + (look.size ? `--k:calc(var(--k1) * ${look.size});` : '');
 }
-const capCls = (style, look) => `lc ${DUO.includes(style) ? 'duo ' : ''}${style}${look.accent ? ' one' : ''}${look.color ? ' ink' : ''}`;
+const capCls = (style, look) => window.packLibrary?.preset(style) ? 'lc packCap '+window.packLibrary.preset(style).effect : `lc ${DUO.includes(style) ? 'duo ' : ''}${style}${look.accent ? ' one' : ''}${look.color ? ' ink' : ''}`;
 function capHtml(style, look, ws, i, id) {               // ws: [{w, said, on, k}]
   const d = CAP[style], size = look.size || 1, [box, wide] = capBox(style, look), svg = style === 'curve', long = Math.max(...ws.map(w => w.w.trim().length));
   const words = ws.map((w, n) => `<${svg ? 'tspan' : 'span'} class="w ${w.said ? 'said' : ''} ${w.on ? 'on' : ''} ${w.k ? 'k' : ''} c${n % (style === 'pop' ? 4 : 3)}">${esc(w.w.trim())}</${svg ? 'tspan' : 'span'}>`).join(' ');
@@ -68,10 +70,13 @@ function capHtml(style, look, ws, i, id) {               // ws: [{w, said, on, k
 }
 let capG = [], capKey = '';
 const capParts = () => S.segs.filter(g => g.type === 'text');
-const capOwner = (t) => capParts().find(g => g.t0 <= t && t < g.t1) || null;
+const capOwner = (t) => capParts().findLast(g => g.t0 <= t && t < g.t1) || null;
 function capGroups() {                                   // the words, a caption at a time: each part of the video has its own style (compose.py)
   const parts = capParts(), key = JSON.stringify([S.timed.length, S.fixRev, S.timed[0], S.baseCap, parts.map(g => [S.segs.indexOf(g), g.style, g.t0, g.t1])]); if (key === capKey) return capG;
-  const by = new Map(); for (const w of S.timed) { const o = capOwner(w.t0), n = o ? S.segs.indexOf(o) : -1; by.has(n) ? by.get(n).push(w) : by.set(n, [w]); }
+  const by = []; for (const w of S.timed) {
+    const o = capOwner(w.t0), n = o ? S.segs.indexOf(o) : -1;
+    if(by.at(-1)?.[0]===n)by.at(-1)[1].push(w);else by.push([n,[w]]);
+  }
   capG = [];
   for (const [n, ws] of by) { const style = n < 0 ? S.baseCap : S.segs[n].style, [, , mw, mc] = CAP[style] || CAP.bold; let g = [];
     for (const w of ws) { const p = g[g.length - 1];
@@ -97,6 +102,10 @@ function drawLive() {
       html = capHtml(st, (seg ? seg.cap : S.capLook) || {}, g.ws.map(w => ({ w:w.w, said:w.t0 <= at, on:w.t0 <= at && at < w.t1 + .05, k:keys.has(norm(w.w)) })), i, 'livearc'); }
   }
   if (html !== capHtmlNow) { live.innerHTML = html; capHtmlNow = html; }
+  if(live.firstChild && capOn && typeof ReelText!=="undefined"){
+    const shift=ReelText.match({target:'caption',a:capOn.ws[0].t0},myRows('positions'));
+    live.firstChild.style.translate=shift?(100*shift.x)+'cqw '+(100*shift.y)+'cqh':'';
+  }
 }
 
 // ---- what you are changing: the part you picked, or the whole video
@@ -113,9 +122,9 @@ function capSet(style, look, target) {                   // look: the whole new 
   if (S.guess && S.tpl && S.tpl.id !== 'custom') selectTpl('custom');      // a template reelfx picked by itself is not one to ask about
   withFx('text', capName(style) + ' captions', () => {
     if (inPreview()) { const t = headTime(); showVid('src'); $('srcVid').currentTime = t; }      // you see the change at once there
-    const { g, r } = target || capTarget(); $('capSw').classList.add('on'); S.hookOnly = false;
+    const { g, r } = target || capTarget();
     if (r) { addSeg({ type:'text', style, label:capName(style), cap:look }, r); return; }
-    snap(); if (g) Object.assign(g, { style, label:capName(style), cap:look }); else { S.baseCap = style; S.capLook = look; }
+    snap(); $('capSw').classList.add('on'); S.hookOnly = false; if (g) Object.assign(g, { style, label:capName(style), cap:look }); else { S.baseCap = style; S.capLook = look; }
     renderSegs(); drawTl(); });
 }
 function addText(style) {                                // a style: its own colours, and the place and size you had
@@ -155,7 +164,7 @@ function renderCap() {
     : `${part ? `Changing <b>${part[0].toFixed(1)}s – ${part[1].toFixed(1)}s</b>. <button class="lnk" onclick="S.act=S.sel=S.cp=null;drawTl()">Whole video</button>` : 'Changing the <b>whole video</b>. For another style on one part, drag across the timeline, or drag a style onto it.'}`;
   $('capWrite').style.display = S.project && !S.timed.length ? '' : 'none';
   $('capList').innerHTML = all.slice(0, more ? 99 : FIRST).map(id => { const d = CAP[id], on = id === style && !own; FXS['text_' + id] = { type:'text', style:id, label:capName(id) };
-    return `<button class="fxc csc ${on ? 'sel' : ''}" aria-pressed="${on}" data-fx="text_${id}" onclick="addText('${id}')" title="Click to use it. Or drag it onto the video or the timeline."><div class="th" data-s="${id}" style="--k1:${(id === 'zoom' ? 24 : id === 'serif' ? 21 : DUO.includes(id) ? 31 : 17) / d[0]}px"></div><b>${capName(id)}</b></button>`; }).join('');
+    return `<button class="fxc csc ${on ? 'sel' : ''}" aria-pressed="${on}" data-fx="text_${id}" onclick="addText('${id}')" title="Click to use it. Or drag it onto the video or the timeline."><div class="th" data-s="${id}" style="--k1:${(id === 'zoom' ? 24 : id === 'serif' ? 21 : DUO.includes(id) ? 31 : 17) / d[0]}px"></div><b>${esc(capName(id))}</b></button>`; }).join('');
   $('capMoreBtn').style.display = more ? 'none' : ''; capSample();
   const d = CAP[style] || CAP.bold; $('capOpts').style.display = !S.project || own ? 'none' : '';
   const rows = [['Text', style === 'gradient' ? dotRow('color', 'Auto', look.color) : dotRow('color', 'Auto', look.color)]];
@@ -199,4 +208,4 @@ function capDrop(spec, e) {                              // a style dropped on t
 $('capSize').oninput = (e) => { $('capSizeO').textContent = Math.round(e.target.value * 100) + '%'; };
 $('capSize').onchange = (e) => capChange({ size:+e.target.value === 1 ? null : +e.target.value }); $('capBend').onchange = (e) => capChange({ bend:+e.target.value });
 renderCap();
-(function tick() { drawLive(); drawFx(); requestAnimationFrame(tick); })();
+(function tick() { drawLive(); drawFx(); window.motionTools?.live(); window.packLibrary?.live(); window.demoMatch?.live(); requestAnimationFrame(tick); })();

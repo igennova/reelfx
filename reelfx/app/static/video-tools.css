@@ -1,0 +1,74 @@
+#editBar { display:flex; align-items:center; gap:6px; margin:7px 0; }
+.noproj #editBar { display:none; }
+#editBar svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.6; }
+#editBar button { white-space:nowrap; height:28px; display:inline-flex; align-items:center; justify-content:center; gap:5px; font-size:12px; }
+#editBar [aria-pressed=true], #videoDialog [aria-pressed=true] { color:#9eeaff; background:#1b414b; border-color:#75d1e533; }
+.editGroup { display:flex; align-items:center; border:1px solid var(--line); border-radius:20px; overflow:hidden; background:#0b0b0b4d; }
+.editGroup button { background:none; padding:0 9px; color:var(--text); cursor:pointer; border:none; }
+.editGroup button:disabled { opacity:.35; cursor:default; }
+.editGroup button:enabled:hover { background:#ffffff17; }
+#frameCount { min-width:32px; text-align:center; color:var(--muted); font:11px ui-monospace,monospace; }
+.seg-b.pipClip { color:#131932; background:linear-gradient(#d0c8ff,#aa9df4); height:28px; }
+.seg-b.pipClip .lb { font-weight:600; }
+.layerTarget { border:1px dashed #b6a4ff22; }
+.layerTarget.empty { font-size:11px; display:flex; justify-content:center; align-items:center; color:#b8b3cd; cursor:pointer; }
+.tlwrap.drop .layerTarget { border-color:#cbbdff; background:#6650af4d; }
+#layerBtn:hover { border-color:#b8aaff; }
+#frame video.pipMedia { position:absolute; inset:auto; cursor:grab; touch-action:none; object-fit:contain; box-shadow:none; }
+#frame video.pipMedia.selected { outline:2px solid #d0c8ff; outline-offset:-1px; }
+#frame video.pipMedia:active { cursor:grabbing; }
+#pickBar:has(.pipSize) { gap:5px; }
+#pickBar .pipSize { width:100px; flex:1; min-width:32px; accent-color:#c3b3ff; }
+#pickBar:has(.pipSize) button { padding:0 9px; white-space:nowrap; }
+#videoDialog { background:linear-gradient(125deg,#232326,#141416 75%); color:var(--text); border:1px solid var(--line2); border-radius:22px; margin:auto; width:min(728px,96vw); max-height:94dvh; padding:0; box-shadow:0 30px 110px #000b; }
+#videoDialog::backdrop { background:#050507aa; backdrop-filter:blur(7px); }
+#videoSettings { padding:20px; font-size:13px; }
+.editTop,.editFoot,.editLine,.editSpeed,.editOptions label { display:flex; align-items:center; gap:9px; }
+.editTop { justify-content:space-between; margin-bottom:16px; }
+.editTop h2 { margin:0 0 4px; font-size:19px; font-weight:630; letter-spacing:-.025em; }
+#videoSpan,#videoDialog small { color:var(--muted); font-size:12px; margin:0; }
+.editGrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(330px,1.2fr); gap:20px; }
+.editMonitor { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; border-radius:15px; border:1px solid var(--line); padding:12px; background:#0c0c0e; }
+#editCanvas { max-width:100%; max-height:355px; background:black; border-radius:7px; box-shadow:0 0 0 1px #ffffff29; }
+#frameInfo { text-align:center; }
+.editOptions b { font-weight:600; }
+.editOptions section + section { margin-top:13px; padding-top:13px; border-top:1px solid var(--line); }
+.editOptions label { gap:5px; color:#cccdd3; }
+#videoDialog input { accent-color:#a1e5fa; cursor:pointer; }
+#videoDialog input[type=number] { border:1px solid #ffffff21; border-radius:8px; width:65px; min-width:0; height:31px; padding:4px 5px; color:var(--text); background:#101012; cursor:text; font:inherit; }
+.editSpeed, .transform, .resizeLine, .cropGrid { margin-top:10px; }
+.editSpeed output { margin-left:auto; color:#a5ebff; }
+.editSpeed label:has(:disabled) { opacity:.4; }
+.transform button,.resizeLine input { flex:1; white-space:nowrap; }
+.resizeLine output { color:var(--text); width:42px; text-align:right; }
+.cropGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.cropGrid label { align-items:stretch; flex-direction:column; font-size:12px; }
+#videoDialog .cropGrid input { width:100%; }
+.freezeLine { margin-bottom:7px; }
+.editFoot { margin-top:18px; }
+#videoError:not(:empty) { margin-top:10px; color:#ffb48a; }
+@container timeline (max-width:680px) {
+  #editBar button { padding:0 8px; }
+  .editGroup button span, #pickBar:has(.pipSize) b { display:none; }
+}
+@container timeline (max-width:495px) {
+  #editBar { gap:3px; }
+  #editBar button { padding:0 6px; }
+  #videoToolsBtn svg, #frameCount, #pickBar:has(.pipSize) output, .tltool:has(#rippleBtn:not([style*="none"])) #textBtn { display:none; }
+  #editBar .sp { flex:1; }
+  #pickBar:has(.pipSize) { gap:3px; }
+  #pickBar:has(.pipSize) button,.tltool:has(#rippleBtn) > button { padding:0 7px; font-size:12px; }
+}
+@media (max-width:660px) {
+  #videoSettings { padding:14px; }
+  .editGrid { display:flex; flex-direction:column; gap:13px; }
+  .editMonitor { flex-direction:row; }
+  #editCanvas { max-height:148px; max-width:66%; }
+  #videoDialog input[type=number] { width:57px; }
+  .editSpeed,.transform,.editLine { gap:6px; }
+}
+@container timeline (max-width:420px) {
+  #clipEdit .btn { padding:0 7px; min-width:26px; }
+  #clipEdit b { font-size:11.5px; }
+  .tltool:has(#rippleBtn:not([style*="none"])) .h { display:none; }
+}

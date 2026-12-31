@@ -45,10 +45,10 @@ def sheet(f, times, out, wide):
     w = 300 if wide else 190; cols = 4 if wide else 6
     args, fc = [], []
     for k, t in enumerate(times):
-        args += ['-ss', f'{t:.2f}', '-i', f]
+        args += ['-ss', f'{t:.2f}', '-threads', '1', '-i', f]
         fc.append(f'[{k}:v]trim=end_frame=1,setpts=0,scale={w}:-2,setsar=1,tpad=stop_mode=clone:stop=1,format=yuv420p[p{k}]')
     fc.append(''.join(f'[p{k}]' for k in range(len(times))) + f'concat=n={len(times)}:v=1:a=0,tile={cols}x{-(-len(times) // cols)}[x]')
-    _ff(*args, '-filter_complex', ';'.join(fc), '-map', '[x]', '-frames:v', 1, '-q:v', 4, out)
+    _ff(*args, '-filter_complex_threads', '2', '-filter_complex', ';'.join(fc), '-map', '[x]', '-frames:v', 1, '-q:v', 4, out)
     return out
 
 

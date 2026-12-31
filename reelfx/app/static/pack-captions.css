@@ -1,0 +1,24 @@
+/* Both the editor's sample words and the rendered timeline get these rules. */
+.packCap { color:#fff; text-shadow:0 .05em .18em #000a; font-weight:850; line-height:1.32; letter-spacing:-.025em; }
+.packCap .w { display:inline-block; margin:0 .1em; vertical-align:middle; }
+.packCap .w:is(.on,[data-lit="1"]) { color:var(--ink); }
+.packCap.paper .w { padding:0 .16em; color:#171916; text-shadow:none; background:#fffdf1; font-weight:700; }
+.packCap.paper .w:nth-child(odd) { rotate:-3deg; }
+.packCap.paper .w:is(.on,[data-lit="1"]) { background:var(--ink); color:#171916; }
+.packCap.elegant { font-style:italic; font-weight:500; letter-spacing:.02em; }
+.packCap.glass .w { background:#132635ad; border:.02em solid #ffffff5c; padding:.02em .24em; border-radius:.28em; backdrop-filter:blur(.12em); margin:0 .04em; }
+.packCap.terminal .w { background:#0c1914; padding:0 .12em; color:var(--ink); margin:0; }
+.packCap.terminal .w:is(.on,[data-lit="1"]) { background:var(--ink); color:#0b2118; text-shadow:none; }
+.packCap.comic,.packCap.echo,.packCap.stamp,.packCap.split { text-transform:uppercase; }
+.packCap.comic { font-style:italic; -webkit-text-stroke:.06em #15141c; paint-order:stroke fill; text-shadow:.055em .055em #12111a; }
+.packCap.comic .w:is(.on,[data-lit="1"]) { rotate:-6deg; scale:1.14; }
+.packCap.marker .w:is(.on,[data-lit="1"]) { color:white; background:linear-gradient(transparent 48%,var(--ink) 48% 89%,transparent 89%); }
+.packCap.echo .w { text-shadow:.02em .05em #251535,.045em .1em var(--ink),.07em .17em #2b143d; }
+.packCap.wave .w:is(.on,[data-lit="1"]) { translate:0 -.16em; }
+.packCap.stamp .w:is(.on,[data-lit="1"]) { background:var(--ink); color:#fff; outline:.025em solid var(--ink); outline-offset:.04em; padding:0 .12em; rotate:-4deg; }
+.packCap.underline .w:is(.on,[data-lit="1"]) { color:white; box-shadow:inset 0 -.1em var(--ink); }
+.packCap.spot { line-height:1.48; }
+.packCap.spot .w:is(.on,[data-lit="1"]) { color:#191610; background:var(--ink); border-radius:.15em; padding:0 .12em; text-shadow:none; }
+.packCap.split .w:is(.on,[data-lit="1"]) { color:white; text-shadow:-.045em 0 var(--ink),.045em 0 #53ecff; }
+.packCap:is(.terminal,.wave,.stamp,.echo,.split,.comic) .w:not(.said,[data-said="1"]) { opacity:0; }
+.packCap:is(.glass,.elegant) .w:not(.said,[data-said="1"]) { opacity:.45; }

@@ -1,0 +1,48 @@
+#libPacks { flex:none; display:flex; align-items:center; gap:8px; margin:0 14px 10px; padding:10px 12px; color:var(--text); border:1px solid var(--line); border-radius:11px; background:#ffffff07; text-align:left; font:600 13px Inter,sans-serif; cursor:pointer; }
+#libPacks:hover,#libPacks[aria-expanded=true] { background:#bbf6e310; border-color:#b2f6e347; }
+#libPacks svg,#libPacks[aria-expanded=true] { color:#b6f3df; }
+#libPacks span:last-child { font-size:18px; line-height:12px; }
+#libPacks[aria-expanded=true] span:last-child { transform:rotate(90deg); }
+#packTotal { margin-left:auto; color:var(--muted); font-weight:500; font-size:11px; }
+#panePacks { padding:3px 15px 24px; }
+#packTabs { display:flex; width:100%; }
+#packTabs button { flex:1; font-size:12px; padding:7px 3px; }
+.packRow { margin-top:10px; display:flex; align-items:center; gap:7px; }
+#packGroup,#packQuery,#packStars { min-width:0; background:#ffffff08; border:1px solid var(--line); color:var(--text); height:34px; font:500 12px Inter,sans-serif; padding:0 9px; border-radius:9px; }
+#packQuery { flex:1; }
+#packGroup { max-width:58%; flex:1; cursor:pointer; padding:0 5px; }
+#packFiles[hidden] { display:none; }
+#packFiles { font-size:11px; padding:5px 7px; }
+#packStars { font-size:20px; width:34px; padding:0; cursor:pointer; }
+#packCount { margin-left:auto; color:var(--faint); font:500 11px Inter,sans-serif; white-space:nowrap; }
+#panePacks p { font-size:12px; line-height:1.5; color:var(--muted); margin:11px 0 14px; }
+#panePacks #packError { color:#ffbd90; overflow-wrap:anywhere; }
+#packGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px 10px; }
+#packGrid p { grid-column:1/-1; }
+.packCell { position:relative; }
+.packCell .fxc { display:block; width:100%; }
+.packCell .fxc b { font-size:12px; font-weight:550; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.packThumb { position:relative; display:block; isolation:isolate; width:100%; aspect-ratio:5/3; border-radius:11px; overflow:hidden; container-type:size; box-shadow:0 0 0 1px var(--line); background:radial-gradient(circle at 28% 37%,#fff0c4 0 7%,transparent 7.6%), linear-gradient(155deg,#465888,#e89d85 62%,#f4bd88 86%); }
+.packThumb.second { background:radial-gradient(circle at 77% 28%,#c9fff5 0 7%,transparent 7.6%), linear-gradient(155deg,#313c72,#5badbf 62%,#9ce1d2 86%); }
+.packThumb::before,.packThumb::after { position:absolute; content:""; inset:0; background:#26234196; clip-path:polygon(0 75%,34% 45%,48% 59%,68% 31%,100% 65%,100% 100%,0 100%); }
+.packThumb::after { background:linear-gradient(0deg,#111523,#42405d); clip-path:polygon(0 49%,28% 73%,60% 87%,100% 59%,100% 100%,0 100%); }
+.packThumb.second::before,.packThumb.second::after { transform:scaleX(-1); }
+#packTabs:has([data-pack=captions].on) ~ #packGrid .packThumb { background:radial-gradient(ellipse at 85% 110%,#454361,transparent 85%),linear-gradient(140deg,#344850,#1d1e29 65%); }
+#packTabs:has([data-pack=captions].on) ~ #packGrid .packThumb::before,#packTabs:has([data-pack=captions].on) ~ #packGrid .packThumb::after { display:none; }
+.packThumb .lc { --k1:calc(100cqw / 600); --k:var(--k1); top:52%; transform:translateY(-50%); left:4%; right:4%; z-index:1; }
+.packThumb canvas,#packScene canvas { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; }
+.packStar { position:absolute; right:4px; top:4px; z-index:2; border:none; cursor:pointer; border-radius:50%; width:23px; height:23px; padding:0; color:white; font:16px/23px sans-serif; background:#09091380; }
+.packStar:hover,.packStar[aria-pressed=true],#packStars[aria-pressed=true] { color:#ffdc78; background:#332b21ed; }
+.packCell:hover .packThumb,.packCell:focus-within .packThumb { box-shadow:0 0 0 1.5px #b6f3df; }
+#packScene { position:absolute; inset:0; pointer-events:none; }
+#packScene canvas.transitions { z-index:5; }
+#frame #live { z-index:2; }
+.packThumb .lc .in { pointer-events:none; }
+#trk .packEffect { background:linear-gradient(#c9bcf8,#aa98e8); color:#281e41; }
+#trk .packCut { background:linear-gradient(#ffd6a6,#efb374); color:#3b2815; }
+#pickBar input[type=color] { flex:none; width:28px; height:26px; background:none; border:none; padding:0; cursor:pointer; }
+#pickBar output { min-width:34px; font-size:11px; }
+
+.packLink { border:0; background:none; color:#b6f3df; font:550 12px Inter,sans-serif; cursor:pointer; padding:6px 0; }
+.packLink:hover { text-decoration:underline; }
+.label .packLink { float:right; padding:0 0 0 10px; }

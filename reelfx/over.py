@@ -9,7 +9,7 @@ import hashlib, html, json, os, random, re, shutil, subprocess, unicodedata
 from . import project, sfx as SFX, library
 from .util import log
 
-TOP = ('zoom', 'shake', 'bw', 'title', 'sfx', 'overlay', 'glitch', 'flash', 'confetti', 'made', 'pic', 'hook', 'brush', 'blocks')
+TOP = ('zoom', 'shake', 'bw', 'title', 'sfx', 'overlay', 'glitch', 'flash', 'confetti', 'made', 'pic', 'hook', 'brush', 'blocks', 'audio', 'pip', 'motion', 'vfx', 'transitions')
 DRAWN = ('glitch', 'flash', 'confetti', 'leak', 'lines', 'pic', 'brush', 'blocks')          # drawn by code, over the finished page
 CONFETTI = ['#ff3b5c', '#ffc531', '#2ec4ff', '#3ddc84', '#a56bff', '#ffffff']
 ROOT = re.compile(r'(<div id="root"[^>]*>\n)')
@@ -166,8 +166,20 @@ def by_code(s):
     return dict(s, type=kind) if kind else s
 
 
+def text_shift(s):
+    """Screen-space offsets relative to the template's resting position."""
+    return {k: min(1.0, max(-1.0, float(s.get(k, 0)))) for k in ('x', 'y')}
+
+
 def layer(s, i, a, z, W, H, snd, stage='#stage', punch=1.16, pre='tt', track=20):
     """One zoom, shake, bw or title from a to z -> (html, timeline lines, sounds), or None for another type."""
+    if s['type'] == 'zoom' and 'matchScale' in s:
+        scale = s['matchScale']
+        if type(scale) not in (float,int) or not 1 <= scale <= 1.6:
+            raise ValueError('Invalid jump cut framing.')
+        # A demo jump changes framing on the exact cut frame, without adding a sound.
+        return [], [f'tl.set("{stage}", {{scale:{scale}}}, {a:.4f});',
+                    f'tl.set("{stage}", {{scale:1}}, {z:.4f});'], []
     if s['type'] == 'zoom':
         return [], [f'tl.to("{stage}", {{scale:{punch}, duration:0.22, ease:"power3.out"}}, {a:.3f});', f'tl.to("{stage}", {{scale:1, duration:0.3, ease:"power2.inOut"}}, {z:.3f});'], [(a, snd['whoosh'], 0.4, 0.25)]
     if s['type'] == 'shake':
@@ -180,7 +192,10 @@ def layer(s, i, a, z, W, H, snd, stage='#stage', punch=1.16, pre='tt', track=20)
         lines, fs = title_lines(s['text'], W, H)
         text, glitch = '<br>'.join(html.escape(x) for x in lines), s.get('style') == 'glitch'
         ghosts = ''.join(f'<span class="gx" id="{pre}{i}{n}" aria-hidden="true" data-layout-ignore style="color:{c};opacity:0">{text}</span>' for n, c in (('r', '#ff1f4b'), ('b', '#13e6ff'))) if glitch else ''
-        node = [f'      <div id="{pre}{i}" class="clip ttl" data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{track + 4 + i % 2}" style="font-size:{fs}px">{text}{ghosts}</div>']
+        index = f' data-title-index="{int(s["titleIndex"])}"' if 'titleIndex' in s else ''
+        shift = text_shift(s.get('shift') or {})
+        move = f';translate:{W * shift["x"]:.3f}px {H * shift["y"]:.3f}px' if s.get('shift') else ''
+        node = [f'      <div id="{pre}{i}" class="clip ttl"{index} data-start="{a:.3f}" data-duration="{z - a:.3f}" data-track-index="{track + 4 + i % 2}" style="font-size:{fs}px{move}">{text}{ghosts}</div>']
         out = f'tl.to("#{pre}{i}", {{opacity:0, duration:0.2}}, {max(z - 0.2, a):.3f});'
         if not glitch:
             return node, [f'tl.fromTo("#{pre}{i}", {{opacity:0, scale:1.4, filter:"blur(10px)"}}, {{opacity:1, scale:1, filter:"blur(0px)", duration:0.3, ease:"power3.out"}}, {a:.3f});', out], [(a, snd['click'], 0.3, 0.4)]
@@ -256,13 +271,19 @@ def apply(work):
         log('effects: this template cannot take effects on top'); return 0
     with open(f'{work}/build/timeline.json', encoding='utf-8') as fh:
         tl = json.load(fh)
-    W, H, dur, m = tl['W'], tl['H'], tl['duration'], tl.get('segments') or []
+    W, H, dur = tl['W'], tl['H'], tl['duration']
+    m = tl.get('segments') or [[0, dur, 0]]
     W, H = project._size(work) if project._size(work)[0] else (W, H)          # (some templates frame the clip in another shape)
-    segs = []
+    segs, placements = [], []
     for e in effects:
         if e['type'] == 'hook':                                  # it opens the edit, whatever the times say
             continue
         a, z = to_cut(float(e.get('t0', 0)), m, dur), to_cut(float(e.get('t1', 1e9)), m, dur)
+        if e['type'] == 'title' and e.get('target') in ('hook', 'word', 'caption', 'captions'):
+            # Reposition the text already present in this template, keeping its animation.
+            if z > a:
+                placements.append(dict(text_shift(e), target=e['target'], at=a))
+            continue
         if e['type'] == 'pic':
             e = dict(e, file=picture(e.get('src'), work))
             if not e['file']:
@@ -270,7 +291,25 @@ def apply(work):
         if z - a > 0.05:
             segs.append(by_code(dict(e, t0=a, t1=z)))
     snd, body, js, sounds = SFX.write_all(f'{work}/assets'), [], [], []
+    graphics = [s for s in segs if s['type'] == 'motion']
+    if graphics:
+        from . import motion
+        motion.add_to_page(body, js, graphics, W, H)
+    visuals = [s for s in segs if s['type'] in ('vfx', 'transitions')]
+    if visuals:
+        from . import pack_library
+        pack_library.add_to_page(body, js, visuals, W, H)
     for i, s in enumerate(segs):
+        if s['type'] in ('motion', 'vfx', 'transitions'):
+            continue
+        if s['type'] == 'pip':
+            from . import video_tools
+            body.append(video_tools.layer_tag(work, s, i, W, H))
+            continue
+        if s['type'] == 'audio':
+            from . import timeline_audio
+            body.append(timeline_audio.tag(work, s, i))
+            continue
         got = drawn(s, i, s['t0'], s['t1'], W, H, snd) if s['type'] in DRAWN else \
             layer(s, i, s['t0'], s['t1'], W, H, snd, stage='#over', punch=1.1, pre='ov', track=84)      # 1.1: captions stay inside the frame
         if got:
@@ -288,6 +327,11 @@ def apply(work):
     sounds += burst.sounds(bursts, snd)
     page, hb, hj, hs = hooks.put(work, page, effects, tl.get('words') or [], W, H, dur, snd)
     body += hb; js += hj; sounds += hs
+    if placements:
+        if 'const ReelText =' not in page:
+            with open(os.path.join(os.path.dirname(__file__), 'app', 'static', 'text-layout.js'), encoding='utf-8') as f:
+                js.append(f.read())
+        js.append(f'ReelText.apply(document.getElementById("root"), {json.dumps(placements)});')
     block = '\n      <!-- data-reelfx-over: your effects, from over.json -->\n' + '\n'.join(body) + '\n      ' + project.audio_tags(sounds, dur, track0=90, prefix='over') + (burst.MARK + '\n' if bursts else '')
     page = page.replace(cues.MARK, block + cues.MARK, 1).replace('    </style>', css(W, H, (80, 90)) + '\n    </style>', 1)
     page = page.replace(cues.TL_MARK, ''.join('      ' + j + '\n' for j in js) + (burst.TL_MARK + '\n' if bursts else '') + cues.TL_MARK, 1)
@@ -300,6 +344,11 @@ def apply(work):
         cues.inject(work, W, H, dur, edl, own=True)
     if bursts:
         burst.put(work, bursts, W, H)
-    n = len(segs) + bool(hb)
-    log(f'effects: {n} of yours on top ({", ".join(sorted({s["type"] for s in segs} | ({"hook"} if hb else set())))})')
+    n = len(segs) + bool(hb) + len(placements)
+    kinds = {s['type'] for s in segs}
+    if hb:
+        kinds.add('hook')
+    if placements:
+        kinds.add('text position')
+    log(f'effects: {n} of yours on top ({", ".join(sorted(kinds))})')
     return n

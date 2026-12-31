@@ -28,7 +28,8 @@ for bend in (-100, -40, 0, 45, 100):                      # a curved line stays 
 
 # the AI changes what was asked for and keeps the rest
 from reelfx.ai_editor import caption_look, TEXT_STYLES
-assert set(TEXT_STYLES) == set(textfx.STYLES)                 # else a chat message would take the others out of the video
+from reelfx import pack_library
+assert set(TEXT_STYLES) == set(textfx.STYLES) | set(pack_library.catalog(None)[0]['captions'])                 # else a chat message would take the others out of the video
 nothing = dict(color='', accent='', glow='', place='', size=0)
 assert caption_look(nothing, dict(color='#ff0000', x=.3, y=.4)) == dict(color='#ff0000', x=.3, y=.4) and caption_look(None, None) == {}
 assert caption_look(dict(nothing, glow='#00ff00', place='top', color='auto'), dict(color='#ff0000', size=1.5)) == dict(glow='#00ff00', x=.5, y=.2, size=1.5)
