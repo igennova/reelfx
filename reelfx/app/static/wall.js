@@ -64,7 +64,7 @@
   /* the preview: made again a moment after you stop changing things, at the place where you were */
   let wait = 0;
   const soon = (ms = 700) => { clearTimeout(wait); save(); wait = setTimeout(show, ms); };
-  function empty() { $('wlPh').querySelectorAll('iframe').forEach(x => x.remove()); M.now = M.next = null; $('wlHint').textContent = M.st.main ? 'Now add some clips and photos for the cards.' : 'Add the clip of you, then your clips and photos. The preview shows up here.'; }
+  function empty() { M.busy++; $('wlPh').querySelectorAll('iframe').forEach(x => x.remove()); M.now = M.next = null; $('wlHint').textContent = M.st.main ? 'Now add some clips and photos for the cards.' : 'Add the clip of you, then your clips and photos. The preview shows up here.'; }
   async function show() {
     if (!ready()) return empty();
     if (M.adding) return;                                            // (it is made once, after the last file)

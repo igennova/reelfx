@@ -36,6 +36,8 @@ for shape in wall.SHAPES:
                         assert len(c['film']) < 2 or any(a[0] != b[0] for a, b in zip(c['film'], c['film'][1:])), 'the same clip again and again'
 assert few >= 9, f'only {few} cards round you'
 a, b = (wall.layout('4:5', dict(w=1920, h=1080, box=[.4, .3, .6, 1]), clips, wall.filled(dict(seed=s)))['cards'] for s in (1, 2)); assert a != b, 'Shuffle does nothing'
+for odd in (True, False):                                                 # one phone clip between 29 wide ones, and the other way round: it is seen too
+    mixed = [dict(n=n, tall=(n == 1) == odd, dur=9) for n in range(1, 31)]; cs = wall.deal(wall.layout('4:5', dict(w=1920, h=1080, box=[.4, .3, .6, 1]), mixed, wall.filled({}))['cards'], mixed, 15, 0); assert any(n == 1 for c in cs for n, *_ in c['film']), 'the odd one out is never seen'
 wall.layout('4:5', dict(w=1920, h=1080, box=None), clips[:1], wall.filled({}))           # nobody found, one clip, no words
 o = wall.filled(dict(word='x' * 99, shape='3:1', seconds='NaN', size='xl', box=[1, 2, 'a', 4], spot='no', seed=-4, **{'from': None})); assert (len(o['word']), o['shape'], o['seconds'], o['size'], o['box'], o['spot'], o['seed'], o['from']) == (18, '4:5', 15, 'm', None, None, 0, 0)
 assert wall.filled(None)['music'] == 'none' and wall.filled(dict(box=[.8, .9, .2, .1]))['box'] == [.2, .1, .8, .9]
@@ -66,6 +68,20 @@ with tempfile.TemporaryDirectory() as d:
     with open(os.path.join(work, 'play.html'), encoding='utf-8') as fh:
         assert 'https://' not in fh.read(), 'the preview needs the internet'
     out = os.path.join(d, 'copy'); wall.copy_for_export(p, out); assert len(os.listdir(os.path.join(out, 'assets'))) == len({c['src'] for c in lay['cards']}) + 3
+    v = s['main']['v']; was = open(os.path.join(p, 'main.mp4'), 'rb').read(); same = f('same.mp4', '-i', 'testsrc2=size=640x360:rate=25:duration=2', '-vf', "drawbox=c=red:t=fill:enable='gt(t,1)'", '-pix_fmt', 'yuv420p')
+    ok, wall.find = wall.find, lambda *a: 1 / 0
+    try:
+        wall.add(p, 'main', 'same.mp4', same); raise AssertionError('no error')
+    except ZeroDivisionError:
+        assert open(os.path.join(p, 'main.mp4'), 'rb').read() == was and wall.state(p)['main']['v'] == v, 'a failed change left half of the new clip'
+    wall.find = ok; assert wall.add(p, 'main', 'same.mp4', same)['main']['v'] != v, 'another clip with the same first picture is taken for the old one'
+    # the command never empties a folder with your own files in it
+    mine = os.path.join(d, 'mine'); os.makedirs(os.path.join(mine, 'clips')); own = f('mine/clips/1.mp4', '-i', 'testsrc=size=320x180:duration=1', '-pix_fmt', 'yuv420p'); size = os.path.getsize(own)
+    run = lambda: subprocess.run([sys.executable, '-m', 'reelfx.cli', 'wall', me, os.path.join(mine, 'clips'), '--work', mine, '--no-render'], capture_output=True, text=True, encoding='utf-8', errors='replace')
+    r = run(); assert r.returncode and 'other files' in r.stderr and os.path.getsize(own) == size, r.stderr[-300:]
+    with open(os.path.join(mine, 'wall.json'), 'w') as fh:
+        fh.write('{}')
+    r = run(); assert r.returncode and 'inside the work folder' in r.stderr and os.path.getsize(own) == size, r.stderr[-300:]
     if '--render' in sys.argv:
         video = os.path.join(d, 'wall.mp4'); subprocess.run([sys.executable, '-m', 'reelfx.cli', 'wall', '--page', out, '-o', video, '--draft'], check=True, stdout=subprocess.DEVNULL); r = probe(video)
         assert (r['w'], r['h'], r['audio']) == (1080, 1350, True) and abs(r['dur'] - 10) < .15, r

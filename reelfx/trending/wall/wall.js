@@ -9,6 +9,8 @@ word.textContent = X.word; line.textContent = X.line;
 function fit() {                                                    // a long word gets smaller, so all of it stays in the picture
   const f = X.fs * W; word.style.fontSize = f + 'px'; line.style.fontSize = f * .4 + 'px'; const most = X.wide * W, k = Math.min(1, most / (word.offsetWidth || 1)), l = Math.min(1, most / (line.offsetWidth || 1));
   word.style.fontSize = f * k + 'px'; line.style.fontSize = f * .4 * l + 'px'; line.style.top = X.word ? f * (.5 * k + .32) + 'px' : 0;
+  const half = Math.max(X.word ? word.offsetWidth : 0, X.line ? line.offsetWidth : 0) / W * (1 + .75 * (1 / WALL.end - 1)) / 2, room = Math.max(.46 - half, 0);      // as wide as it really is, it stays in the picture when it is biggest
+  X.x1 = Math.max(-room, Math.min(room, X.ex)); X.x0 = P[0] + (X.x1 - P[0]) * WALL.end;
   word.style.textShadow = line.style.textShadow = `0 0 ${f * .28}px rgba(255,255,255,.35),0 ${f * .03}px ${f * .3}px rgba(0,0,0,.45)`;
 }
 function draw(t) {

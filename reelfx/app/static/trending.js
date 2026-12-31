@@ -17,7 +17,7 @@
   tab.onclick = () => go(true);
   $('views').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b === small) { e.stopImmediatePropagation(); go(true); } else { go(false); b.classList.add('on'); } }, true);
   $('modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b !== tab) { go(false); const v = document.body.dataset.view; $('views').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === v)); } });
-  addEventListener('drop', () => go(false));                          // a video dropped here opens in the editor
-  addEventListener('keydown', e => { if (document.body.classList.contains('trending') && !document.querySelector('[aria-modal].open') && !e.metaKey && !e.ctrlKey && !['Tab', 'Enter', ' '].includes(e.key)) e.stopImmediatePropagation(); }, true);      // the editor under it must not hear Delete
+  addEventListener('drop', e => { if (!document.body.classList.contains('trending')) return; const l = [...e.dataTransfer.files]; go(false); if (l.length) takeFiles(l); });      // a video dropped here opens in the editor
+  addEventListener('keydown', e => { if (document.body.classList.contains('trending') && !document.querySelector('[aria-modal].open')) e.stopImmediatePropagation(); }, true);      // the editor under it must not hear Delete or undo
   window.addTrend = t => { const b = document.createElement('button'); b.className = 'tr-card'; b.innerHTML = `<span class="tr-art">${t.art}</span><span class="tr-txt"><b>${t.name}</b><span>${t.text}</span><small>${t.needs}</small></span>`; b.onclick = t.open; el.querySelector('.tr-grid').append(b); };
 })();

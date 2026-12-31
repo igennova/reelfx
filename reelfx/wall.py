@@ -88,13 +88,17 @@ def main_clip(src, d):
                 raise ValueError('Your main clip cannot be read.')
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-    os.replace(part, os.path.join(d, 'main.mp4')); still = os.path.join(d, 'main.png')
-    ff('-i', os.path.join(d, 'main.mp4'), '-frames:v', 1, '-update', 1, '-vf', "scale='min(iw,1280)':-2", still); box = find(still, d)
-    ff('-i', still, '-q:v', 3, os.path.join(d, 'main.jpg'))
+    still = os.path.join(d, 'main.png')
+    ff('-i', part, '-frames:v', 1, '-update', 1, '-vf', "scale='min(iw,1280)':-2", still); box = find(still, d)
+    ff('-i', still, '-q:v', 3, os.path.join(d, 'main.part.jpg')); v = hashlib.md5()
+    with open(part, 'rb') as f:
+        while b := f.read(1 << 20):
+            v.update(b)
+    os.replace(part, os.path.join(d, 'main.mp4')); os.replace(os.path.join(d, 'main.part.jpg'), os.path.join(d, 'main.jpg'))      # (only now: when something went wrong, the clip from before is still there)
     for f in (still, os.path.join(d, 'who.png')):
         if os.path.exists(f):
             os.remove(f)
-    return dict(w=w, h=h, box=box, v=hashlib.md5(open(os.path.join(d, 'main.jpg'), 'rb').read()).hexdigest()[:8])
+    return dict(w=w, h=h, box=box, v=v.hexdigest()[:10])
 
 
 def card_clip(src, out, still):
@@ -144,14 +148,17 @@ def layout(shape, main, clips, o):
     free = np.array([*at(box[0], box[1]), *at(box[2], box[3])]); mid = [(free[0] + free[2]) / 2, (free[1] + free[3]) / 2]
     sx, sy = at(*o['spot']) if o['spot'] else (mid[0], free[1] + (min(free[3], HH) - free[1]) * .64)
     fs = {'4:5': .088, '16:9': .054, '9:16': .096}[shape] * SIZES[o['size']]; wide = {'4:5': .6, '16:9': .5, '9:16': .7}[shape]
-    ww = min(max(len(o['word']) * .68 * fs, len(o['line']) * .68 * fs * .4), wide); hh = fs * (1 if o['line'] else .55)      # the words keep their place free too
-    safe = 1 / 1.4
+    ww = min(max(len(o['word']) * .78 * fs, len(o['line']) * .78 * fs * .4), wide); hh = fs * (1 if o['line'] else .55)      # the words keep their place free too
     P = [float(np.clip(mid[0], -.3, .3)), float(np.clip(mid[1], -HH * .6, HH * .6))]
     P = [float(np.clip(P[0], free[0], free[2])), float(np.clip(P[1], free[1], free[3]))]
+    # the words: on you, and whole in the picture when the camera is near
+    big = 1 + .75 * (1 / END - 1); half = min(ww * big / 2, .46); near = lambda v, p: p + (v - p) / END
+    ex = float(np.clip(near(sx, P[0]), -.5 + .04 + half, .5 - .04 - half)); ey = float(np.clip(near(sy, P[1]), -HH * .92 + fs * big / 2, HH * .92 - hh * big))
+    sx, sy = P[0] + (ex - P[0]) * END, P[1] + (ey - P[1]) * END
     keep = np.array([min(free[0], sx - ww / 2), min(free[1], sy - fs * .5), max(free[2], sx + ww / 2), min(max(free[3], sy + hh), HH + .2)]) if o['word'] or o['line'] else free
     # the cards: big ones first, each where it covers most of what is still empty, never over you
     gx, gy = np.meshgrid(np.linspace(-.5, .5, 60), np.linspace(-HH, HH, max(int(120 * HH), 8))); empty = ~((gx > keep[0]) & (gx < keep[2]) & (gy > keep[1]) & (gy < keep[3])); cards = []
-    share = np.mean([c['tall'] for c in clips]) if clips else 0; n = len(CARDS[shape]); tall = set(rng.permutation(n)[:int(round(share * n))].tolist()); gap = .012
+    share = np.mean([c['tall'] for c in clips]) if clips else 0; n = len(CARDS[shape]); many = int(round(share * n)); many = min(max(many, 1), n - 1) if 0 < share < 1 else many; tall = set(rng.permutation(n)[:many].tolist()); gap = .012
     for i, size in enumerate(CARDS[shape]):
         best = None
         for shrink in (1, .85, .7, .55):
@@ -175,11 +182,8 @@ def layout(shape, main, clips, o):
         d = distance(OUT[0] + (OUT[1] - OUT[0]) * (i / max(len(cards) - 1, 1)) ** .8); c['z'] = float(np.clip((c['k'] * d - 1) / (c['k'] - 1), 0, END - .03))
         c['gone'] = next((p for p in np.arange(0, 1.001, .002) if (1 - c['z']) / (distance(p) - c['z']) >= c['k']), 1.)
     cards.sort(key=lambda c: c['z'])
-    # the words: on you, and whole in the picture when the camera is near
-    big = 1 + .75 * (1 / END - 1); half = min(ww * big / 2, .46); near = lambda v, p: p + (v - p) / END
-    ex = float(np.clip(near(sx, P[0]), -.5 + .04 + half, .5 - .04 - half)); ey = float(np.clip(near(sy, P[1]), -HH * .92 + fs * big / 2, HH * .92 - hh * big))
     return dict(shape=shape, W=W, H=H, sec=o['seconds'], room=dict(cx=cx, cy=cy, vw=vw, vh=vh), P=P, keep=[float(v) for v in keep], cards=cards, end=END, stop=STOP, soft=SOFT,
-                text=dict(word=o['word'], line=o['line'], x0=P[0] + (ex - P[0]) * END, y0=P[1] + (ey - P[1]) * END, x1=ex, y1=ey, fs=fs, wide=wide * safe * 1.4 / big if wide * big > .92 else wide))
+                text=dict(word=o['word'], line=o['line'], x0=sx, y0=sy, x1=ex, y1=ey, fs=fs, ex=ex, wide=min(wide, .92 / big)))
 
 
 def deal(cards, clips, sec, seed):
@@ -397,8 +401,15 @@ def main(a):
         f = os.path.expanduser(f); files += [os.path.join(f, x) for x in sorted(os.listdir(f)) if x.lower().endswith(VIDEO + meet.PICTURES)] if os.path.isdir(f) else [f]
     if not a.main or not files:
         sys.exit('reelfx: which clips? reelfx wall ME.mp4 CLIP1.mp4 PHOTO.jpg ... --word 2026 --line "THANK YOU" -o wall.mp4')
-    d = os.path.abspath(a.work or os.path.splitext(a.main)[0] + '_wall'); shutil.rmtree(os.path.join(d, 'clips'), ignore_errors=True)
-    if os.path.exists(os.path.join(d, 'wall.json')):
+    d = os.path.abspath(a.work or os.path.splitext(a.main)[0] + '_wall')
+    if os.path.isdir(d) and os.listdir(d):                                  # only a folder this command made is ever emptied, and never one your own files are in
+        if not os.path.exists(os.path.join(d, 'wall.json')):
+            sys.exit(f'reelfx: {d} has other files in it. Give --work a new folder.')
+        inside = os.path.realpath(d) + os.sep
+        if any(os.path.realpath(os.path.expanduser(f)).startswith(inside) for f in [a.main, *files, *([a.song] if a.song else [])]):
+            sys.exit(f'reelfx: one of your clips is inside the work folder {d}. Give --work another folder.')
+        for x in ('clips', 'wall'):
+            shutil.rmtree(os.path.join(d, x), ignore_errors=True)
         os.remove(os.path.join(d, 'wall.json'))
     os.makedirs(d, exist_ok=True)
     try:
