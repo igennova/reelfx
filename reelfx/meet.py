@@ -349,11 +349,11 @@ def picture(src, out, most=1200):
     subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-i', src, '-frames:v', '1', '-update', '1', '-vf', f"scale='min(iw,{most})':'min(ih,{most})':force_original_aspect_ratio=decrease", '-q:v', '3', out], check=True)
 
 
-def render(work, out, draft=False):
+def render(work, out, draft=False, rate='8M'):
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); part = os.path.join(os.path.abspath(work), 'part.mp4')
     npx_hf('render', '.', '-o', part, '--fps', str(FPS), '--quality', 'draft' if draft else 'high', heavy=True, cwd=work)
     big = os.path.join(os.path.abspath(work), 'small.mp4')                                # paper grain makes a big file: the size apps take without squeezing it again
-    subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-i', part, '-c:v', 'libx264', '-crf', '20', '-preset', 'fast', '-maxrate', '8M', '-bufsize', '16M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '256k', big], check=True)
+    subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-i', part, '-c:v', 'libx264', '-crf', '20', '-preset', 'fast', '-maxrate', rate, '-bufsize', f'{int(rate[:-1]) * 2}M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '256k', big], check=True)
     os.remove(part); shutil.move(big, out); log('rendered', out)
 
 
