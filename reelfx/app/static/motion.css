@@ -1,0 +1,97 @@
+#editBar #motionBtn { color:#b7f6dc; background:#15302b; border-color:#65e5bb38; }
+#editBar #motionBtn:hover { background:#23473e; }
+#motionLive { position:absolute; inset:0; z-index:4; pointer-events:none; }
+#motionLive > div, #motionCanvas { position:absolute; top:0; left:0; transform-origin:0 0; }
+#trk .motionBlock { background:linear-gradient(#c6f9e9,#93d7c2); color:#102a22; }
+#motionDialog { --mint:#a2eed4; color:var(--text); border-radius:22px; border:1px solid #ffffff21; margin:auto;
+  width:min(966px,96vw); padding:0; max-height:94dvh; background:#18181b; box-shadow:0 20px 100px #000b; overflow:auto; }
+#motionDialog::backdrop { background:#040507c9; backdrop-filter:blur(9px); }
+#motionDialog header, #motionDialog footer, .motionRow, .motionTransport, .motionComposer>div {
+  display:flex; gap:10px; align-items:center; }
+#motionDialog header, #motionDialog footer { padding:13px 20px; }
+#motionDialog header { border-bottom:1px solid var(--line); }
+#motionHeading { font-size:17px; font-weight:650; letter-spacing:-.02em; }
+#motionDialog small, #motionDialog p, #motionDialog output { font-size:12px; color:var(--muted); }
+#motionRange { font-variant-numeric:tabular-nums; }
+#motionDialog button:not(.btn) { background:none; border:0; cursor:pointer; color:inherit; }
+#motionDialog button:disabled { cursor:default; opacity:.45; }
+#motionDialog #motionClose { margin-left:auto; width:30px; height:30px; border-radius:50%; font-size:22px; line-height:1; color:var(--muted); }
+#motionDialog #motionClose:hover, #motionDialog button:not(.btn):hover { background:#ffffff0e; }
+.motionGrid { display:grid; grid-template-columns:minmax(0,1fr) 365px; height:clamp(460px,72dvh,674px); }
+.motionStudio { min-width:0; display:flex; flex-direction:column; padding:16px; gap:12px; background:#111113; }
+#motionMonitor { display:grid; place-items:center; flex:1; background:radial-gradient(ellipse at center,#242729,#09090b); overflow:hidden; border-radius:12px; min-height:0; }
+#motionFrame { position:relative; overflow:hidden; background:#050505; box-shadow:0 6px 18px #0008; }
+#motionFootage { position:absolute; inset:0; height:100%; width:100%; object-fit:cover; }
+#motionCanvas > div { cursor:move; touch-action:none; }
+#motionCanvas .selected { outline:calc(1.5px / var(--ratio)) solid #bdffea; outline-offset:calc(3px / var(--ratio)); }
+.motionTransport { padding:0 4px; }
+#motionPlay { min-width:28px; height:25px; border-radius:7px; }
+#motionSeek { flex:1; accent-color:var(--mint); min-width:40px; }
+#motionTime { font-variant-numeric:tabular-nums; }
+.motionComposer { background:#202024; border:1px solid var(--line2); border-radius:15px; padding:12px 14px; }
+.motionComposer:focus-within { border-color:#7db6a6; }
+.motionComposer label { font-size:13px; font-weight:600; }
+#motionDialog #motionPrompt { display:block; padding:5px 0; width:100%; height:58px; resize:none; background:none; color:var(--text);
+  font:14px/1.45 var(--font); box-shadow:none; border:none; outline:none; }
+.motionComposer>div { justify-content:space-between; }
+#motionDialog #motionHelp { font-size:11px; line-height:1.35; max-width:245px; }
+#motionDialog #motionGenerate { color:#131c19; background:var(--mint); border:0; white-space:nowrap; font-size:13px; border-radius:16px; }
+.motionPanel { min-width:0; border-left:1px solid var(--line); padding:18px; overflow:auto; }
+.motionRow { justify-content:space-between; }
+.motionRow b { font-size:14px; }
+#motionCount { white-space:nowrap; }
+#motionDialog #motionAdd { width:120px; }
+.motionFields .newRow { grid-column:1; }
+#motionDialog select, #motionProps input:not([type=checkbox]) { border:1px solid var(--line); border-radius:8px;
+  background:#0f0f12; color:var(--text); height:32px; padding:4px 8px; min-width:0; font:13px var(--font); }
+#motionDialog select { cursor:pointer; }
+#motionEmpty { padding:26px 0; }
+#motionEmpty h3 { font-size:16px; margin:0 0 6px; }
+#motionEmpty p { line-height:1.55; margin:0 0 18px; }
+#motionDialog #motionEmpty button { text-align:left; display:flex; align-items:center; gap:14px; width:100%; margin-bottom:10px;
+  font:600 13px var(--font); background:#ffffff05; border:1px solid var(--line); padding:9px; border-radius:12px; }
+#motionDialog #motionEmpty button:hover { background:#ffffff0c; border-color:#ffffff38; }
+#motionEmpty span { background:linear-gradient(130deg,#243033,#101414); width:100px; height:55px; border-radius:7px; display:grid; place-items:center; }
+#motionEmpty i { font:800 18px Montserrat,sans-serif; letter-spacing:-1px; border-bottom:3px solid var(--mint); }
+#motionEmpty [data-preset=name] span { background:linear-gradient(140deg,#45353d,#281b35); }
+#motionEmpty [data-preset=name] i { font-size:12px; letter-spacing:0; color:#201932; background:#edceff; border:0; border-radius:16px; padding:3px 8px; }
+#motionEmpty [data-preset=stat] span { background:linear-gradient(140deg,#363329,#1e1c10); }
+#motionEmpty [data-preset=stat] i { color:#ffdb81; border-color:#ffdb81; }
+#motionLayers { margin:10px 0 14px; display:flex; flex-direction:column; gap:4px; max-height:156px; overflow:auto; }
+#motionDialog #motionLayers button { display:flex; align-items:center; gap:9px; text-align:left; padding:7px 10px; background:#ffffff04;
+  font:500 13px var(--font); border:1px solid transparent; border-radius:8px; }
+#motionDialog #motionLayers button[aria-pressed=true] { border-color:#7ad6b65c; background:#23342f; }
+#motionLayers span { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+#motionLayers i { width:12px; height:12px; border-radius:4px; border:1px solid #ffffff1f; }
+#motionProps:not(:empty) { border-top:1px solid var(--line); padding-top:12px; }
+#motionProps .motionRow { gap:5px; margin-bottom:10px; }
+#motionProps .motionRow b { margin-right:auto; }
+#motionProps button { padding:4px 6px; border-radius:6px; font-size:12px; }
+.motionFields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 12px; }
+.motionFields label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
+.motionFields .full { grid-column:span 2; }
+.motionFields label.check { flex-direction:row; align-items:center; gap:6px; accent-color:var(--mint); }
+#motionProps input[type=color] { width:100%; cursor:pointer; }
+#motionDialog footer { border-top:1px solid var(--line); min-height:62px; }
+#motionMessage { flex:1; font-size:12px; color:var(--muted); }
+#motionMessage.error { color:#ffaaa6; }
+#motionDialog footer button { white-space:nowrap; }
+@media(max-width:940px) {
+  #editBar { overflow-x:auto; scrollbar-width:thin; }
+  #editBar > *:not(.sp) { flex-shrink:0; }
+  .motionGrid { grid-template-columns:minmax(0,1fr) 318px; }
+  .motionPanel, .motionStudio { padding:12px; }
+}
+@media(max-width:700px) {
+  #motionDialog { border-radius:15px; }
+  .motionGrid { display:block; height:auto; }
+  .motionStudio { height:clamp(370px,58dvh,510px); }
+  .motionPanel { overflow:visible; }
+  #motionDialog header,#motionDialog footer { padding:10px; gap:6px; }
+  #motionDialog footer { position:sticky; bottom:0; background:#18181b; }
+  #motionDialog footer button { padding:0 10px; }
+  #motionRange { font-size:10px; }
+  #motionEmpty { padding:12px 0 0; }
+  #motionDialog #motionGenerate { padding:0 9px; }
+}
+#motionDialog [hidden] { display:none; }

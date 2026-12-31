@@ -97,6 +97,9 @@ jobs:
       - name: Motion editor cue plans
         shell: cmd
         run: .venv\Scripts\python.exe -X utf8 .github\test-motion.py
+      - name: Caption, VFX and transition library
+        shell: cmd
+        run: .venv\Scripts\python.exe -X utf8 .github\test-packs.py && .venv\Scripts\python.exe -X utf8 .github\test-demo-match.py
       - name: Timeline audio
         shell: cmd
         run: .venv\Scripts\python.exe -X utf8 .github\test-audio.py
@@ -164,6 +167,8 @@ jobs:
         run: .venv/bin/python .github/test-srt.py && .venv/bin/python .github/test-hooks.py && .venv/bin/python .github/test-meet.py && .venv/bin/python .github/test-own.py && .venv/bin/python .github/test-burst.py && .venv/bin/python .github/test-ai.py && .venv/bin/python .github/test-parts.py && .venv/bin/python .github/test-export.py clip.mp4
       - name: Motion editor cue plans
         run: .venv/bin/python .github/test-motion.py
+      - name: Caption, VFX and transition library
+        run: .venv/bin/python .github/test-packs.py && .venv/bin/python .github/test-demo-match.py
       - name: Timeline audio
         run: .venv/bin/python .github/test-audio.py
       - name: Timeline cuts and text placement

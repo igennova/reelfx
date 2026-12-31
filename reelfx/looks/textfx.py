@@ -12,7 +12,7 @@ Styles (id: look):
   story      big lowercase typed on the voice with a blinking cursor
   neon       party: italic words pop in with a neon glow that cycles pink / cyan / lime
   pop        party: each word bounces in on its own colour pill"""
-import html
+import html, re
 from .common import letters
 
 STYLES = {
@@ -38,15 +38,21 @@ def _span_times(g_i, groups, dur_end):
     return t0, max(t1, t0 + 0.2)
 
 
-def render(style, groups, W, H, keys=(), prefix='tx', dur_end=1e9, track=60, stops=()):
+def render(style, groups, W, H, keys=(), prefix='tx', dur_end=1e9, track=60, stops=(), match=None):
     k = min(W, H) / 1080
     port = H > W
     key = lambda w: any(abs(w['t0'] - t) < 0.02 for t in keys)
     css, body, js = '', [], []
     P = prefix
+    preset = None
+    if style not in STYLES:
+        from .. import pack_library
+        preset = pack_library.catalog()[0]['captions'].get(style)
+        if not preset:
+            raise ValueError(f'Unknown caption style: {style}')
     top = {'bold': 0.72, 'cinema': 0.86, 'creator': 0.78, 'studio': 0.80, 'signature': 0.70, 'story': 0.70, 'neon': 0.66, 'pop': 0.66,
            'boxed': 0.74, 'highlight': 0.72, 'zoom': 0.60, 'bounce': 0.70, 'colorbox': 0.70, 'slide': 0.72, 'typewriter': 0.72,
-           'glitch': 0.70, 'gradient': 0.70, 'outline': 0.70}[style]
+           'glitch': 0.70, 'gradient': 0.70, 'outline': 0.70}.get(style, .7)
     if not port:
         top = min(top + 0.06, 0.88)
     from ..safezone import cap_box, applies
@@ -55,11 +61,27 @@ def render(style, groups, W, H, keys=(), prefix='tx', dur_end=1e9, track=60, sto
                f'position:absolute; left:{round(W * 0.115)}px; right:{round(W * 0.115)}px; top:{round(H * top)}px;') + ' z-index:40; text-align:center;'
     else:
         box = f'position:absolute; left:{round(W * 0.06)}px; right:{round(W * 0.06)}px; top:{round(H * top)}px; z-index:40; text-align:center;'
-    if style == 'bold':
+    match = match or {}
+    y = match.get('captionY')
+    if type(y) in (int,float) and 10 <= y <= 90:
+        margin = 11.5 if applies(W,H) else 6
+        y = min(72,max(18,y)) if applies(W,H) else y
+        box = (f'position:absolute;left:{margin}%;right:{margin}%;top:{y}%;'
+               'transform:translateY(-50%);z-index:40;text-align:center;')
+    accent = match.get('accent')
+    if not isinstance(accent,str) or not re.fullmatch(r'#[a-fA-F0-9]{6}', accent):
+        accent = None
+    if preset:
+        css = (pack_library.ROOT / 'app/static/pack-captions.css').read_text(encoding='utf-8')
+        css += f'\n.{P} {{ {box} font-family:{preset["font"]};font-size:{round(preset["size"]*k)}px;--ink:{accent or preset["color"]}; }}'
+        js.append(f'document.querySelectorAll(".{P} .w").forEach(w=>{{'
+                  'tl.set(w,{attr:{"data-said":"1","data-lit":"1"}},+w.dataset.t);'
+                  'tl.set(w,{attr:{"data-lit":"0"}},+w.dataset.e);});')
+    elif style == 'bold':
         css = f'''      .{P} {{ {box} font-family:"Montserrat"; font-weight:900; font-size:{round(74 * k)}px; line-height:1.05; text-transform:uppercase; color:#fff;
                -webkit-text-stroke:{max(2, round(5 * k))}px #000; paint-order:stroke fill; text-shadow:0 6px 18px rgba(0,0,0,.5); }}
       .{P} .w {{ display:inline-block; margin:0 0.2em; }}'''
-        js.append(f'document.querySelectorAll(".{P} .w").forEach((w) => {{ tl.set(w, {{color:"#FFD400", scale:1.08}}, +w.dataset.t); tl.set(w, {{color:"#ffffff", scale:1}}, +w.dataset.e); }});')
+        js.append(f'document.querySelectorAll(".{P} .w").forEach((w) => {{ tl.set(w, {{color:"{accent or "#FFD400"}", scale:1.08}}, +w.dataset.t); tl.set(w, {{color:"#ffffff", scale:1}}, +w.dataset.e); }});')
     elif style == 'cinema':
         css = f'''      .{P} {{ {box} font-family:"Montserrat"; font-weight:500; font-size:{round(44 * k)}px; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.7); }}
       .{P} .w {{ opacity:.38; }}'''
@@ -164,5 +186,7 @@ def render(style, groups, W, H, keys=(), prefix='tx', dur_end=1e9, track=60, sto
             inner = f'<span class="ln">{inner}</span>'
         cur = '<i class="cur"></i>' if style in ('story', 'typewriter') else ''
         extra = f' b{g_i % 4}' if style == 'colorbox' else ''
+        if preset:
+            extra = ' packCap ' + preset['effect']
         body.append(f'<div id="{P}{g_i}" class="clip {P}{extra}" data-start="{max(t0 - 0.03, 0):.3f}" data-duration="{t1 - t0 + 0.03:.3f}" data-track-index="{track + g_i % 2}">{inner}{cur}</div>')
     return css, body, js

@@ -1,0 +1,4 @@
+interface:
+  display_name: "ReelFX Style Match"
+  short_description: "Match demo edits and generate timed motion layers"
+  default_prompt: "Use $reelfx-style-match to match my demo edits and generate editable animations for my footage."

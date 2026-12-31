@@ -375,7 +375,10 @@ def with_files(pid, segs, start=0):
     """Resolve timeline assets inside this project, ignoring paths supplied by the browser."""
     result = []
     for s in segs or []:
-        if s.get('type') == 'pic':
+        if s.get('type') == 'motion':
+            from .. import motion
+            s = dict(motion.layer(s), type='motion', t0=s['t0'], t1=s['t1'])
+        elif s.get('type') == 'pic':
             s = dict(s, src=os.path.join(inserts_dir(pid), os.path.basename(str(s.get('pic') or ''))))
         elif s.get('type') == 'pip':
             path, meta = input_file(s['video'])
@@ -604,6 +607,9 @@ class H(BaseHTTPRequestHandler):
                 return self.send_file(os.path.join(STATIC, os.path.basename(p)))
             if p.startswith('/api/film/'):                      # the timeline's strip of pictures
                 return self.send_file(film(p.rsplit('/', 1)[1]))
+            if p == '/api/template-library':
+                from .. import pack_library
+                return self.send_json(pack_library.menu())
             if p == '/api/templates':
                 return self.send_json([dict(id=t['id'], name=t['name'], desc=t['desc'], opts=t['opts'], fmt=t['fmt'], tag=t['tag'], cats=t.get('cats', []), palettes=t.get('palettes'),
                                             speed='fast' if t['id'] in FAST else 'pro',
@@ -1221,6 +1227,24 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json({'error': str(e), 'problem': getattr(e, 'problem', None)}, 502)
                 s['format'] = framing.options(o)[0]
                 return self.send_json(s)
+            if p in ('/api/style/file', '/api/style/plan', '/api/style/remove'):
+                from .. import demo_match, ai_editor
+                try:
+                    upload = p == '/api/style/file'
+                    o = {} if upload else self.body()
+                    pid = parse_qs(u.query).get('id', [''])[0] if upload else o['id']
+                    folder = project_dir(pid)
+                    _, meta = input_file(pid)
+                    if upload:
+                        return self.send_json(demo_match.upload(folder, self.rfile, int(self.headers.get('Content-Length') or 0)))
+                    if p == '/api/style/remove':
+                        shutil.rmtree(demo_match.demo_dir(folder, o.get('key')))
+                        return self.send_json({'ok': True})
+                    return self.send_json(demo_match.project_plan(folder, o, meta['duration']))
+                except ai_editor.Problem as e:
+                    return self.send_json(dict(error=str(e), problem=e.problem), 400)
+                except (OSError, RuntimeError, ValueError, TypeError, subprocess.SubprocessError) as e:
+                    return self.send_json({'error': str(e)}, 400)
             if p == '/api/reference':                               # a video whose editing you like: a link, or the file sent before
                 from .. import fetch, reference
                 o = self.body(); pid = o['id']; d = os.path.join(project_dir(pid), 'ref'); src = str(o.get('url') or '').strip()
@@ -1249,6 +1273,14 @@ class H(BaseHTTPRequestHandler):
                     os.remove(os.path.join(d, 'video.part')); return self.send_json({'error': 'The reference video did not arrive whole. Try again.'}, 400)
                 os.replace(os.path.join(d, 'video.part'), os.path.join(d, 'video'))
                 return self.send_json({'ok': True})
+            if p == '/api/motion':
+                from .. import ai_editor, motion
+                try:
+                    return self.send_json(dict(layers=motion.generate(self.body())))
+                except ai_editor.Problem as e:
+                    return self.send_json(dict(error=str(e), problem=e.problem), 400)
+                except (ValueError, RuntimeError) as e:
+                    return self.send_json(dict(error=str(e)), 400)
             if p == '/api/model/check':                             # before any long work: does this account have the model?
                 from .. import ai_editor
                 return self.send_json({'problem': ai_editor.check(self.body().get('model'))})

@@ -39,7 +39,7 @@ def build(r, edits, captions=True):
     ws = tl['words']
     segs_map = r.get('segs')
     mp = (lambda t: to_cut(t, segs_map, dur)) if segs_map and len(segs_map) > 1 else (lambda t: min(max(t, 0), dur))
-    drawn = [s for s in edits.get('segments', []) if over.by_code(s)['type'] in (*over.DRAWN, 'made', 'hook', 'audio', 'pip')
+    drawn = [s for s in edits.get('segments', []) if over.by_code(s)['type'] in (*over.DRAWN, 'made', 'hook', 'audio', 'pip', 'motion', 'vfx', 'transitions')
              or (s['type'] == 'title' and s.get('target'))]
     over.save(work, drawn)                                                                    # the finished page, captions and all
     segs = []
@@ -65,21 +65,20 @@ def build(r, edits, captions=True):
     js, sounds = ['tl.set("#stage", {scale:1, x:0, y:0}, 0);'], []
     # captions: text segments own their words; the base style takes the rest
     text_segs = [s for s in segs if s['type'] == 'text']
-    owned = lambda w: next((s for s in text_segs if s['t0'] <= w['t0'] < s['t1']), None)
+    owned = lambda w: next((s for s in reversed(text_segs) if s['t0'] <= w['t0'] < s['t1']), None)
     if captions:
-        buckets = {}
-        for w in ws:
-            s = owned(w)
-            style = s['style'] if s else edits.get('captions', 'none')
-            if style and style != 'none':
-                buckets.setdefault((style, text_segs.index(s) if s else -1), []).append(w)
+        # A range in the middle of a phrase must split the base caption on both sides.
+        from itertools import groupby
         plan = []
-        for n, ((style, si), words) in enumerate(sorted(buckets.items(), key=lambda kv: kv[1][0]['t0'])):
+        for n, (s, words) in enumerate(groupby(ws, key=owned)):
+            style = s['style'] if s else edits.get('captions', 'none')
+            if not style or style == 'none':
+                continue
             mw, mc = textfx.GROUP.get(style, (4, 24))
-            plan.append((n, style, groups(words, max_words=mw, max_chars=mc)))
-        stops = sorted(g[0]['t0'] for _, _, gs in plan for g in gs)
-        for n, style, gs in plan:
-            c, h, j = textfx.render(style, gs, W, H, keys, prefix=f'tx{n}', dur_end=dur, track=60 + n * 2, stops=stops)
+            plan.append((n, style, groups(words, max_words=mw, max_chars=mc), s))
+        stops = sorted(g[0]['t0'] for _, _, gs, _ in plan for g in gs)
+        for n, style, gs, segment in plan:
+            c, h, j = textfx.render(style, gs, W, H, keys, prefix=f'tx{n}', dur_end=dur, track=60 + n * 2, stops=stops, match=segment)
             css.append(c); body += ['      ' + x for x in h]; js += j
     # other segments
     for i, s in enumerate(segs):

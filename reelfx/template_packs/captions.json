@@ -1,0 +1,14 @@
+[
+  {"id":"paperline","name":"Newsprint","group":"Editorial","effect":"paper","color":"#ffe9b3","font":"serif","size":62},
+  {"id":"velvet","name":"Velvet serif","group":"Editorial","effect":"elegant","color":"#f9d895","font":"serif","size":70},
+  {"id":"mintglass","name":"Frosted glass","group":"Clean","effect":"glass","color":"#b9ffec","font":"Montserrat","size":52},
+  {"id":"signals","name":"Signal code","group":"Tech","effect":"terminal","color":"#70ffc5","font":"JBMono","size":54},
+  {"id":"comicink","name":"Comic punch","group":"Playful","effect":"comic","color":"#ffdf4c","font":"Anton","size":77},
+  {"id":"tangerine","name":"Marker swipe","group":"Playful","effect":"marker","color":"#ff884c","font":"Montserrat","size":61},
+  {"id":"echoink","name":"Echo stack","group":"Kinetic","effect":"echo","color":"#bc97ff","font":"Anton","size":80},
+  {"id":"waverider","name":"Wave rider","group":"Kinetic","effect":"wave","color":"#63dcff","font":"Montserrat","size":62},
+  {"id":"impactred","name":"Red stamp","group":"Kinetic","effect":"stamp","color":"#e53644","font":"Anton","size":74},
+  {"id":"notebook","name":"Underlined","group":"Clean","effect":"underline","color":"#91fbcc","font":"Montserrat","size":60},
+  {"id":"hindigold","name":"Hindi spotlight","group":"Clean","effect":"spot","color":"#ffe26a","font":"sans-serif","size":62},
+  {"id":"splitshade","name":"Split shadow","group":"Tech","effect":"split","color":"#f96bad","font":"Unbounded","size":51}
+]

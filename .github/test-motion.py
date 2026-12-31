@@ -1,6 +1,7 @@
 """Test the motion skill's cue plans and chart dependencies without a media render."""
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 from unittest.mock import patch
@@ -8,7 +9,8 @@ from unittest.mock import patch
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'skills/reelfx-motion/scripts'))
 import plan_motion as motion
-from reelfx import maker, prep
+from reelfx import ai_editor, maker, motion as graphics, over, prep, project
+from reelfx.app import server
 
 words = [dict(w=w, t0=t, t1=t + 0.4) for w, t in
          [('40', 1), ('Minutes,', 1.4), ('now', 4), ('10', 4.4), ('minutes.', 4.8), ('தமிழ்', 5.5)]]
@@ -78,3 +80,70 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(maker, 'HOME', tmp):
     assert saved['js'] == effects[compare['id']]['js']
     assert saved['data'] == effects[compare['id']]['data'] and maker.problem(saved) is None
 print('ok: speech timing, overlay plans, invalid cues and chart reuse')
+
+# AI Motion returns data-only layers. Never send the video path to the model.
+raw = [dict(kind='bar', color='#23ffab', t0=.2, t1=2, size=35, enter='wipe'),
+       dict(kind='text', text='नमस्ते </script>', t0=.4, t1=2, x=25, endX=70, js='unused')]
+request = dict(prompt='An animated Hindi title', format='9:16', duration=2, fps=24, file='private.mp4')
+with patch.object(ai_editor, 'ask', return_value=(dict(layers=raw), 50)) as ask:
+    result = graphics.generate(request)
+    brief = json.loads(ask.call_args.args[1])
+    assert brief['canvas']['width'] == 1080 and brief['canvas']['fps'] == 24
+    assert 'file' not in brief and 'private.mp4' not in ask.call_args.args[1]
+    assert result[1]['text'] == raw[1]['text'] and result[1]['endY'] == 25 and 'js' not in result[1]
+    assert graphics.generate(dict(request, layers=result, format='16:9')) == result
+    brief = json.loads(ask.call_args.args[1])
+    assert brief['layers'] == result and brief['canvas']['width'] == 1920
+with patch.object(ai_editor, 'ask', return_value=(dict(layers=[dict(raw[0], anchor='Launch')]), 50)):
+    assert graphics.generate(request)[0]['anchor'] == 'Launch'
+
+for invalid in [[], raw*7, [None], [dict(kind='html')], [dict(kind='text', text=' ')],
+                [dict(raw[0], color='url(x)')], [dict(raw[0], enter='script')], [dict(raw[0], size=float('nan'))],
+                [dict(raw[0], t0=1.99)], [dict(raw[0], t1=5)], [dict(raw[0], x=-1)]]:
+    try:
+        graphics.layers(invalid, 2)
+    except ValueError:
+        continue
+    raise AssertionError(invalid)
+
+with tempfile.TemporaryDirectory() as tmp:
+    work = Path(tmp)
+    (work / 'build').mkdir()
+    timeline = dict(W=360, H=640, duration=1.5, segments=[[0,.8,0],[1.3,2,.8]], words=[])
+    (work / 'build/timeline.json').write_text(json.dumps(timeline))
+    project.write(tmp, project.page(360, 640, 1.5, '', '<div id="stage"></div>', []), 'test')
+    overlay = server.with_files('abcdabcd', [dict(g, type='motion', motionGroup='editor') for g in result])
+    assert 'motionGroup' not in overlay[1]
+    over.save(tmp, overlay)
+    assert over.apply(tmp) == 2
+    page = (work/'index.html').read_text(encoding='utf-8')
+    assert r'\u003c/script>' in page and 'unused' not in page
+    assert 'id="motion-1" class="clip" data-start="0.400" data-duration="1.100"' in page
+    assert page.count('ReelMotion.bind(') == 2
+
+# Simulate the renderer's read after setting a tween's starting position.
+painter = (root/'reelfx/app/static/motion-view.js').read_text(encoding='utf-8')
+subprocess.run(['node','-'], input=painter + '\nconst g = ' + json.dumps(result[1]) + ';\n' + """
+const assert = require('node:assert/strict');
+const el = {style:{},offsetWidth:100,offsetHeight:50};
+const document = {createElement:()=>el}, parent = {append:()=>{}};
+const tl = {fromTo(clock,from,to,start) {
+  assert.equal(el.hidden,true);
+  clock.at = from.at;
+  const a = clock.at;
+  assert.equal(a,0);
+  clock.at = a+(to.at-a)*.25;
+  assert.equal(el.hidden,false);
+  assert.equal(el.style.opacity,1);
+  assert.equal(el.textContent,g.text);
+  const quarter = el.style.left;
+  clock.at = .75;
+  assert(parseFloat(el.style.left)>parseFloat(quarter));
+  clock.at = 1;
+  assert.equal(el.hidden,true);
+  clock.at = .25;
+  assert.equal(el.style.left,quarter);
+}};
+ReelMotion.bind(tl,parent,g,1080,1920,.4,1.6);
+""", text=True, check=True)
+print('ok: AI Motion prompt, revisions, validation, timeline cuts and bidirectional playback')

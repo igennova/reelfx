@@ -22,7 +22,7 @@
   .mt-ic { width:54px; height:72px; flex:none; border-radius:11px; background:repeating-conic-gradient(from 0deg at 50% 60%,#ffdf8a 0 9deg,#ffd06a 9deg 18deg); display:flex; align-items:center; justify-content:center; overflow:hidden; } .mt-ic svg { width:50px; filter:drop-shadow(0 2px 2px #0004); }`;
   document.head.append(css);
   const IC = '<span class="mt-ic"><svg viewBox="0 0 100 120"><g stroke="#fff" stroke-width="11" stroke-linejoin="round" paint-order="stroke"><path d="M30 74h40l6 46H24Z" fill="#e2574c"/><path d="M20 42q0 38 30 38t30-38Z" fill="#e8b48c"/><path d="M14 46Q8 8 40 12q14-12 28 0 24 0 18 34-34-2-40-10-14 12-32 10Z" fill="#33262a"/></g><path d="M20 42q0 38 30 38t30-38Z" fill="#e8b48c"/><circle cx="39" cy="53" r="4"/><circle cx="61" cy="53" r="4"/><path d="M39 63q11 10 22 0" stroke="#a33d3d" stroke-width="4" fill="none" stroke-linecap="round"/></svg></span>';
-  const door = `<button onclick="openMeet()">${IC}<span><b>Meet me</b><small>The "this is me" paper reel. Add a photo, fill in the blanks. No video, no AI.</small></span></button>`;
+  const door = `<button class="mt-open" onclick="openMeet()">${IC}<span><b>Meet me</b><small>The "this is me" paper reel. Add a photo, fill in the blanks. No video, no AI.</small></span></button><div class="mt-say bad" role="alert" hidden></div>`;
   $('paneTpl').querySelector('.lttl').insertAdjacentHTML('afterend', `<div class="sechead"><b>Trending</b><small>Made from a photo. You don't need a video.</small></div><div class="trend">${door}</div>`);
   $('linkBox').insertAdjacentHTML('afterend', `<div class="link"><div class="or">no video? start with a photo</div><div class="trend" style="padding:0">${door}</div></div>`);
   const el = document.createElement('div'); el.id = 'meet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Meet me');
@@ -149,11 +149,30 @@
   /* the editor under it must not hear Delete, undo and the rest */
   addEventListener('keydown', e => { if (!el.classList.contains('open')) return; e.stopImmediatePropagation(); if (e.key !== 'Escape') return; if ($('mtDraw').classList.contains('open')) shut(); else close(); }, true);
   window.openMeet = async () => {
+    const buttons = document.querySelectorAll('.mt-open');
+    if (buttons[0].disabled) return;
+    for (const button of buttons) {
+      button.disabled = true;
+      button.nextElementSibling.hidden = true;
+    }
     try {
       const r = await api('/api/meet?id=' + M.id); M.roles = r.roles; M.long = r.long; if (r.state) M.st = r.state; else { M.id = [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(16).padStart(2, '0')).join(''); M.st = { faces: [], posts: [], shot: null }; }
       let was = null; try { was = JSON.parse(localStorage.getItem('reelfx-meet-blanks')); } catch (e) {}
       M.b = Object.assign(start(), was || {}); if (typeof M.b.music !== 'string') M.b.music = M.b.music === false ? 'none' : 'tune'; M.b.wear = Object.assign(start().wear, M.b.wear); if (!M.roles[M.b.role]) M.b.role = 'creator';
       el.classList.add('open'); form(); note(''); show();
-    } catch (e) { setStage('⚠ ' + e.message, 0); }
+    } catch (e) {
+      // Static files can update while an older server is still finishing a render.
+      const message = e.status === 404
+        ? 'This session is running an older version of ReelFX. Once exports finish, restart ReelFX and try again.'
+        : e.message;
+      for (const button of buttons) {
+        button.nextElementSibling.textContent = message;
+        button.nextElementSibling.hidden = false;
+      }
+      setStage(message, 0);
+    } finally {
+      for (const button of buttons) button.disabled = false;
+    }
   };
+  if (new URLSearchParams(location.search).get('meet') === '1') window.openMeet();
 })();

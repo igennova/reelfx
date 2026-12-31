@@ -147,10 +147,12 @@ def skill(template: str) -> str:
 @mcp.tool(description='List the effects: hooks, transitions, glitch, flash, confetti, titles, overlays and motion go on top of any template; caption styles, glow, 3D and '
                       'shaders need template="custom". Each goes in segments=[{type, t0, t1, ...}] on preview/render.')
 def effects() -> str:
-    from .looks.textfx import STYLES
-    from . import hooks, maker, shaders
+    from . import hooks, maker, shaders, pack_library
+    packs, _ = pack_library.catalog()
     return json.dumps({
-        'caption_styles (captions_style for the whole video, or segment {type:"text", style})': STYLES,
+        'caption_styles (captions_style for the whole video, or segment {type:"text", style})': pack_library.caption_names(packs),
+        'visual templates (segment {type, preset, t0, t1, optional color in #rrggbb and intensity 0..1})': {
+            kind: {k: (v['name'], v['seconds']) for k, v in packs[kind].items()} for kind in ('vfx', 'transitions')},
         'glow_and_3d (segment type)': {'neon': 'neon outline round the body', 'aura': 'glow behind the person', 'echo': 'ghost trail copies',
                                        'focus': 'background blurs, person sharp', 'bgcolor': 'swap the room for a gradient', 'xray': 'glowing negative in a dark room',
                                        'helix': '3D light ribbons round the person (one 3D type per video)', 'coil': '3D spiral of the spoken words'},

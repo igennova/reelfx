@@ -9,7 +9,7 @@ import hashlib, html, json, os, random, re, shutil, subprocess, unicodedata
 from . import project, sfx as SFX, library
 from .util import log
 
-TOP = ('zoom', 'shake', 'bw', 'title', 'sfx', 'overlay', 'glitch', 'flash', 'confetti', 'made', 'pic', 'hook', 'brush', 'blocks', 'audio', 'pip')
+TOP = ('zoom', 'shake', 'bw', 'title', 'sfx', 'overlay', 'glitch', 'flash', 'confetti', 'made', 'pic', 'hook', 'brush', 'blocks', 'audio', 'pip', 'motion', 'vfx', 'transitions')
 DRAWN = ('glitch', 'flash', 'confetti', 'leak', 'lines', 'pic', 'brush', 'blocks')          # drawn by code, over the finished page
 CONFETTI = ['#ff3b5c', '#ffc531', '#2ec4ff', '#3ddc84', '#a56bff', '#ffffff']
 ROOT = re.compile(r'(<div id="root"[^>]*>\n)')
@@ -173,6 +173,13 @@ def text_shift(s):
 
 def layer(s, i, a, z, W, H, snd, stage='#stage', punch=1.16, pre='tt', track=20):
     """One zoom, shake, bw or title from a to z -> (html, timeline lines, sounds), or None for another type."""
+    if s['type'] == 'zoom' and 'matchScale' in s:
+        scale = s['matchScale']
+        if type(scale) not in (float,int) or not 1 <= scale <= 1.6:
+            raise ValueError('Invalid jump cut framing.')
+        # A demo jump changes framing on the exact cut frame, without adding a sound.
+        return [], [f'tl.set("{stage}", {{scale:{scale}}}, {a:.4f});',
+                    f'tl.set("{stage}", {{scale:1}}, {z:.4f});'], []
     if s['type'] == 'zoom':
         return [], [f'tl.to("{stage}", {{scale:{punch}, duration:0.22, ease:"power3.out"}}, {a:.3f});', f'tl.to("{stage}", {{scale:1, duration:0.3, ease:"power2.inOut"}}, {z:.3f});'], [(a, snd['whoosh'], 0.4, 0.25)]
     if s['type'] == 'shake':
@@ -284,7 +291,17 @@ def apply(work):
         if z - a > 0.05:
             segs.append(by_code(dict(e, t0=a, t1=z)))
     snd, body, js, sounds = SFX.write_all(f'{work}/assets'), [], [], []
+    graphics = [s for s in segs if s['type'] == 'motion']
+    if graphics:
+        from . import motion
+        motion.add_to_page(body, js, graphics, W, H)
+    visuals = [s for s in segs if s['type'] in ('vfx', 'transitions')]
+    if visuals:
+        from . import pack_library
+        pack_library.add_to_page(body, js, visuals, W, H)
     for i, s in enumerate(segs):
+        if s['type'] in ('motion', 'vfx', 'transitions'):
+            continue
         if s['type'] == 'pip':
             from . import video_tools
             body.append(video_tools.layer_tag(work, s, i, W, H))

@@ -77,6 +77,12 @@ reelfx app
 - **Video tools** — Select a range, a numbered clip or a video layer. Set speed from 0.25× to 4×, enable **Ramp** to choose an ending speed, or reverse playback. Rotate, flip, resize, crop, blur or stabilize, then apply the changes. **Insert hold** adds a silent freeze frame at the playhead. These operations create a new working video and leave the original intact.
 - **Picture-in-picture** — Click **+ Layer** or drop a video on the layer row. Drag the inset in **Live**, use the size slider and click **Front** to change stacking order. Move or trim the purple block on the timeline. Select a layer and press **S** to split it. Video layers play muted. The main video and audio tracks provide the sound.
 - **Place text** — Use **+ Text** to add a title at the playhead or over a selection. Drag the title, opening text or a caption in **Preview**. You can also select text on the timeline and click **Position**. Use arrow keys to fine-tune, **All captions** to apply the same shift, or **Reset** to restore the default position. Export keeps the placement.
+- **Template library** — Open the library on the right. Hover to preview, search by name, filter by category or star favourites. **Captions** has 30 styles. Apply one to the whole video or select a range first. Import subtitles or analyze speech to see the words.
+  - **VFX** has 50 overlays. Click to add one at the playhead or drag it onto the timeline. **My VFX files** opens the video overlays in your registered folders.
+  - **Transitions** has 30 animated overlays that cover the cut without changing clip length or audio timing. Click to centre one on the closest clip boundary, or at the playhead in a single clip. A selected range takes priority. Drag to place it anywhere. Select a VFX or transition block to change colour and strength, or drag its edges to change duration.
+- **AI Motion** — Select a time range or place the playhead, then click **AI Motion**. Try “When I say launch, show a mint badge reading LIVE and slide a white arrow to the right.” Click **Generate layers**, drag elements in the preview, then **Add to timeline**. Double-click a block to change its colour, text, timing, entrance, exit or start and end positions. **Revise layers** applies a follow-up prompt to the open draft. **Undo AI** restores the previous draft. Each element stays independently movable and trimmable on the timeline.
+  - Choose text, badges, counters, bars, panels, circles, rings or arrows, up to 12 layers per graphic. Three presets and manual layers work offline.
+  - Generation uses the AI connected in Settings. It receives the prompt, canvas settings, duration and open graphic layers. Spoken phrases are matched locally against the transcript within the chosen range. Analyze speech or import subtitles first for word timing.
 - **Music and voiceovers** — Click **+ Audio** at the playhead or drop an MP3, WAV, M4A, AAC, FLAC or OGG file on the timeline. Drag the waveform to move it and its edges to trim it. Select a clip to set its volume (initially 25%), loop it to the end of the selection or video, or fade both ends over half a second. You can layer tracks. Preview and Export mix them with the original sound.
 - **Live preview:** what you pick plays live in the Preview tab and updates as you change things; Export is the only render.
 - **Hooks:** drag *Appear* onto your video and you burn into your own dark room while your first words land around you in 3D metal. With *Invisible* your voice talks in an empty room before you show up; with *White flash* a white shape of you flashes in the dark. They work in front of any template.
@@ -104,6 +110,15 @@ The agent reads the transcript, picks the template and the words, looks at the f
 ```
 
 [Other agents and Claude Desktop](docs/GUIDE.md#edit-with-claude-or-any-ai-agent-optional).
+
+### Match a demo video
+
+Open your footage, choose **Match style**, and add one to three demo files you have permission to use. Choose one for timing, one for caption placement and grade, and one for motion. A single file can supply all three. Select a timeline range before opening the tool to limit the new blocks. Colour grading applies to the whole project.
+
+- **Same seconds** keeps the demo clock. **Fit to my video** scales cut times to the target range and rounds them to output frames. Disable alternate punch-ins to retain existing framing.
+- **Review edit** shows the proposed splits, captions, effects and animated layers. **Apply to timeline** adds editable blocks. Undo restores the previous edit. A split alone keeps the same footage, voice and music. The tool does not discard speech to imitate a jump cut.
+- The local pass examines up to three minutes per demo. It estimates cuts, dips, directional wipes, caption bands, colours and simple moving shapes. Complex graphics, fonts and hidden keyframes in a flattened video can only be approximated. The original demo files are discarded after local analysis. A report and sample sheet stay in the project. Removing a demo deletes its stored samples.
+- Enable **AI animation & style analysis** to send sample sheets, timing, instructions and target transcript to the configured AI. In **AI Motion**, use **AI animation** for movement, **Motion explainer** for diagrams and **From speech** for timed callouts. From speech shares the selected transcript. The [style matching guide](skills/reelfx-style-match/SKILL.md) also covers the command-line planner.
 
 ### Motion graphics timed to speech
 
@@ -140,6 +155,16 @@ A template is the whole edit in one go. Effects (transitions where the picture b
 Every template exports 9:16, 4:5 and 16:9. All of them, with every option: [the guide](docs/GUIDE.md#templates).
 
 **Trending: Meet me.** The paper-sticker "this is me" reel, made from one photo and a short form. No video and no AI needed: open the app and pick **Meet me**, or run `reelfx meet me.json`.
+
+### Add a local preset pack
+
+Copy an array of presets from [the built-in packs](reelfx/template_packs) into a JSON file in `~/.reelfx/template-packs/captions/`, `~/.reelfx/template-packs/vfx/` or `~/.reelfx/template-packs/transitions/`. Give every preset a unique lowercase ID. Choose an existing effect from the same category and adjust the colours, font, size or timing. For example, save this as `~/.reelfx/template-packs/vfx/winter.json` and reload the editor.
+
+```json
+[{"id":"pink-snow","name":"Pink snow","group":"Winter","effect":"snow","color":"#ffbbcc","alt":"#ffffff","seconds":3}]
+```
+
+Keep the pack installed while editing projects that use its IDs. Packs contain data only. The editor lists errors for files that fail validation. Personal preset files stay local. The connected AI editor can choose from the built-in presets.
 
 ## Make your own template
 

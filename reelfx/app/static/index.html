@@ -551,6 +551,10 @@
 </style>
 <link rel="stylesheet" href="/static/video-tools.css">
 <link rel="stylesheet" href="/static/format.css">
+<link rel="stylesheet" href="/static/motion.css">
+<link rel="stylesheet" href="/static/pack-captions.css">
+<link rel="stylesheet" href="/static/pack-library.css">
+<link rel="stylesheet" href="/static/demo-match.css">
 <script src="/static/text-layout.js"></script>
 <script src="/player/player.js" defer></script>
 </head>
@@ -642,7 +646,7 @@
       </div>
       <div class="player" id="player" style="display:none">
         <div class="seg vtabs" id="vtabs" style="display:none"><button class="on" id="vtSrc" onclick="showVid('src')">Live</button><button id="vtPv" onclick="showVid('pv')" style="display:none"><span class="dot"></span><span id="vtPvL">Preview</span></button><button id="vtOut" onclick="showVid('out')" style="display:none">Export</button></div>
-        <div class="vwrap"><div class="frame" id="frame" onclick="togglePlay()"><canvas id="blurBack" hidden></canvas><video id="srcVid" playsinline></video><div class="bigplay" id="bigplay">▶</div><div class="live" id="live"></div><div class="sz" id="sz"><i style="left:0;top:0;width:100%;height:11.5%"><span>App top bar</span></i><i style="left:0;top:79%;width:100%;height:21%"><span>Username, caption, audio</span></i><i style="left:88.5%;top:45%;width:11.5%;height:34%"><span>♥</span></i><i class="am" style="left:0;top:65%;width:88.5%;height:14%"><span>Expanded caption</span></i></div><div class="liveHint" id="liveHint">Live preview · captions appear after Analyze speech</div></div>
+        <div class="vwrap"><div class="frame" id="frame" onclick="togglePlay()"><canvas id="blurBack" hidden></canvas><video id="srcVid" playsinline></video><div class="bigplay" id="bigplay">▶</div><div id="packScene"></div><div class="live" id="live"></div><div id="motionLive"></div><div class="sz" id="sz"><i style="left:0;top:0;width:100%;height:11.5%"><span>App top bar</span></i><i style="left:0;top:79%;width:100%;height:21%"><span>Username, caption, audio</span></i><i style="left:88.5%;top:45%;width:11.5%;height:34%"><span>♥</span></i><i class="am" style="left:0;top:65%;width:88.5%;height:14%"><span>Expanded caption</span></i></div><div class="liveHint" id="liveHint">Live preview · captions appear after Analyze speech</div></div>
           <video id="pvVid" controls playsinline loop style="display:none;max-height:100%;max-width:100%;border-radius:12px"></video><hyperframes-player id="hfp" runtime-src="/player/runtime.js"></hyperframes-player><div class="busy" id="busy"><div><b id="busyT">Building…</b><small id="busyS">Starting</small><i><span id="busyBar"></span></i></div></div>
           <div class="sz" id="previewZones" aria-hidden="true"></div>
           <div id="textBoxes"><i id="alignX" class="alignGuide" hidden></i><i id="alignY" class="alignGuide" hidden></i>
@@ -667,6 +671,9 @@
       <div id="editBar">
         <button class="btn sm" id="videoToolsBtn" onclick="videoTools.open()" title="Edit the selected range or the clip at the playhead"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h5m4 0h5M2 13h8m4 0h2"/><circle cx="9" cy="5" r="2"/><circle cx="12" cy="13" r="2"/></svg>Video tools</button>
         <button class="btn sm" id="layerBtn" onclick="$('layerPick').click()" title="Overlay another video as picture-in-picture. Drop videos here too.">+ Layer</button>
+        <button class="btn sm" id="motionBtn" onclick="motionTools.open()" aria-haspopup="dialog" title="Turn a prompt into editable animated layers"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3Q8 10 1 10Q8 10 8 17Q8 10 15 10Q8 10 8 3Z M16 2v5m-2.5-2.5h5"/></svg>AI Motion</button>
+        <button class="btn sm" id="matchBtn" aria-haspopup="dialog" title="Apply the editing style of up to three demo videos">
+          <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M7 16h9a2 2 0 002-2V7M6 6l4 2-4 2z"/></svg>Match style</button>
         <input type="file" id="layerPick" accept="video/*" multiple hidden>
         <button class="btn ghost sm" id="snapBtn" aria-pressed="true" onclick="videoTools.snapToggle()" title="Snap blocks and trims to nearby edits. Hold Alt to bypass">Snap</button>
         <span class="sp"></span>
@@ -683,6 +690,18 @@
 
   <aside class="pane r">
     <div class="lhead"><div class="seg"><button class="on" id="libEdit" onclick="libTab('edit')">Edit</button><button id="libHook" onclick="libTab('hook')">Hooks</button><button id="libFx" onclick="libTab('fx')">Effects</button><button id="libShade" onclick="libTab('shade')">Shaders</button><button id="libSfx" onclick="libTab('sfx')">Sounds</button><button id="libVfx" onclick="libTab('vfx')">VFX</button></div></div>
+    <button id="libPacks" aria-controls="panePacks" aria-expanded="false">
+      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/><path d="M15 1v8m-4-4h8"/></svg>
+      Template library <span id="packTotal"></span><span aria-hidden="true">›</span>
+    </button>
+    <div class="scroll" id="panePacks" style="display:none">
+      <div id="packTabs" class="seg" role="group" aria-label="Template type">
+        <button data-pack="captions">Captions</button><button data-pack="vfx">VFX</button><button data-pack="transitions">Transitions</button>
+      </div>
+      <div class="packRow"><input id="packQuery" type="search" aria-label="Search templates" placeholder="Search templates"><button id="packStars" title="Favourites only" aria-label="Favourites only" aria-pressed="false">☆</button></div>
+      <div class="packRow"><select id="packGroup" aria-label="Category"></select><button class="btn sm" id="packFiles" hidden>My VFX files</button><span id="packCount"></span></div>
+      <p id="packTip"></p><p id="packError" role="alert"></p><div id="packGrid"></div>
+    </div>
     <div class="scroll ins" id="paneEdit">
       <div class="ttl" id="tplName">No template selected</div>
       <div class="desc" id="tplDesc">Pick one from the templates, or ask the AI.</div>
@@ -721,10 +740,11 @@
     <div id="paneFx" class="scroll" style="display:none">
       <div class="target" id="fxTarget">Applies to the <b>whole video</b>. Drag on the timeline to pick a part.</div>
       <div class="fxsec">
-        <div class="label">Text style</div><div class="fxg" id="fxText"></div>
+        <div class="label">Text style <button class="packLink" onclick="packLibrary.open('captions')">All captions ›</button></div><div class="fxg" id="fxText"></div>
         <div class="label">Background <small style="text-transform:none;letter-spacing:0;font-weight:500">· cuts you out, slower</small></div><div class="fxg" id="fxGlow"></div>
         <div class="label">Transitions <small style="text-transform:none;letter-spacing:0;font-weight:500">· into a closer shot and back, or from clip to clip</small></div><div class="fxg" id="fxCut"></div>
         <div class="seg" id="cutLook" role="group" aria-label="The closer shot"></div>
+        <button class="packLink" onclick="packLibrary.open('transitions')">Browse transition templates ›</button>
         <div class="label">Overlays</div><div class="fxg" id="fxOver"></div>
         <div class="label">Drawn around you <small style="text-transform:none;letter-spacing:0;font-weight:500">· behind and in front, slower</small></div><div class="fxg" id="fxMade"></div>
         <div class="label">Motion &amp; look</div><div class="fxg" id="fxMotion"></div>
@@ -756,6 +776,7 @@
       <div class="fxsec"><input type="text" class="libsearch" id="sfxQ" placeholder="Search sounds… (whoosh, pop, click)" oninput="renderSfx()"><div id="sfxList"></div></div>
     </div>
     <div id="paneVfx" class="scroll" style="display:none">
+      <div class="fxsec"><button class="btn sm" id="browseVfx" onclick="packLibrary.open('vfx')">Browse VFX templates ›</button></div>
       <div class="target">Click an overlay to put it on the selected part (or 2.5 s at the playhead), or drag it onto the timeline.</div>
       <div class="fxsec"><input type="text" class="libsearch" id="vfxQ" placeholder="Search VFX… (glitch, light, fire)" oninput="renderVfx()"><div class="fxg" id="vfxList"></div></div>
     </div>
@@ -770,6 +791,76 @@
 </footer>
 
 <div class="lightbox" id="lightbox" onclick="this.style.display='none'"><img id="lbImg"></div>
+<dialog id="matchDialog" aria-labelledby="matchHeading">
+  <header><div><h2 id="matchHeading">Match style</h2><span id="matchRange"></span></div><button id="matchClose" aria-label="Close">×</button></header>
+  <div class="matchBody">
+    <section>
+      <h3>Demo videos <span id="matchCount"></span></h3>
+      <input type="file" id="matchFiles" multiple accept="video/*,.mkv,.mov,.m4v" hidden>
+      <div id="matchList"></div>
+      <button id="matchDrop"><svg width="27" height="27" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none"><rect x="2" y="3" width="20" height="18" rx="4"/><path d="M7 12h10M12 7v10"/></svg>
+        <strong>Add demo videos</strong><small>Drop files here or choose from your computer</small></button>
+      <p>Use up to 3 demos. The first 3 minutes of each are analyzed locally. Your footage, voice and music stay in place.</p>
+      <div id="matchRoles" hidden>
+        <h3>Take each style from</h3>
+        <label>Cut timing<select id="matchTiming"></select></label>
+        <label>Captions &amp; colour<select id="matchLook"></select></label>
+        <label>Motion &amp; VFX<select id="matchMotion"></select></label>
+      </div>
+    </section>
+    <section id="matchOptions">
+      <h3>Apply to my video</h3>
+      <label>Timing<select id="matchClock"><option value="fit">Fit to my video</option><option value="exact">Same seconds</option></select></label>
+      <label><input type="checkbox" id="matchCuts" checked> Split at detected cuts</label>
+      <label class="matchIndent"><input type="checkbox" id="matchPunch" checked> Punch in on alternate shots</label>
+      <label><input type="checkbox" id="matchCaptions" checked> Caption style &amp; position</label>
+      <label><input type="checkbox" id="matchGrade" checked> Colour grade · whole video</label>
+      <label><input type="checkbox" id="matchGraphics" checked> Animated callouts &amp; effects</label>
+      <div id="matchAiBox">
+        <label><input type="checkbox" id="matchAI"> AI animation &amp; style analysis</label>
+        <p id="matchPrivacy">Local mode estimates timing, colours and text placement. Enable AI for custom graphics and visual effects.</p>
+        <textarea id="matchPrompt" hidden maxlength="1200" aria-label="Instructions for your AI" placeholder="Keep the title animation. Add an arrow when I mention the result."></textarea>
+      </div>
+      <div id="matchReview" hidden></div>
+    </section>
+  </div>
+  <footer><span id="matchMessage" role="status"></span><button class="btn" id="matchPlan">Review edit</button><button class="btn primary" id="matchApply" hidden>Apply to timeline</button></footer>
+</dialog>
+<dialog id="motionDialog" aria-labelledby="motionHeading">
+  <header><h2 id="motionHeading">Motion graphics</h2><small id="motionRange"></small><button id="motionClose" aria-label="Close without saving">×</button></header>
+  <div class="motionGrid">
+    <section class="motionStudio">
+      <div id="motionMonitor">
+        <div id="motionFrame"><video id="motionFootage" muted playsinline></video><div id="motionCanvas"></div></div>
+      </div>
+      <div class="motionTransport"><button id="motionPlay" aria-label="Play animation">▶</button>
+        <input id="motionSeek" aria-label="Seek animation" type="range" step=".001" min="0"><output id="motionTime"></output></div>
+      <div class="motionComposer">
+        <div><label for="motionPrompt">Describe your graphic</label>
+          <select id="motionSkill" aria-label="AI skill"><option value="free">Generate layers</option><option value="animate">AI animation</option><option value="explain">Motion explainer</option><option value="speech">From speech</option></select></div>
+        <textarea id="motionPrompt" rows="2" maxlength="1600" placeholder='A mint bar grows under “Launch day”, then a gold counter rises to 100%.'></textarea>
+        <div><small id="motionHelp">Only the prompt, layer details and format go to your AI.</small>
+          <button class="btn" id="motionGenerate">Generate layers</button></div>
+      </div>
+    </section>
+    <section class="motionPanel">
+      <div class="motionRow"><b id="motionCount">Layers</b>
+        <select aria-label="Add a layer" id="motionAdd"><option value="">+ Add layer</option></select></div>
+      <div id="motionEmpty">
+        <h3>Start with a prompt or a preset</h3>
+        <p>Each element gets its own timeline block. Drag it in the preview to change its position.</p>
+        <button data-preset="title"><span><i>Explore</i></span>Animated title</button>
+        <button data-preset="name"><span><i>AMAR</i></span>Name tag</button>
+        <button data-preset="stat"><span><i>85%</i></span>Counter &amp; bar</button>
+        <small>Presets work without an AI connection.</small>
+      </div>
+      <div id="motionLayers" role="group" aria-label="Graphic layers"></div>
+      <div id="motionProps"></div>
+    </section>
+  </div>
+  <footer><button id="motionRevert" class="btn sm" hidden>Undo AI</button><span id="motionMessage" role="status"></span><button class="btn ghost" id="motionCancel">Cancel</button>
+    <button class="btn primary" id="motionApply" disabled>Add to timeline</button></footer>
+</dialog>
 <div class="modal" id="settings" role="dialog" aria-modal="true" aria-labelledby="cnT" onclick="if(event.target===this)closeSettings()"><div class="box">
   <div class="cnh"><div><h3 id="cnT">Connect your AI</h3><p>Use the one you already pay for.</p></div><button onclick="closeSettings()" aria-label="Close">×</button></div>
   <div class="cnl">Your plan, no key needed</div>
@@ -884,12 +975,15 @@ function offline() {
 async function api(path, body) {
   const r = await reach(path, body === undefined ? {} : { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
   const j = await r.json().catch(() => ({ error:'bad response' }));
-  if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { problem:j.problem });
+  if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { problem:j.problem, status:r.status });
   return j;
 }
 const fmtT = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 function libTab(t) {
+  $('panePacks').style.display = t === 'packs' ? '' : 'none';
+  $('libPacks').setAttribute('aria-expanded', t === 'packs');
+  if (t !== 'packs') window.packLibrary?.stop();
   for (const [k, pane, btn] of [['edit','paneEdit','libEdit'],['hook','paneHook','libHook'],['fx','paneFx','libFx'],['shade','paneShade','libShade'],['sfx','paneSfx','libSfx'],['vfx','paneVfx','libVfx']]) {
     $(pane).style.display = t === k ? '' : 'none'; $(btn).classList.toggle('on', t === k); }
   if (t === 'sfx' && !LIB.sfx) loadLib('sfx'); if (t === 'vfx' && !LIB.vfx) loadLib('vfx');
@@ -990,14 +1084,16 @@ function liveGroups() {
   const out = []; let g = [];
   for (const w of S.timed) {
     const prev = g[g.length - 1];
-    if (g.length && (g.length >= 3 || w.t0 - prev.t1 > 0.45 || /[.,?!;:]$/.test(prev.w) || g.map(x => x.w).join(' ').length + w.w.length > 20)) { out.push(g); g = []; }
+    const st = styleAt(w.t0), [maxWords,maxChars] = window.packLibrary?.groupSize(st) || [4,24];
+    if (g.length && (styleAt(prev.t0) !== st || g.length >= maxWords || w.t0 - prev.t1 > 0.45 || /[.,?!;:]$/.test(prev.w) || g.reduce((n,x) => n + x.w.length + 1, 0) + w.w.length > maxChars)) { out.push(g); g = []; }
     g.push(w);
   }
   if (g.length) out.push(g);
   return out;
 }
 let LG = [], LGkey = '';
-function styleAt(t) { const s = S.segs.find(g => g.type === 'text' && g.t0 <= t && t < g.t1); return s ? s.style : S.baseCap; }
+function captionAt(t) { return S.segs.findLast(g => g.type === 'text' && g.t0 <= t && t < g.t1); }
+function styleAt(t) { return captionAt(t)?.style || S.baseCap; }
 const TOPS = { bold:.72, cinema:.86, creator:.78, studio:.80, signature:.70, story:.70, neon:.66, pop:.66, boxed:.74, highlight:.72, zoom:.60, bounce:.70, colorbox:.70, slide:.72, typewriter:.72, glitch:.70, gradient:.70, outline:.70 };
 function drawLive() {
   const live = $('live'); if (!live || !S.project) return;
@@ -1005,7 +1101,8 @@ function drawLive() {
   const hk = !!theHook(), say = hk ? 'Press Preview to see the hook' : 'Live preview · captions appear after Analyze speech';
   $('liveHint').style.display = S.timed.length && !hk ? 'none' : ''; if ($('liveHint').textContent !== say) $('liveHint').textContent = say;
   if (!showCaps) { live.innerHTML = ''; return; }
-  if (LGkey !== S.timed.length) { LG = liveGroups(); LGkey = S.timed.length; }
+  const key = S.timed.length + '|' + S.baseCap + JSON.stringify(S.segs.filter(s => s.type === 'text'));
+  if (LGkey !== key) { LG = liveGroups(); LGkey = key; }
   const t = $('srcVid').currentTime;
   const gi = LG.findIndex((g, i) => t >= g[0].t0 - 0.05 && t < (LG[i + 1] ? LG[i + 1][0].t0 - 0.04 : g[g.length - 1].t1 + 0.5));
   if (gi < 0) { live.innerHTML = ''; return; }
@@ -1013,9 +1110,12 @@ function drawLive() {
   if (st === 'none') { live.innerHTML = ''; return; }
   if (st === 'zoom') { const w = [...g].reverse().find(x => x.t0 <= t) || g[0]; g = [w]; }
   const keys = new Set(S.words);
-  const ws = g.map((w, i) => `<span class="w ${w.t0 <= t ? 'said' : ''} ${w.t0 <= t && t < w.t1 + 0.05 ? 'on' : ''} ${keys.has(norm(w.w)) ? 'k' : ''} c${i % (st === 'pop' ? 4 : 3)}">${w.w.replace(/</g, '&lt;')}</span>`).join(' ');
+  const custom = window.packLibrary?.isCustom(st);
+  const ws = g.map((w, i) => `<span class="w ${w.t0 <= t ? 'said' : ''} ${w.t0 <= t && t < w.t1 + 0.05 ? 'on' : ''} ${keys.has(norm(w.w)) ? 'k' : ''} c${i % (st === 'pop' ? 4 : 3)}">${w.w.replace(/</g, '&lt;')}</span>`).join(custom ? '' : ' ');
   const inner = (st === 'boxed' || st === 'colorbox') ? `<span class="ln">${ws}</span>` : ws;
-  live.innerHTML = `<div class="lc ${st} b${gi % 4}" style="top:${(TOPS[st] || .72) * 100}%">${inner}</div>`;
+  live.innerHTML = `<div class="lc ${custom ? '' : st} b${gi % 4}" style="top:${(TOPS[st] || .72) * 100}%">${inner}</div>`;
+  window.packLibrary?.caption(live.firstChild, st);
+  window.demoMatch?.caption(live.firstChild, captionAt(g[0].t0));
   const shift = ReelText.match({target:'caption',a:g[0].t0}, myRows('positions'));
   if (shift) live.firstChild.style.translate = (100*shift.x) + 'cqw ' + (100*shift.y) + 'cqh';
 }
@@ -1083,7 +1183,7 @@ function drawFx() {                                // VFX overlays and sound eff
   lastT = t;
 }
 loadLib('sfx'); loadLib('vfx');                    // so dropped sounds and overlays can play at once
-(function tick() { drawLive(); drawFx(); requestAnimationFrame(tick); })();
+(function tick() { drawLive(); drawFx(); window.motionTools?.live(); window.packLibrary?.live(); window.demoMatch?.live(); requestAnimationFrame(tick); })();
 async function previewVideo() {                    // the live edit: built in the background as you change things, played right here
   if (!S.project) return;
   if (S.own && S.mode === 'ai') {
@@ -1176,7 +1276,7 @@ function fxBtn(nm, d, key, on, spec) {
   return `<button class="fxc" onclick="${on}" ${spec ? `data-fx="${key}" title="Click: add to the selected part (or whole video). Or drag it onto the timeline."` : ''} onmouseenter="this.querySelector('video')?.play().catch(()=>{})" onmouseleave="this.querySelector('video')?.pause()"><div class="th">${th}</div><b>${nm}</b>${d ? `<small>${d}</small>` : ''}</button>`; }
 async function renderFx() {
   try { FXPREV = new Set(await api('/api/fxpreviews')); } catch (e) {}
-  $('fxText').innerHTML = TEXT.map(([id, nm, d]) => fxBtn(nm, d, 'text_' + id, `addText('${id}')`, {type:'text', style:id, label:nm})).join('');
+  $('fxText').innerHTML = TEXT.slice(0,10).map(([id, nm, d]) => fxBtn(nm, d, 'text_' + id, `addText('${id}')`, {type:'text', style:id, label:nm})).join('');
   $('fxGlow').innerHTML = GLOW.map(([id, nm, d]) => fxBtn(nm, d, id, `addSeg({type:'${id}', label:'${nm}'})`, {type:id, label:nm})).join('');
   $('fxOver').innerHTML = HITS.map(([id, nm, d, len]) => fxBtn(nm, d, id, `addHit('${id}')`, {type:id, label:nm, len})).join('') + OVER.map(([q, nm]) => fxBtn(nm, '', 'overlay_' + q.replace(/ /g, '-'), `addSeg({type:'overlay', query:'${q}', label:'${nm}'})`, {type:'overlay', query:q, label:nm})).join('');
   renderCuts(); renderShaders(); renderHooks(); loadMade();
@@ -1232,7 +1332,7 @@ document.querySelectorAll('#shadeOn button').forEach(b => b.onclick = () => { S.
 const dur = () => S.project ? S.project.duration : 0;
 const range = () => S.sel ? S.sel : [0, dur()];
 // These go on top of any template (reelfx/over.py). The others repaint you or the captions, so only Captions & Effects can do them.
-const TOP = new Set(['hook','zoom','shake','bw','title','sfx','overlay','glitch','flash','confetti','made','pic','brush','blocks','audio','pip']);
+const TOP = new Set(['hook','zoom','shake','bw','title','sfx','overlay','glitch','flash','confetti','made','pic','brush','blocks','audio','pip','motion','vfx','transitions']);
 const fits = (type) => !!S.tpl && (S.tpl.id === 'custom' || TOP.has(type));
 function withFx(type, label, go) {                       // never drop somebody's template without asking
   if (!S.tpl) type === 'hook' ? hookAlone(true) : selectTpl('custom');      // a hook on its own is only the hook: no captions you did not ask for
@@ -1248,7 +1348,7 @@ function addText(style) {
   if (!S.project) return;
   const nm = TEXT.find(t => t[0] === style)[1];
   withFx('text', nm + ' captions', () => {
-  if (!S.sel) { S.baseCap = style; $('baseCap').textContent = 'Captions: ' + nm; $('capSw').classList.add('on'); S.hookOnly = false; renderHooks(); }
+  if (!S.sel) { snap(); S.baseCap = style; $('baseCap').textContent = 'Captions: ' + nm; $('capSw').classList.add('on'); S.hookOnly = false; renderHooks(); }
   else addSeg({type:'text', style, label:nm});
   drawTl(); });
 }
@@ -1262,7 +1362,10 @@ function timelineTitle() {
 }
 function addTitle() { const v = $('titleIn').value.trim(); if (!v || !S.project) return; addSeg({type:'title', text:v, ...($('titleSt').value ? { style:$('titleSt').value } : {}), label:'“' + v + '”'}, S.sel || [0, Math.min(2.5, dur())]); $('titleIn').value = ''; }
 function addSeg(seg, r) { if (!S.project) return; const [a, b] = r || range();
-  withFx(seg.type, seg.label, () => { snap(); if (seg.type === 'hook') S.segs = S.segs.filter(g => g.type !== 'hook'); S.segs.push({...seg, t0:+a.toFixed(2), t1:+b.toFixed(2)}); S.act = S.segs.length - 1; S.rw = null; S.focusT = +a; renderSegs(); drawTl();
+  withFx(seg.type, seg.label, () => { snap();
+    if (seg.type === 'text') { $('capSw').classList.add('on'); S.hookOnly = false; }
+    if (seg.type === 'hook') S.segs = S.segs.filter(g => g.type !== 'hook');
+    S.segs.push({...seg, t0:+a.toFixed(2), t1:+b.toFixed(2)}); S.act = S.segs.length - 1; S.rw = null; S.focusT = +a; renderSegs(); drawTl();
     if (seg.type === 'hook') hookWait();
     if (seg.type === 'hook' && isLong()) setStage('Hook added. Your video is long, so it does not preview by itself: press Preview, or trim it first.', 0); }); }
 function delSeg(i) { snap(); S.segs.splice(i, 1); S.act = null; renderSegs(); drawTl(); }
@@ -1302,8 +1405,9 @@ function clipEnds() {                                    // where each clip begi
     return { a, b, l:x ? x[1] : a, r:y ? y[0] : b }; }).map(c => c.r - c.l > 0.05 ? c : { ...c, l:c.a, r:c.a, gone:true }).filter(c => !c.gone);
 }
 function setEnds(a, b) { $('start').value = a > 0.05 ? +a.toFixed(2) : ''; $('end').value = b < dur() - 0.05 ? +b.toFixed(2) : ''; }
-function historyEntry(rebuild) {
-  const entry = { edit:JSON.stringify([$('start').value, $('end').value, S.drop, S.keep, S.segs, S.mine]), project:S.project };
+function historyEntry(rebuild, styleChange=false) {
+  const entry = { edit:JSON.stringify([$('start').value, $('end').value, S.drop, S.keep, S.segs, S.mine, S.baseCap, $('capSw').classList.contains('on'), S.hookOnly]), project:S.project };
+  if (styleChange) entry.match = {template:S.tpl?.id,grade:$('grade').value};
   // A move or removal creates a joined file. Keep the previous project so undo never has to encode it again.
   if (rebuild) {
     entry.name = $('projName').textContent; entry.time = headTime();
@@ -1314,8 +1418,8 @@ function historyEntry(rebuild) {
 function historyButtons() {
   $('undoBtn').disabled = !S.undo.length; $('redoBtn').disabled = !S.redo.length;
 }
-function snap(rebuild = false) {
-  S.undo.push(historyEntry(rebuild)); if (S.undo.length > 60) S.undo.shift();
+function snap(rebuild = false, styleChange = false) {
+  S.undo.push(historyEntry(rebuild,styleChange)); if (S.undo.length > 60) S.undo.shift();
   S.redo = []; historyButtons();
 }
 function noUndo() { S.undo = []; S.redo = []; historyButtons(); }
@@ -1329,7 +1433,7 @@ function undo(redo = false) {
     S.job = null; $('cancelBtn').style.display = 'none';
   }
   if (previous.restore && working()) return;
-  other.push(historyEntry(!!previous.restore));
+  other.push(historyEntry(!!previous.restore,!!previous.match));
   const {edit,project,restore,name,time} = stack.pop();
   if (restore) {
     loadProject(project, name, true);
@@ -1337,7 +1441,18 @@ function undo(redo = false) {
     $('trBox').style.display = S.timed.length ? '' : 'none';
     $('srcVid').currentTime = time; setStage(redo ? 'Edit restored.' : 'Previous edit restored.', 0);
   }
-  const [a,b,drop,keep,segs,mine] = JSON.parse(edit); $('start').value = a; $('end').value = b;
+  if (previous.match) {
+    if (previous.match.template && previous.match.template !== S.tpl?.id) selectTpl(previous.match.template);
+    else if (!previous.match.template) {
+      S.tpl = null; document.querySelectorAll('.tcard').forEach(el=>el.classList.remove('sel'));
+      $('tplName').textContent='No template selected'; $('tplDesc').textContent='Pick one from the templates, or ask the AI.';
+    }
+    $('grade').value = previous.match.grade; refresh();
+  }
+  const [a,b,drop,keep,segs,mine,baseCap,caps,hookOnly] = JSON.parse(edit);
+  S.baseCap = baseCap; S.hookOnly = hookOnly; $('capSw').classList.toggle('on', caps);
+  $('baseCap').textContent = 'Captions: ' + (TEXT.find(t => t[0] === baseCap)?.[1] || baseCap);
+  $('start').value = a; $('end').value = b;
   Object.assign(S,{project,drop,keep,segs,mine,act:null,sel:null,rw:null,cp:null,vclip:null});
   historyButtons(); renderSegs(); drawTl(); textTools.invalidate();
 }
@@ -1461,6 +1576,7 @@ function drawPick() {
   $('splitBtn').title = p?.g?.type === 'pip' ? 'Split selected layer at playhead (S)' : 'Split video at playhead (S)';
   $('splitBtn').setAttribute('aria-label',$('splitBtn').title);
   if (p?.g?.type !== 'pip') S.placingLayer = false;
+  if (['vfx','transitions'].includes(p?.g?.type)) { packLibrary.pick(p,box); return; }
   if (p?.g?.type === 'pip') { videoTools.layerPick(p, box); return; }
   if (!p) { S.adjusting = null; box.dataset.k = ''; box.innerHTML = ''; return; }
   if (box.dataset.k !== p.key) {
@@ -1468,6 +1584,12 @@ function drawPick() {
     box.dataset.k = p.key;
     box.innerHTML = `<b title="${esc(p.name)}">${esc(p.name)}</b>${p.place ? `<div class="seg places">${PLACES.map(([k, n, tip]) => `<button data-p="${k}" title="${tip}">${n}</button>`).join('')}</div>` : ''}${p.text != null ? '<input type="text" maxlength="' + (p.cap ? 240 : 60) + '" class="' + (p.cap ? 'long' : '') + '" aria-label="Text" title="Type the new text, then Enter"' + (p.g && p.g.type === 'hook' ? ' placeholder="The first strong words you say"' : '') + '>' : ''}${p.vol != null ? '<input type="range" min="0" max="2" step="0.05" aria-label="Volume" title="Volume of this sound"><output></output>' : ''}${audioOptions(p.g)}<small></small><span class="sp"></span>${p.del ? '<button class="btn ghost sm" title="Take it out (Delete)">Delete</button>' : ''}`;
     const t = box.querySelector('input[type=text]'), v = box.querySelector('input[type=range]'), d = box.querySelector('button.ghost');
+    if (p.g?.type === 'motion') {
+      const edit = document.createElement('button');
+      edit.className = 'btn sm'; edit.textContent = 'Edit graphic';
+      edit.onclick = () => motionTools.open(picked().g);
+      box.querySelector('small').before(edit);
+    }
     if (p.cap || p.k === 'words' || ['title','text'].includes(p.g?.type)) {
       const move = document.createElement('button');
       move.className = 'btn sm positionBtn'; move.textContent = 'Position'; move.title = 'Drag this text directly in Preview';
@@ -1578,6 +1700,7 @@ function setZoom(z, x) {                                 // x: the spot on the s
 }
 const HINT = 'Drag text in Preview to position it. Drag blocks here to change timing.';
 function drawTl() {
+  window.motionTools?.sync();
   const d = dur(); if (!d) return; pinHook();
   if (S.sel || S.act != null || S.rw || S.cp != null) S.vclip = null;
   const count = parts().length;
@@ -1589,7 +1712,7 @@ function drawTl() {
   $('trk').style.top = y + 'px';
   const blocks = S.segs.map((g, i) => { if (g.type === 'audio' || g.type === 'pip') return ''; let ln = 0; while ((lanes[ln] ?? -1) > g.t0) ln++; lanes[ln] = g.t1;
     const off = S.tpl && !fits(g.type);
-    return `<div class="seg-b ${g.type === 'sfx' ? 'sfx' : g.type === 'pic' ? 'still' : ''} ${size(blockW(g.t0, g.t1))} ${S.act === i ? 'on' : ''} ${off ? 'off' : ''}" title="${off ? `Not used: ${esc(g.label)} does not work with ${esc(S.tpl.name)}` : `${esc(g.label)} · drag to move, Delete to take it out`}" data-i="${i}" style="left:${g.t0 / d * 100}%;width:max(${(g.t1 - g.t0) / d * 100}%,8px);top:${3 + ln * 28}px"><i class="hl"></i>${g.type === 'pic' ? `<img class="picT" src="/files/${S.project.id}/inserts/${esc(g.pic)}" alt="" draggable="false">` : ''}<span class="lb">${esc(g.label)}${(g.vol ?? 1) !== 1 ? ' · ' + pct(g.vol) : ''}</span><i class="hr"></i></div>`; }).join('');
+    return `<div class="seg-b ${g.type === 'sfx' ? 'sfx' : g.type === 'pic' ? 'still' : g.type === 'motion' ? 'motionBlock' : g.type === 'transitions' ? 'packCut' : g.type === 'vfx' ? 'packEffect' : ''} ${size(blockW(g.t0, g.t1))} ${S.act === i ? 'on' : ''} ${off ? 'off' : ''}" title="${off ? `Not used: ${esc(g.label)} does not work with ${esc(S.tpl.name)}` : `${esc(g.label)} · drag to move, Delete to take it out`}" data-i="${i}" style="left:${g.t0 / d * 100}%;width:max(${(g.t1 - g.t0) / d * 100}%,8px);top:${3 + ln * 28}px"><i class="hl"></i>${g.type === 'pic' ? `<img class="picT" src="/files/${S.project.id}/inserts/${esc(g.pic)}" alt="" draggable="false">` : ''}<span class="lb">${esc(g.label)}${(g.vol ?? 1) !== 1 ? ' · ' + pct(g.vol) : ''}</span><i class="hr"></i></div>`; }).join('');
   const h = Math.max(lanes.length, 2) * 28 + 2;
   $('trk').innerHTML = `<div class="lane" style="top:0;height:${h}px"></div>${blocks ? '' : '<div class="rwhint" style="top:3px">Drag an effect, a sound or a picture here</div>'}` + blocks;
   $('tl').style.height = (y + h) + 'px'; $('dropBox').style.top = y + 3 + 'px';
@@ -1723,7 +1846,7 @@ function clearSel() { S.sel = null; drawTl(); }
       S.mine = was; const p = to && (mode === 'm' ? placeRow(k, r, ...to) : to); if (!p) { S.undo.pop(); if (!S.undo.length) noUndo(); setStage('There is no room for it there.'); drawTl(); return; }
       moveRow(k, r, ...p); S.focusT = Math.max(p[0] - 0.3, 0); setStage(`${r.t} now at ${p[0].toFixed(1)}s. The preview updates with it.`); drawTl(); return;
     }
-    if (ed) { if (!ed.moved) { const g = S.segs[ed.i]; if (g.type === 'pip') videoTools.place(g); else goTo(g.type === 'title' ? Math.min(g.t0 + 0.35, (g.t0 + g.t1) / 2) : g.t0 + 0.05, g.type === 'title'); if (twice('fx' + ed.i)) { const t = $('pickBar').querySelector('input[type=text]'); if (t) setTimeout(() => t.select(), 0); } } else {
+    if (ed) { if (!ed.moved) { const g = S.segs[ed.i]; if (g.type === 'pip') videoTools.place(g); else if (['motion','vfx','transitions'].includes(g.type)) goTo((g.t0+g.t1)/2); else goTo(g.type === 'title' ? Math.min(g.t0 + 0.35, (g.t0 + g.t1) / 2) : g.t0 + 0.05, g.type === 'title'); if (twice('fx' + ed.i)) { if (g.type === 'motion') motionTools.open(g); const t = $('pickBar').querySelector('input[type=text]'); if (t) setTimeout(() => t.select(), 0); } } else {
       const g = S.segs[ed.i];
       if (g.type === 'pip') { videoTools.separate(g); videoTools.place(g); } else S.focusT = g.t0;
     }
@@ -1735,6 +1858,7 @@ function clearSel() { S.sel = null; drawTl(); }
   const overTl = (e) => { const r = $('tlWrap').getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 14; };
   const landing = (spec, e) => {                         // where it goes if you let go here -> {r:[from, to], hit}
     const t = at(e), d = dur(); if (S.sel && t >= S.sel[0] && t <= S.sel[1] && S.sel[1] - S.sel[0] > MIN) return { r:S.sel, hit:true };
+    if (spec.type === 'transitions') { const s = snapTo(t, e); return { r:packLibrary.center(s.t,spec.len,d), hit:s.hit }; }
     if (spec.type === 'hook') { const [lo] = vidEnds(); return { r:[lo, Math.min(lo + spec.len, d)], hit:true }; }
     const len = Math.min(spec.len || (spec.type === 'text' ? 3 : spec.type === 'sfx' ? 2 : 2.5), d), s = snapTo(t, e), a = Math.max(0, Math.min(s.t, d - len)); return { r:[a, a + len], hit:s.hit };
   };
@@ -2008,7 +2132,7 @@ function moveSegs(segs, list, at, oldDur, newDur, removed = []) {
       const audio = ['audio','pip'].includes(g.type) ? {offset:g.offset + a - g.t0, until:null} : {};
       pieces.push({...g, ...audio, t0:+t0.toFixed(3), t1:+t1.toFixed(3)});
       // A cue fires once. A title or audio track may cover multiple separated pieces.
-      if (!['audio','title','pip'].includes(g.type)) break;
+      if (!['audio','title','pip','motion','vfx','transitions'].includes(g.type)) break;
     }
     if (!pieces.length) removed.push(g);
     return pieces;
@@ -2262,7 +2386,7 @@ function allWords() {
 function clipWords(c) { if (c === S.cur) return S.words; const said = saidIn(c); return allWords().filter(w => said.has(norm(w))); }
 // Text positions update immediately inside the player. Only a render needs to bake them in.
 function editSegments(caps, preview = false, part = null, template = S.tpl.id) {
-  const segments = S.segs.flatMap(({label, ...g}, index) => {
+  const segments = S.segs.flatMap(({label, aiPack, ...g}, index) => {
     if (part && (g.t1 <= part.start || g.t0 >= part.end)) return [];
     if (g.type === 'title') { g.titleIndex = index; if (preview) delete g.shift; }
     if (g.type === 'hook' && !caps) g.captions = false;
@@ -2438,9 +2562,10 @@ const analyzeP = () => new Promise((ok, no) => analyze((e) => e ? no(e) : ok()))
 function currentEdit() {
   return { template:S.tpl ? S.tpl.id : null, format:S.format, grade:$('grade').value, words:S.words, ...trim(), drop:S.drop,
     hook:$('hook').value || null, card:$('card').value || null, cards:S.cards, captions:$('capSw').classList.contains('on'), captions_style:S.baseCap,
-    smart:$('smartSw').classList.contains('on'), clean_voice:$('voiceSw').classList.contains('on'), cut:$('cutSw').classList.contains('on'), effects:S.segs.filter(g => g.type !== 'pic' && g.type !== 'audio').map(({label, look, ...g}) => look ? { ...g, style:look } : g) };
+    smart:$('smartSw').classList.contains('on'), clean_voice:$('voiceSw').classList.contains('on'), cut:$('cutSw').classList.contains('on'), effects:S.segs.filter(g => !['pic','audio'].includes(g.type) && (!['vfx','transitions'].includes(g.type) || g.aiPack)).map(({label, look, aiPack, ...g}) => aiPack ? {type:g.type, t0:g.t0, t1:g.t1, style:g.preset} : look ? { ...g, style:look } : g) };
 }
 function fxLabel(g) {
+  if (['vfx','transitions'].includes(g.type)) return packLibrary.label(g);
   if (g.type === 'text') return (TEXT.find(t => t[0] === g.style) || [0, g.style])[1];
   if (g.type === 'overlay') return (OVER.find(o => o[0] === g.query) || [0, g.query])[1];
   if (g.type === 'made' || (g.type === 'sfx' && g.name)) return g.name;
@@ -2458,9 +2583,9 @@ function applyPlan(s) {
   $('capSw').classList.toggle('on', s.captions !== false); $('smartSw').classList.toggle('on', !!s.smart); $('voiceSw').classList.toggle('on', !!s.clean_voice); $('cutSw').classList.toggle('on', !!s.cut);
   S.baseCap = s.captions_style || 'bold'; $('baseCap').textContent = 'Captions: ' + ((TEXT.find(t => t[0] === S.baseCap) || [0, S.baseCap])[1]);
   const out = new Set(s.remove_made || []), cut = S.segs.filter(g => g.type === 'made' && out.has(g.name)),       // (its own sounds go with it)
-    own = S.segs.filter(g => ['audio','pic','pip'].includes(g.type) || (g.type === 'title' && !(s.effects || []).some(e => e.type === 'title' && e.text === g.text)) || (g.lib && !(g.pro && cut.some(c => g.t0 >= c.t0 - 0.3 && g.t0 < c.t1))) || (g.type === 'made' && !out.has(g.name) && !(s.effects || []).some(e => e.type === 'made' && e.id === g.id)));                 // sounds and clips from your library: the AI does not know them, so it cannot drop them (what Pro made stays until you ask)
+    own = S.segs.filter(g => !g.aiPack && ['audio','pic','pip','motion','vfx','transitions'].includes(g.type) || (g.type === 'title' && !(s.effects || []).some(e => e.type === 'title' && e.text === g.text)) || (g.lib && !(g.pro && cut.some(c => g.t0 >= c.t0 - 0.3 && g.t0 < c.t1))) || (g.type === 'made' && !out.has(g.name) && !(s.effects || []).some(e => e.type === 'made' && e.id === g.id)));                 // sounds and clips from your library: the AI does not know them, so it cannot drop them (what Pro made stays until you ask)
   const had = theHook();                                 // (the AI does not choose the hook's sound)
-  S.segs = (s.effects || []).map(g => ({...(g.type === 'hook' ? { sound:(had || S.hook).sound } : {}), ...g, label:fxLabel(g)})).concat(own); S.act = null;
+  S.segs = (s.effects || []).map(g => ({...(g.type === 'hook' ? { sound:(had || S.hook).sound } : {}), ...g, ...(['vfx','transitions'].includes(g.type) ? {aiPack:true} : {}), label:fxLabel(g)})).concat(own); S.act = null;
   S.hookOnly = s.template === 'custom' && s.captions === false && !!theHook();      // a hook on its own, as if you had picked it
   renderSegs(); drawTl();
 }
@@ -2468,7 +2593,7 @@ function applyPlan(s) {
 function drawRef(open) {
   const r = S.ref, box = $('refRow');
   if (r) { box.innerHTML = `<div class="on" title="${esc(r.study ? r.study.summary : r.name)}"><span><b>Edit like</b> ${esc(r.study && r.url ? r.study.title : r.name)}</span><button aria-label="Remove the reference video" onclick="setRef(null)">✕</button></div>`; return; }
-  if (!open) { box.innerHTML = '<button onclick="drawRef(1)" title="A reel or video whose editing you like. The AI copies its style, not its footage.">+ Reference video</button>'; return; }
+  if (!open) { box.innerHTML = '<button onclick="demoMatch.open()">Match style</button><button onclick="drawRef(1)" title="A reel or video whose editing you like. The AI copies its style, not its footage.">+ Reference video</button>'; return; }
   box.innerHTML = '<input type="text" id="refIn" placeholder="Paste a link to a video you like" aria-label="Link to a reference video"><button onclick="addRef()">Add</button><button onclick="$(\'refPick\').click()">File…</button><button aria-label="Close" onclick="drawRef()">✕</button>';
   $('refIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addRef(); } if (e.key === 'Escape') drawRef(); }; $('refIn').focus();
 }
@@ -2830,6 +2955,11 @@ $('offW').textContent = TERM; setMode(S.mode); loadTemplates(); loadSettings(); 
 <script src="/static/text-tools.js"></script>
 <script src="/static/video-tools.js"></script>
 <script src="/static/format.js"></script>
+<script src="/static/motion-view.js"></script>
+<script src="/static/motion.js"></script>
+<script src="/static/pack-view.js"></script>
+<script src="/static/pack-library.js"></script>
+<script src="/static/demo-match.js"></script>
 <script src="/static/meet.js"></script>
 </body>
 </html>
