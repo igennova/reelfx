@@ -12,7 +12,7 @@ from reelfx.looks import textfx
 
 packs, errors = pack_library.catalog(None)
 assert not errors
-assert len(pack_library.caption_names(packs)) == 30
+assert len(pack_library.caption_names(packs)) == len(textfx.STYLES) + 12
 assert len(packs['vfx']) == 50 and len(packs['transitions']) == 30
 assert not set(textfx.STYLES).intersection(packs['captions'])
 words = [[dict(w='Test <title>', t0=0.1, t1=1.5)]]

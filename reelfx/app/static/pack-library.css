@@ -29,18 +29,15 @@
 .packThumb.second::before,.packThumb.second::after { transform:scaleX(-1); }
 #packTabs:has([data-pack=captions].on) ~ #packGrid .packThumb { background:radial-gradient(ellipse at 85% 110%,#454361,transparent 85%),linear-gradient(140deg,#344850,#1d1e29 65%); }
 #packTabs:has([data-pack=captions].on) ~ #packGrid .packThumb::before,#packTabs:has([data-pack=captions].on) ~ #packGrid .packThumb::after { display:none; }
-.packThumb .lc { --k:calc(100cqw / 600); top:52%; transform:translateY(-50%); left:4%; right:4%; z-index:1; }
+.packThumb .lc { --k1:calc(100cqw / 600); --k:var(--k1); top:52%; transform:translateY(-50%); left:4%; right:4%; z-index:1; }
 .packThumb canvas,#packScene canvas { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; }
 .packStar { position:absolute; right:4px; top:4px; z-index:2; border:none; cursor:pointer; border-radius:50%; width:23px; height:23px; padding:0; color:white; font:16px/23px sans-serif; background:#09091380; }
 .packStar:hover,.packStar[aria-pressed=true],#packStars[aria-pressed=true] { color:#ffdc78; background:#332b21ed; }
 .packCell:hover .packThumb,.packCell:focus-within .packThumb { box-shadow:0 0 0 1.5px #b6f3df; }
 #packScene { position:absolute; inset:0; pointer-events:none; }
 #packScene canvas.transitions { z-index:5; }
-#frame #live { z-index:2; --k:calc(min(100cqw,100cqh) / 1080); }
-#live .packCap { top:76% !important; }
-@container (aspect-ratio < 0.6) {
-  #live .packCap { left:11.5%; right:11.5%; top:auto !important; bottom:23.5%; }
-}
+#frame #live { z-index:2; }
+.packThumb .lc .in { pointer-events:none; }
 #trk .packEffect { background:linear-gradient(#c9bcf8,#aa98e8); color:#281e41; }
 #trk .packCut { background:linear-gradient(#ffd6a6,#efb374); color:#3b2815; }
 #pickBar input[type=color] { flex:none; width:28px; height:26px; background:none; border:none; padding:0; cursor:pointer; }

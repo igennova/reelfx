@@ -7,7 +7,6 @@ window.packLibrary = (() => {
     transitions:'Click to cover the nearest cut or the playhead. Drag to place anywhere. The clips keep their timing.'
   };
   const storeKey='reelfx.favouriteTemplates';
-  let sizes={};
   let stars=new Set(),kind='captions',starred=false,ready=false;
   try{stars=new Set(JSON.parse(localStorage.getItem(storeKey)||'[]'));}catch{}
   const items={captions:new Map(),vfx:new Map(),transitions:new Map()};
@@ -20,45 +19,39 @@ window.packLibrary = (() => {
         id, name:TEXT.find(row=>row[0]===id)?.[1] || label.split(' (')[0], group:'Classic'
       }));
       data.captions.push(...builtins);
-      sizes=data.groupSizes; LGkey='';
+      capKey='';
       let total=0;
       for(const k of kinds)for(const item of data[k]){
         items[k].set(item.id,item);
         total++;
-        if(k==='captions'&&!TEXT.some(row=>row[0]===item.id))TEXT.push([item.id,item.name,item.group]);
+        if(k==='captions'&&item.effect){
+          TEXT.push([item.id,item.name,item.group]);
+          CAP[item.id]=[item.size,.8,4,24,.70,'#ffffff',item.color,'Accent'];
+        }
         FXS[keyOf(k,item.id)]=k==='captions' ? {type:'text',style:item.id,label:item.name} :
           {type:k,preset:item.id,color:item.color,intensity:1,len:item.seconds,label:item.name};
       }
       $('packTotal').textContent=total;
       $('packError').textContent=data.errors.join(' · ');
-      ready=true;
+      ready=true; if(capOpen())renderCap();
       if($('panePacks').style.display!=='none')open(kind);
     }catch(e){$('packError').textContent='Templates could not load. '+e.message;}
   }
 
-  function caption(el,id){
-    const item=items.captions.get(id);
-    if(!item?.effect)return;
-    el.classList.add('packCap',item.effect);
-    el.style.setProperty('--ink',item.color);
-    el.style.fontFamily=item.font;
-    el.style.fontSize='calc('+item.size+' * var(--k))';
-  }
   function sample(thumb,item){
-    const text=document.createElement('span');
-    text.className='lc b0 '+(item.effect?'':item.id);
-    caption(text,item.id);
-    const words=item.id==='hindigold'?['सपने','देखो']:item.id==='zoom'?['GO']:['Let’s','go'];
-    const html=words.map((word,i)=>'<span class="w c'+i+(i===words.length-1?' k':'')+'">'+word+'</span>').join(' ');
-    text.innerHTML=['colorbox','boxed'].includes(item.id)?'<span class="ln">'+html+'</span>':html;
-    thumb.append(text);
-    const nodes=text.querySelectorAll('.w');
+    const id=item.id, duo=DUO.includes(id);
+    const words=duo?CAPSAY[id]:id==='hindigold'?['सपने','देखो']:id==='zoom'?['GO']:['Let’s','go'];
+    let last=-1;
     return p=>{
       const active=Math.floor(p*words.length);
-      nodes.forEach((w,i)=>{
-        w.classList.toggle('said',i<=active);w.classList.toggle('on',i===active);
-        if(item.id==='zoom')w.style.transform='scale('+(1+.09*Math.sin(p*2*Math.PI))+')';
-      });
+      if(active===last)return;
+      last=active;
+      const ws=words.map((w,i)=>({w,said:duo||i<=active,on:i===active,k:i===words.length-1}));
+      thumb.innerHTML=capHtml(id,{},ws,0,'pack_arc_'+id);
+      const el=thumb.firstChild;
+      el.style.cssText+=';top:52%;bottom:auto;left:3%;right:3%;transform:translateY(-50%);';
+      if(duo)el.style.setProperty('--k1','calc(100cqw / 1120)');
+      if(id==='curve')el.querySelector('svg').style.width='95%';
     };
   }
   function graphic(thumb,item){
@@ -221,8 +214,8 @@ window.packLibrary = (() => {
   $('packFiles').onclick=()=>libTab('vfx');
   query.oninput=groups.onchange=render;
   load();
-  return {open,stop,caption,center,pick,live,
-    groupSize:st=>sizes[st], isCustom:st=>!!items.captions.get(st)?.effect,
+  return {open,stop,center,pick,live,
+    preset:st=>items.captions.get(st)?.effect?items.captions.get(st):null,
     label:g=>items[g.type]?.get(g.preset)?.name||g.preset
   };
 })();

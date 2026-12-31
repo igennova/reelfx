@@ -128,8 +128,9 @@ window.demoMatch = (() => {
     const captions=segments.find(g=>g.type==='text');
     const layers=segments.filter(g=>g.type==='motion');
     const fx=segments.filter(g=>['transitions','vfx'].includes(g.type));
-    const message=[cuts.length+' cuts',layers.length+' animated layers',fx.length+' effects'];
-    if(captions)message.push(captions.label+' · '+Math.round(captions.captionY)+'% down');
+    const count=(n,title)=>n+' '+title+(n===1?'':'s');
+    const message=[count(cuts.length,'cut'),count(layers.length,'animated layer'),count(fx.length,'effect')];
+    if(captions)message.push(captions.label+' · '+Math.round(100*captions.cap.y)+'% down');
     if(grade)message.push(grade+' grade');
     review.replaceChildren();review.hidden=false;
     const title=document.createElement('b');
@@ -139,6 +140,7 @@ window.demoMatch = (() => {
     if(cuts.length)lines.push('Split at '+cuts.slice(0,8).map(t=>(t+start).toFixed(2)+'s').join(', ')+(cuts.length>8?' …':''));
     if(fx.length)lines.push(fx.slice(0,6).map(g=>g.label).join(' · '));
     if(layers.length)lines.push(layers.slice(0,6).map(g=>g.label).join(' · '));
+    if(segments.some(g=>g.matchScale))lines.push('Alternate shots zoom in by 13%.');
     if(captions && S.tpl && S.tpl.id!=='custom')lines.push('Applying captions switches the current look to Captions & Effects.');
     if(cuts.length&&S.project.crossfade)lines.push('Baked crossfades keep their existing clip boundaries.');
     for(const line of [...lines,...warnings]){
@@ -203,22 +205,17 @@ window.demoMatch = (() => {
     const scope=tick(start)+'-'+tick(end);
     const selected={text:'matchCaptions',motion:'matchGraphics',vfx:'matchGraphics',transitions:'matchCuts',zoom:'matchCuts'};
     const old=S.segs.filter(g=>g.matchScope!==scope||!selected[g.type]||!$(selected[g.type]).checked);
-    S.segs=old.concat(segments.map(g=>({...g,t0:tick(start+g.t0),t1:tick(start+g.t1),matchScope:scope})));
+    S.segs=old;
+    if(captions)capCarve(start,end);
+    S.segs=S.segs.concat(segments.map(g=>({...g,t0:tick(start+g.t0),t1:tick(start+g.t1),matchScope:scope})));
     S.rw=S.cp=S.act=S.sel=S.vclip=null;
     dialog.close();
     renderSegs();drawTl();textTools.invalidate();
-    goTo(Math.min(end-.04,start+Math.min(.6,(end-start)/3)));
+    // A previously built preview still has the old layers until the new preview is ready.
+    S.focusT=null;
+    showVid('src');
+    $('srcVid').currentTime=Math.min(end-.04,start+Math.min(.6,(end-start)/3));
     setStage('Style applied. Select a block to adjust it or use Undo to restore the previous edit.',0);
-  }
-  function caption(el,seg){
-    if(!seg?.captionY)return;
-    const y=S.format==='9:16'?Math.min(72,Math.max(18,seg.captionY)):seg.captionY;
-    el.style.setProperty('top',y+'%','important');
-    el.style.bottom='auto';el.style.transform='translateY(-50%)';
-    if(seg.accent){
-      el.style.setProperty('--ink',seg.accent);
-      if(seg.style==='bold')el.querySelectorAll('.on').forEach(w=>w.style.color=seg.accent);
-    }
   }
   let scale='';
   function live(){
@@ -243,5 +240,5 @@ window.demoMatch = (() => {
   input.onchange=()=>{const files=[...input.files];input.value='';add(files);};
   $('matchOptions').oninput=$('matchRoles').onchange=invalidate;
   plan.onclick=build;apply.onclick=commit;
-  return {open,caption,live};
+  return {open,live};
 })();

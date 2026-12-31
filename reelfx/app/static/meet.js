@@ -8,8 +8,8 @@
   #meet { position:fixed; inset:0; z-index:9; display:none; background:var(--bg); } #meet.open { display:grid; grid-template-columns:minmax(340px,460px) 1fr; }
   .mt-f { overflow:auto; padding:20px 22px 40px; border-right:1px solid var(--line); } .mt-top { display:flex; align-items:center; gap:10px; margin-bottom:4px; } .mt-top h2 { font-size:21px; letter-spacing:-.03em; font-weight:650; flex:1; }
   .mt-f h3 { font-size:14px; font-weight:650; margin:26px 0 9px; } .mt-f h3 small, .mt-f p { color:var(--muted); font-weight:400; font-size:12.5px; } .mt-f h3 small { margin-left:7px; } .mt-f input[type=text], .mt-f select { width:100%; } .mt-r { display:flex; gap:8px; margin-top:8px; } .mt-r > * { flex:1; min-width:0; }
-  .mt-pics { display:flex; gap:9px; flex-wrap:wrap; } .mt-pic { position:relative; width:92px; height:104px; border-radius:14px; background:var(--field); border:1px solid var(--line2); overflow:hidden; } .mt-pic img { width:100%; height:100%; object-fit:contain; } .mt-pic.ph img { object-fit:cover; }
-  .mt-pic .x { position:absolute; top:5px; right:5px; width:22px; height:22px; border-radius:50%; border:0; background:#000a; color:#fff; cursor:pointer; line-height:1; } .mt-pic .o { position:absolute; left:5px; right:5px; bottom:5px; height:22px; border-radius:99px; border:0; background:#000a; color:#fff; font-size:11px; cursor:pointer; } .mt-pic.need { border-color:#ffb03a; } .mt-pic.need .o { background:#ffb03a; color:#000; font-weight:650; }
+  .mt-pics { display:flex; gap:9px; flex-wrap:wrap; } .mt-pic { position:relative; width:92px; height:104px; border-radius:14px; background:var(--field); border:1px solid var(--line2); overflow:hidden; } .mt-pic img { width:100%; height:100%; object-fit:contain; } .mt-pic.raw img { object-fit:cover; }
+  .mt-pic .x { position:absolute; top:3px; right:3px; width:28px; height:28px; border-radius:50%; border:0; font-size:16px; background:#000c; color:#fff; cursor:pointer; line-height:1; } .mt-pic .o { position:absolute; left:5px; right:5px; bottom:5px; height:22px; border-radius:99px; border:0; background:#000a; color:#fff; font-size:11px; cursor:pointer; } .mt-pic.need { border-color:#ffb03a; } .mt-pic.need .o { background:#ffb03a; color:#000; font-weight:650; }
   .mt-add { width:92px; height:104px; border-radius:14px; border:1px dashed var(--line2); background:var(--raised); color:var(--text); font:inherit; font-size:12px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; } .mt-add b { font-size:22px; font-weight:400; } .mt-add:hover, .mt-add.over { background:var(--hover); border-color:#fff; } .mt-add.big { width:100%; height:118px; font-size:13.5px; }
   .mt-f input[type=color] { width:42px; height:38px; flex:none; padding:3px; border-radius:12px; border:1px solid var(--line2); background:var(--field); cursor:pointer; } .mt-f details { margin-top:24px; border:1px solid var(--line); border-radius:16px; padding:12px 14px; } .mt-f summary { cursor:pointer; font-weight:600; font-size:13.5px; } .mt-f details label { display:block; margin-top:13px; font-size:12px; color:var(--muted); } .mt-f details input { margin-top:6px; }
   .mt-two { display:grid; grid-template-columns:1fr 1fr; gap:0 7px; } .mt-chk { display:flex; align-items:center; gap:9px; margin-top:22px; font-size:13.5px; cursor:pointer; }
@@ -17,14 +17,15 @@
   .mt-bar { display:flex; align-items:center; gap:10px; width:min(560px,100%); } .mt-bar input { flex:1; } .mt-act { display:flex; gap:9px; flex-wrap:wrap; justify-content:center; align-items:center; } .mt-say { min-height:18px; font-size:13px; color:var(--muted); text-align:center; } .mt-say.bad { color:var(--err); }
   .mt-draw { position:absolute; inset:0; z-index:3; background:#0b0b0cf2; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; } .mt-draw.open { display:flex; } .mt-draw canvas { border-radius:18px; cursor:crosshair; touch-action:none; } .mt-draw p { color:var(--muted); font-size:14px; text-align:center; }
   @media (max-width:820px) { #meet.open { grid-template-columns:1fr; grid-template-rows:auto auto; overflow:auto; } .mt-f { border:0; overflow:visible; } .mt-ph { height:auto; width:min(300px,80vw); } }
-  @media (max-height:800px) and (min-width:821px) { #drop .masc { zoom:.8; } #linkBox .muted { display:none; } }
   .trend { padding:14px 14px 2px; } .trend button { width:100%; display:flex; align-items:center; gap:13px; text-align:left; padding:11px; border-radius:var(--r); border:1px solid var(--line2); background:var(--glass); color:var(--text); font:inherit; cursor:pointer; transition:background .15s; } .trend button:hover { background:var(--hover); } .trend b { display:block; font-size:14px; } .trend small { color:var(--muted); font-size:12.5px; line-height:1.4; display:block; margin-top:2px; }
-  .mt-ic { width:54px; height:72px; flex:none; border-radius:11px; background:repeating-conic-gradient(from 0deg at 50% 60%,#ffdf8a 0 9deg,#ffd06a 9deg 18deg); display:flex; align-items:center; justify-content:center; overflow:hidden; } .mt-ic svg { width:50px; filter:drop-shadow(0 2px 2px #0004); }`;
+  .mt-open .mt-ic { width:54px;height:72px;flex:none;border-radius:11px;overflow:hidden; } .mt-open .mt-ic svg { width:50px; }
+  .mt-ic { width:100%; height:100%; background:repeating-conic-gradient(from 0deg at 50% 60%,#ffdf8a 0 9deg,#ffd06a 9deg 18deg); display:flex; align-items:center; justify-content:center; overflow:hidden; } .mt-ic svg { width:165px; filter:drop-shadow(0 6px 5px #0004); }`;
   document.head.append(css);
   const IC = '<span class="mt-ic"><svg viewBox="0 0 100 120"><g stroke="#fff" stroke-width="11" stroke-linejoin="round" paint-order="stroke"><path d="M30 74h40l6 46H24Z" fill="#e2574c"/><path d="M20 42q0 38 30 38t30-38Z" fill="#e8b48c"/><path d="M14 46Q8 8 40 12q14-12 28 0 24 0 18 34-34-2-40-10-14 12-32 10Z" fill="#33262a"/></g><path d="M20 42q0 38 30 38t30-38Z" fill="#e8b48c"/><circle cx="39" cy="53" r="4"/><circle cx="61" cy="53" r="4"/><path d="M39 63q11 10 22 0" stroke="#a33d3d" stroke-width="4" fill="none" stroke-linecap="round"/></svg></span>';
   const door = `<button class="mt-open" onclick="openMeet()">${IC}<span><b>Meet me</b><small>The "this is me" paper reel. Add a photo, fill in the blanks. No video, no AI.</small></span></button><div class="mt-say bad" role="alert" hidden></div>`;
   $('paneTpl').querySelector('.lttl').insertAdjacentHTML('afterend', `<div class="sechead"><b>Trending</b><small>Made from a photo. You don't need a video.</small></div><div class="trend">${door}</div>`);
   $('linkBox').insertAdjacentHTML('afterend', `<div class="link"><div class="or">no video? start with a photo</div><div class="trend" style="padding:0">${door}</div></div>`);
+  addTrend({ name: 'Meet me', text: 'The "this is me" paper reel: your face on a paper body, moving through your day.', needs: 'You need: one photo of you', open: () => openMeet(), art: IC });
   const el = document.createElement('div'); el.id = 'meet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Meet me');
   el.innerHTML = `<div class="mt-f" id="mtF"></div><div class="mt-v"><div class="mt-ph" id="mtPh"></div>
     <div class="mt-bar"><button class="btn sm" id="mtPlay">▶ Play</button><input type="range" id="mtSeek" min="0" max="1000" value="0" aria-label="Where in the video"><span class="meta" id="mtT">0:00</span></div>
@@ -32,11 +33,12 @@
     <div class="mt-draw" id="mtDraw"><p>Draw one line all the way round your head and hair.</p><canvas id="mtCv"></canvas><div class="mt-act"><button class="btn" id="mtNo">Cancel</button></div></div><input type="file" id="mtFile" accept="image/*,.heic,.heif" multiple hidden>`;
   document.body.append(el);
   const note = (t, bad, preview) => { M.oops = !!preview; $('mtSay').textContent = t || ''; $('mtSay').classList.toggle('bad', !!bad); };
+  const cutting = 'Cutting it out…', cutDone = () => { if ($('mtSay').textContent === cutting) note(''); };      // (not a newer message)
   const file = f => `/files/${M.id}/${f}`, got = r => { M.id = r.id; localStorage.setItem('reelfx-meet', M.id); if (r.state) M.st = r.state; };
   const start = () => ({ name: '', who: 'they', role: 'creator', made: '', seed: Math.floor(Math.random() * 9000), music: 'tune', sounds: true, from: 0, wear: { top: 'hoodie', color: '#e2574c', bottom: 'trousers', legs: '#46648f' } });
   const opts = (l, v) => l.map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${n}</option>`).join('');
   const pics = (kind, l) => l.map((p, i) => { const f = kind === 'faces' ? (p.head ? 'meet/' + p.head.src : p.photo) : 'meet/' + p, need = kind === 'faces' && !p.head;
-    return `<div class="mt-pic ${kind === 'faces' ? (need ? 'ph need' : '') : 'ph'}"><img src="${esc(file(f))}" alt=""><button class="x" data-x="${kind}" data-i="${i}" aria-label="Remove">×</button>${kind === 'faces' ? `<button class="o" data-o="${i}">${need ? 'Draw round it' : 'Fix the edge'}</button>` : ''}</div>`; }).join('');
+    return `<div class="mt-pic ${kind === 'faces' ? (need ? 'raw need' : '') : 'raw'}"><img src="${esc(file(f))}" alt=""><button class="x" data-x="${kind}" data-i="${i}" aria-label="Remove">×</button>${kind === 'faces' ? `<button class="o" data-o="${i}">${need ? 'Draw round it' : 'Fix the edge'}</button>` : ''}</div>`; }).join('');
   function drawPics() {
     const f = M.st.faces, p = M.st.posts;
     $('mtFaces').innerHTML = pics('faces', f) + (f.length < 4 ? `<button class="mt-add ${f.length ? '' : 'big'}" data-add="faces"><b>+</b>${f.length ? 'Another face' : 'Add your photo'}</button>` : '');
@@ -85,7 +87,7 @@
   $('mtMix').onclick = () => { M.b.seed = Math.floor(Math.random() * 9000); soon(0); };
   async function send(kind, files) {
     for (const f of files) {
-      note(kind === 'song' ? 'Adding your sound…' : 'Adding your picture…');
+      note(kind === 'song' ? 'Adding your sound…' : kind === 'faces' ? 'Cutting your head out… The first photo can take a few minutes.' : 'Adding your picture…');
       try {
         const r = await reach(`/api/meet/photo?kind=${kind}&name=${encodeURIComponent(f.name)}${M.id ? '&id=' + M.id : ''}`, { method: 'POST', body: f }), j = await r.json(); if (!r.ok) throw new Error(j.error);
         got(j); drawPics(); drawSong(); note('');
@@ -121,7 +123,7 @@
       const paint = () => { g.drawImage(im, 0, 0, c.width, c.height); if (!line) return; g.beginPath(); line.forEach(([x, y], n) => g[n ? 'lineTo' : 'moveTo'](x * c.width, y * c.height)); g.lineWidth = 5 * d; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.stroke(); };
       const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
       c.onpointerdown = e => { c.setPointerCapture(e.pointerId); line = [at(e)]; paint(); }; c.onpointermove = e => { if (line) { line.push(at(e)); paint(); } };
-      c.onpointerup = async () => { const pts = line; line = null; if (!pts || pts.length < 8) return; try { note('Cutting it out…'); got(await api('/api/meet/trace', { id: M.id, i, points: pts })); drawPics(); note(''); soon(0); shut(); } catch (x) { $('mtDraw').querySelector('p').textContent = x.message; paint(); } };
+      c.onpointerup = async () => { const pts = line; line = null; if (!pts || pts.length < 8) return; try { note(cutting); got(await api('/api/meet/trace', { id: M.id, i, points: pts })); drawPics(); cutDone(); soon(0); shut(); } catch (x) { $('mtDraw').querySelector('p').textContent = x.message; paint(); cutDone(); } };
       paint(); $('mtDraw').querySelector('p').textContent = 'Draw one line all the way round your head and hair.'; $('mtDraw').classList.add('open');
     };
     im.onerror = shut; im.src = file(M.st.faces[i].photo);
@@ -150,7 +152,7 @@
   addEventListener('keydown', e => { if (!el.classList.contains('open')) return; e.stopImmediatePropagation(); if (e.key !== 'Escape') return; if ($('mtDraw').classList.contains('open')) shut(); else close(); }, true);
   window.openMeet = async () => {
     const buttons = document.querySelectorAll('.mt-open');
-    if (buttons[0].disabled) return;
+    if (buttons[0]?.disabled) return;
     for (const button of buttons) {
       button.disabled = true;
       button.nextElementSibling.hidden = true;

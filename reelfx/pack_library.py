@@ -73,9 +73,9 @@ def caption_names(packs):
 
 
 def menu():
-    from .looks.textfx import STYLES, GROUP
+    from .looks.textfx import STYLES
     packs, errors = catalog()
-    return dict(native=STYLES, groupSizes=GROUP, errors=errors, **{k:list(v.values()) for k,v in packs.items()})
+    return dict(native=STYLES, errors=errors, **{k:list(v.values()) for k,v in packs.items()})
 
 
 def visual(s, packs):

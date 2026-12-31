@@ -77,7 +77,7 @@ reelfx app
 - **Video tools** — Select a range, a numbered clip or a video layer. Set speed from 0.25× to 4×, enable **Ramp** to choose an ending speed, or reverse playback. Rotate, flip, resize, crop, blur or stabilize, then apply the changes. **Insert hold** adds a silent freeze frame at the playhead. These operations create a new working video and leave the original intact.
 - **Picture-in-picture** — Click **+ Layer** or drop a video on the layer row. Drag the inset in **Live**, use the size slider and click **Front** to change stacking order. Move or trim the purple block on the timeline. Select a layer and press **S** to split it. Video layers play muted. The main video and audio tracks provide the sound.
 - **Place text** — Use **+ Text** to add a title at the playhead or over a selection. Drag the title, opening text or a caption in **Preview**. You can also select text on the timeline and click **Position**. Use arrow keys to fine-tune, **All captions** to apply the same shift, or **Reset** to restore the default position. Export keeps the placement.
-- **Template library** — Open the library on the right. Hover to preview, search by name, filter by category or star favourites. **Captions** has 30 styles. Apply one to the whole video or select a range first. Import subtitles or analyze speech to see the words.
+- **Template library** — Open the library on the right. Hover to preview, search by name, filter by category or star favourites. **Captions** has 41 styles, including 12 from the built-in pack. Apply one to the whole video or select a range first. Import subtitles or analyze speech to see the words.
   - **VFX** has 50 overlays. Click to add one at the playhead or drag it onto the timeline. **My VFX files** opens the video overlays in your registered folders.
   - **Transitions** has 30 animated overlays that cover the cut without changing clip length or audio timing. Click to centre one on the closest clip boundary, or at the playhead in a single clip. A selected range takes priority. Drag to place it anywhere. Select a VFX or transition block to change colour and strength, or drag its edges to change duration.
 - **AI Motion** — Select a time range or place the playhead, then click **AI Motion**. Try “When I say launch, show a mint badge reading LIVE and slide a white arrow to the right.” Click **Generate layers**, drag elements in the preview, then **Add to timeline**. Double-click a block to change its colour, text, timing, entrance, exit or start and end positions. **Revise layers** applies a follow-up prompt to the open draft. **Undo AI** restores the previous draft. Each element stays independently movable and trimmable on the timeline.
@@ -86,6 +86,7 @@ reelfx app
 - **Music and voiceovers** — Click **+ Audio** at the playhead or drop an MP3, WAV, M4A, AAC, FLAC or OGG file on the timeline. Drag the waveform to move it and its edges to trim it. Select a clip to set its volume (initially 25%), loop it to the end of the selection or video, or fade both ends over half a second. You can layer tracks. Preview and Export mix them with the original sound.
 - **Live preview:** what you pick plays live in the Preview tab and updates as you change things; Export is the only render.
 - **Hooks:** drag *Appear* onto your video and you burn into your own dark room while your first words land around you in 3D metal. With *Invisible* your voice talks in an empty room before you show up; with *White flash* a white shape of you flashes in the dark. They work in front of any template.
+- **Captions your way:** 29 styles (a huge gradient, 3D, chrome or glowing word with small lines round it, curve, neon, handwritten ...), your own colours and size, drag them anywhere on the video, and use different ones in different parts.
 - **Subtitles in and out:** save the captions as `.srt` for YouTube or LinkedIn, or drop in your own `.srt` / `.vtt` and every template uses it.
 - **Clean voice:** one switch takes fan noise and hiss out of your voice and evens out its loudness.
 - **Several clips?** Drop them together, put them in order, press **Join clips**, then edit them as one video.
@@ -154,7 +155,9 @@ A template is the whole edit in one go. Effects (transitions where the picture b
 **⚡ Fast** templates never cut you out of the background, so they export in a fraction of the time. **Pro** ones cut you out for words behind your head and 3D scenes.
 Every template exports 9:16, 4:5 and 16:9. All of them, with every option: [the guide](docs/GUIDE.md#templates).
 
-**Trending: Meet me.** The paper-sticker "this is me" reel, made from one photo and a short form. No video and no AI needed: open the app and pick **Meet me**, or run `reelfx meet me.json`.
+**Trending: Meet me.** The paper-sticker "this is me" reel, made from one photo and a short form. No video and no AI needed: open the app, go to **Trending** and pick **Meet me**, or run `reelfx meet me.json`.
+
+**Trending: Memory wall.** Your clips and photos float round you while the camera slowly moves in, until only you and your words are left. For a year, a trip or a launch. Add one still clip of you and 10 or more clips; no talking and no AI needed. In the app under **Trending**, or `reelfx wall me.mp4 clips/ --word 2026 --line "THANK YOU"`.
 
 ### Add a local preset pack
 

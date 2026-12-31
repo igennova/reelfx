@@ -8,7 +8,7 @@ GSAP = 'https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js'
 def write(work, index_html, name):
     os.makedirs(f'{work}/assets/fonts', exist_ok=True)
     for f in os.listdir(f'{PKG}/assets/fonts'):
-        if f.endswith('.ttf') and not os.path.exists(f'{work}/assets/fonts/{f}'):
+        if f.endswith(('.ttf', '.woff2')) and not os.path.exists(f'{work}/assets/fonts/{f}'):
             shutil.copy(f'{PKG}/assets/fonts/{f}', f'{work}/assets/fonts/{f}')
     json.dump({'$schema': 'https://hyperframes.heygen.com/schema/hyperframes.json',
                'paths': {'blocks': 'compositions', 'components': 'compositions/components', 'assets': 'assets'},

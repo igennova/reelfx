@@ -74,7 +74,14 @@ They are loud: 2 to 3 seconds on a hook or a strong word works best (20 seconds 
 
 **Sounds and VFX tabs:** browse your own sound and overlay library (every folder you added with `reelfx library add`), listen or watch, then click to add one at the playhead or drag it onto the timeline.
 
-**On top of any template:** Hooks, Punch zoom, Shake, Black & white, Title, Sounds and VFX go over the template you picked, and the template stays as it is. Text styles, Focus blur, Colour room and Shaders change you or the captions, so they need **Captions & Effects**; the app asks before it switches.
+**Captions tab:** 29 styles. The first six (Big word, Big glow, 3D, Chrome, Editorial, Sticker) are in two sizes: one huge word per caption with small lines round it. reelfx picks the number or the strongest word; click another under **Big word in this caption**. Click a style and it's on your video at once. Then:
+- **Drag the caption on the video** to put it where you like, or press Top, Middle or Bottom. On 9:16 the app's own buttons show while you drag, so you stay clear of them.
+- Pick the **colours** (text, spoken word, glow), the **size**, and for Curve how much it bends.
+- **Different captions in one video:** drag a style onto the timeline, drag across the timeline first, or click one caption there. That part gets its own style, colours and place; the rest stays.
+
+It works on **Captions & Effects**; a template with its own captions asks before it switches. In `edits.json` the same thing is `"look": {"color": "#ffffff", "accent": "#ffd400", "glow": "#2ec4ff", "size": 1.2, "x": 0.5, "y": 0.3}`, and `"cap"` with the same fields on a text segment.
+
+**On top of any template:** Hooks, Punch zoom, Shake, Black & white, Title, Sounds and VFX go over the template you picked, and the template stays as it is. Caption styles, Focus blur, Colour room and Shaders change you or the captions, so they need **Captions & Effects**; the app asks before it switches.
 
 **The timeline** shows the whole edit: your video with the cut parts striped, then the template's words, moves and sounds, then your own effects. Click anything to jump there.
 

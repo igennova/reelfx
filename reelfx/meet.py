@@ -3,10 +3,11 @@
   reelfx meet BLANKS.json -o out.mp4        BLANKS.json: {"name": "Riya", "role": "designer", "faces": ["me.jpg"], ...}; anything left out
                                             comes from the role (reelfx/trending/meet/roles.json). `reelfx meet --roles` lists them.
 
-The app's Trending section fills in the same blanks with a form. The head is cut out of the photo by macOS itself (fx/head.js); on other
-computers, or when you want it your way, you draw round it once ("outline": points from 0 to 1). The page in trending/meet draws everything."""
+The app's Trending section fills in the same blanks with a form. The head is cut out of the photo by macOS itself (fx/head.js), on other
+computers by the cutout model and our own face finder (faces.py); when that fails, or when you want it your way, you draw round it once ("outline": points from 0 to 1). The page in trending/meet draws everything."""
 import base64, json, os, re, shutil, subprocess, sys
 import numpy as np
+from .faces import face
 from .util import FPS, PKG, log, npx_hf, tool
 
 HERE = f'{PKG}/trending/meet'
@@ -121,18 +122,51 @@ def look(photo, tmp):
         return None
 
 
+def cut(photo, im, tmp):
+    """The same without macOS: the cutout model (HyperFrames gets it once) for the person, faces.py for where the face is. None when either finds nothing sure."""
+    at = face(im)
+    if not at:
+        return None
+    out = os.path.join(tmp, 'person.png')
+    try:
+        npx_hf('remove-background', photo, '-o', out, heavy=True, stdout=subprocess.DEVNULL); a = alpha(out)
+    except (OSError, subprocess.SubprocessError, SystemExit, TypeError):
+        return None
+    H, W = im.shape[:2]; x, y, n = at
+    if a.shape != (H, W):
+        return None
+    rows = a[int(y + n * .55):int(y + n * .85), max(int(x - n * .3), 0):int(x + n * 1.3)] > .5; wide = rows.sum(1)
+    if not len(wide) or not wide.min():
+        return None
+    k = wide.argmin(); xs = np.where(rows[k])[0]; mid, w = x + n * .52, n * .83                 # the face is a little wider than the square's middle; its outline says how much
+    if n * .7 < wide[k] < n * 1.02:
+        mid, w = max(int(x - n * .3), 0) + xs.mean(), float(np.clip(wide[k], n * .74, n * .92))
+    eye = y + n * .41; chin = min(eye + w * .9, H - 1); t = np.linspace(0, np.pi, 25)
+    hair = a[:int(eye), max(int(mid - w * 1.5), 0):int(mid + w * 1.5)] > .5
+    beside = [b for b in (a[int(eye - n * .25):int(eye), :max(int(mid - w * 1.05), 0)], a[int(eye - n * .25):int(eye), int(mid + w * 1.05):]) if b.shape[1] > 4]
+    if (chin - np.where(hair.any(1))[0].min(initial=int(eye))) > w * 2.35 or (a[:int(eye)] > .5).sum(1).max(initial=0) > w * 2.5 or any(b.mean() > .5 for b in beside) or a[:int(eye)].mean() > .92:
+        return None                                                         # far too tall or wide for a head, or no background left above the eyes: it took the wall for you
+    return out, np.c_[mid - w / 2 * np.sign(np.cos(t)) * np.abs(np.cos(t)) ** .9, eye + (chin - eye) * np.sin(t) ** .9] / [W, H]
+
+
 def head(photo, out, tmp, outline=None):
     """Your head as a paper sticker with a white edge. outline: your own line round it, [[x, y], ...] from 0 to 1.
     -> {src, chin, w, size, skin} for the page, or None when it has to be drawn by hand."""
     im = pixels(photo); H, W = im.shape[:2]; seen = None
+    if outline:
+        p = np.clip(np.asarray(outline, float).reshape(-1, 2), 0, 1); size = np.ptp(p, 0); q = np.roll(p, -1, 0)
+        area = abs((p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]).sum()) / 2
+        if area > .8 or area > .88 * size[0] * size[1] > 0 and size.min() > .04:       # a box, or the whole photo: that is not a head
+            raise ValueError('That is a box, not your head. Follow the edge of your hair, face and chin.')
     if not outline:                                                         # (a phone photo can lie on its side: macOS gets the upright one)
-        up = os.path.join(tmp, 'upright.png'); save(np.dstack([im, np.full((H, W), 255, np.uint8)]), up); seen = look(up, tmp)
+        up = os.path.join(tmp, 'upright.png'); save(np.dstack([im, np.full((H, W), 255, np.uint8)]), up); seen = look(up, tmp) or cut(up, im, tmp)
     if outline:
         p = np.clip(np.asarray(outline, float).reshape(-1, 2), 0, 1) * [W, H]
         if len(p) < 8 or np.ptp(p[:, 0]) < W * .04 or np.ptp(p[:, 1]) < H * .04:
             raise ValueError('Draw all the way round your head.')
-        mask = blur(inside(rounder(p), W, H), max(W, H) / 900); low = p[p[:, 1].argmax()]
-        chin, wide, cx = low[1], np.ptp(p[:, 0]) * .72, low[0]; cy = p[:, 1].min() + np.ptp(p[:, 1]) * .68
+        mask = blur(inside(rounder(p), W, H), max(W, H) / 900); low = p[p[:, 1] > p[:, 1].max() - np.ptp(p[:, 1]) * .1]
+        chin, wide = low[:, 1].max(), np.ptp(p[:, 0]) * .72; cx = np.clip((low[:, 0].min() + low[:, 0].max()) / 2, *(p[:, 0].min() + np.ptp(p[:, 0]) * np.array([.35, .65])));       # (the chin: not one stray point)
+        cy = p[:, 1].min() + np.ptp(p[:, 1]) * .68
     elif seen:
         a = alpha(seen[0]); jaw = seen[1] * [W, H]
         if a.shape != (H, W):
@@ -315,11 +349,11 @@ def picture(src, out, most=1200):
     subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-i', src, '-frames:v', '1', '-update', '1', '-vf', f"scale='min(iw,{most})':'min(ih,{most})':force_original_aspect_ratio=decrease", '-q:v', '3', out], check=True)
 
 
-def render(work, out, draft=False):
+def render(work, out, draft=False, rate='8M'):
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); part = os.path.join(os.path.abspath(work), 'part.mp4')
     npx_hf('render', '.', '-o', part, '--fps', str(FPS), '--quality', 'draft' if draft else 'high', heavy=True, cwd=work)
     big = os.path.join(os.path.abspath(work), 'small.mp4')                                # paper grain makes a big file: the size apps take without squeezing it again
-    subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-i', part, '-c:v', 'libx264', '-crf', '20', '-preset', 'fast', '-maxrate', '8M', '-bufsize', '16M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '256k', big], check=True)
+    subprocess.run([tool('ffmpeg'), '-v', 'error', '-y', '-i', part, '-c:v', 'libx264', '-crf', '20', '-preset', 'fast', '-maxrate', rate, '-bufsize', f'{int(rate[:-1]) * 2}M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-c:a', 'aac', '-b:a', '256k', big], check=True)
     os.remove(part); shutil.move(big, out); log('rendered', out)
 
 

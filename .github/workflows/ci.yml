@@ -93,7 +93,7 @@ jobs:
         run: bin\reelfx.cmd studio clip.mp4 --hook-style appear --draft -o studio.mp4 && dir clip.reelfx\studio\assets\hook_*.mp4
       - name: Export from the new editor (timeline, B-roll, captions)
         shell: cmd
-        run: .venv\Scripts\python.exe .github\test-srt.py && .venv\Scripts\python.exe .github\test-hooks.py && .venv\Scripts\python.exe .github\test-meet.py --render && .venv\Scripts\python.exe .github\test-own.py && .venv\Scripts\python.exe .github\test-burst.py && .venv\Scripts\python.exe .github\test-ai.py && .venv\Scripts\python.exe .github\test-parts.py && .venv\Scripts\python.exe .github\test-export.py clip.mp4
+        run: .venv\Scripts\python.exe .github\test-srt.py && .venv\Scripts\python.exe .github\test-captions.py && .venv\Scripts\python.exe .github\test-hooks.py && .venv\Scripts\python.exe .github\test-meet.py --render && .venv\Scripts\python.exe .github\test-wall.py --render && .venv\Scripts\python.exe .github\test-own.py && .venv\Scripts\python.exe .github\test-burst.py && .venv\Scripts\python.exe .github\test-ai.py && .venv\Scripts\python.exe .github\test-parts.py && .venv\Scripts\python.exe .github\test-export.py clip.mp4
       - name: Motion editor cue plans
         shell: cmd
         run: .venv\Scripts\python.exe -X utf8 .github\test-motion.py
@@ -164,7 +164,7 @@ jobs:
       - name: Captions & Effects
         run: bin/reelfx custom clip.mp4 --captions-style pop --hook-style appear --draft -o custom.mp4 && ls clip.reelfx/custom/assets/hook_*.mp4
       - name: Export from the new editor (timeline, B-roll, captions)
-        run: .venv/bin/python .github/test-srt.py && .venv/bin/python .github/test-hooks.py && .venv/bin/python .github/test-meet.py && .venv/bin/python .github/test-own.py && .venv/bin/python .github/test-burst.py && .venv/bin/python .github/test-ai.py && .venv/bin/python .github/test-parts.py && .venv/bin/python .github/test-export.py clip.mp4
+        run: .venv/bin/python .github/test-srt.py && .venv/bin/python .github/test-captions.py && .venv/bin/python .github/test-hooks.py && .venv/bin/python .github/test-meet.py && .venv/bin/python .github/test-wall.py && .venv/bin/python .github/test-own.py && .venv/bin/python .github/test-burst.py && .venv/bin/python .github/test-ai.py && .venv/bin/python .github/test-parts.py && .venv/bin/python .github/test-export.py clip.mp4
       - name: Motion editor cue plans
         run: .venv/bin/python .github/test-motion.py
       - name: Caption, VFX and transition library

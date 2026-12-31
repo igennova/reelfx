@@ -306,6 +306,22 @@ def new_job(kind, pid, args, out=None, after=None, env=None, work=None, before=N
     return jid
 
 
+def own_export(pid, cmd, name, copy):
+    """Export a Trending video (meet.py, wall.py). Each export has its own copy and number: you can go on typing, or export again, while it renders.
+    copy(folder) puts the built page there."""
+    d = project_dir(pid); using = [j.get('folder') for j in list(JOBS.values()) if j['status'] == 'running']
+    for f in os.listdir(d):
+        if re.fullmatch(cmd + r'_video_\d+', f) and f not in using:                 # left by an export that was cancelled or failed
+            shutil.rmtree(os.path.join(d, f), ignore_errors=True)
+    n = max([int(m[1]) for f in os.listdir(d) if (m := re.fullmatch(rf'(?:{cmd}_video|{name})_(\d+)(?:\.mp4)?', f))] or [0]) + 1
+    folder, out = f'{cmd}_video_{n:02d}', f'{name}_{n:02d}.mp4'; work = os.path.join(d, folder); copy(work)
+
+    def after():
+        shutil.rmtree(work, ignore_errors=True); return dict(video=f'/files/{pid}/{out}')
+    job = new_job('render', pid, [cmd, '--page', work, '-o', os.path.join(d, out)], after=after); JOBS[job]['folder'] = folder
+    return job
+
+
 def carry(old, new, moved, clock=None):
     """What you made in project `old` goes on in `new`, the same video with clips added, moved or removed: your pictures, and the
     words you corrected at their new times. moved: [((from, to) in the old video or None, where it starts now), ...]."""
@@ -521,6 +537,11 @@ def plan_summary(pid, clips=False):
                 duration=round(ws[-1]['t1'], 1) if ws else 0)
 
 
+class AppServer(ThreadingHTTPServer):
+    # A cold tab fetches the editor modules and preview videos together.
+    request_queue_size = 128
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -618,6 +639,10 @@ class H(BaseHTTPRequestHandler):
                 from .. import meet
                 pid = parse_qs(u.query).get('id', [''])[0]
                 return self.send_json(dict(roles=meet.roles(), long=meet.LONG, state=meet.state(project_dir(pid)) if pid and os.path.isdir(project_dir(pid)) else None))
+            if p == '/api/wall':                                # Trending: "Memory wall" (wall.py)
+                from .. import wall
+                pid = parse_qs(u.query).get('id', [''])[0]
+                return self.send_json(dict(state=wall.state(project_dir(pid)) if pid and os.path.isdir(project_dir(pid)) else None))
             if p.startswith('/fonts/'):
                 return self.send_file(os.path.join(PKG, 'assets', 'fonts', os.path.basename(unquote(p))))
             if p.startswith('/preview/fx/'):
@@ -718,17 +743,42 @@ class H(BaseHTTPRequestHandler):
                 sec = meet.page(d, o.get('blanks') or {}); play = f'/files/{pid}/meet/play.html'
                 if what == 'page':
                     return self.send_json(dict(id=pid, page=play, seconds=sec))
-                # each export has its own copy and number: you can go on typing, or export again, while it renders
-                using = [j.get('folder') for j in list(JOBS.values()) if j['status'] == 'running']
-                for f in os.listdir(d):
-                    if re.fullmatch(r'meet_video_\d+', f) and f not in using:                 # left by an export that was cancelled or failed
-                        shutil.rmtree(os.path.join(d, f), ignore_errors=True)
-                n = max([int(m[1]) for f in os.listdir(d) if (m := re.fullmatch(r'meet_(?:me|video)_(\d+)(?:\.mp4)?', f))] or [0]) + 1
-                folder, name = f'meet_video_{n:02d}', f'meet_me_{n:02d}.mp4'; work = os.path.join(d, folder); shutil.copytree(os.path.join(d, 'meet'), work)
-                def after():
-                    shutil.rmtree(work, ignore_errors=True); return dict(video=f'/files/{pid}/{name}')
-                job = new_job('render', pid, ['meet', '--page', work, '-o', os.path.join(d, name)], after=after); JOBS[job]['folder'] = folder
+                job = own_export(pid, 'meet', 'meet_me', lambda work: shutil.copytree(os.path.join(d, 'meet'), work))
                 return self.send_json(dict(id=pid, job=job))
+        return self.send_json({'error': 'not found'}, 404)
+
+    def wall(self, what, q):
+        from .. import wall
+        if what == 'add':                                           # raw body = a clip, a photo or a song
+            o = {k: v[0] for k, v in q.items()}; left = int(self.headers.get('Content-Length') or 0)
+        else:
+            o = self.body()
+        pid = o.get('id') or uuid.uuid4().hex[:12]; d = project_dir(pid); lock = WORKING.setdefault(d, threading.Lock())
+        if what == 'add':
+            os.makedirs(d, exist_ok=True); name = re.sub(r'[^\w.\- ]+', '_', o.get('name') or '')[-60:]
+            if left > shutil.disk_usage(d).free - 2e9:
+                self.close_connection = True
+                return self.send_json({'error': f'{name}: not enough free space on this computer.'}, 400)
+            raw = os.path.join(d, f'raw_{uuid.uuid4().hex[:8]}{os.path.splitext(name)[1].lower()}')
+            try:
+                with open(raw, 'wb') as f:
+                    while left > 0 and (b := self.rfile.read(min(1 << 20, left))):
+                        f.write(b); left -= len(b)
+                if left > 0:
+                    return self.send_json({'error': 'The upload was cut off. Try again.'}, 400)
+                with lock:                                           # one change at a time
+                    return self.send_json(dict(id=pid, state=wall.add(d, o.get('kind'), name, raw)))
+            finally:
+                if os.path.exists(raw):
+                    os.remove(raw)
+        with lock:
+            if what == 'remove':
+                return self.send_json(dict(id=pid, state=wall.drop(d, o.get('kind'), int(o.get('n') or 0))))
+            if what in ('page', 'render'):
+                lay = wall.page(d, o.get('blanks') or {})
+                if what == 'page':
+                    return self.send_json(dict(id=pid, page=f'/files/{pid}/wall/play.html', seconds=lay['sec']))
+                return self.send_json(dict(id=pid, job=own_export(pid, 'wall', 'memory_wall', lambda work: wall.copy_for_export(d, work))))
         return self.send_json({'error': 'not found'}, 404)
 
     def do_POST(self):
@@ -748,6 +798,13 @@ class H(BaseHTTPRequestHandler):
                     return self.meet(p[len('/api/meet/'):], parse_qs(u.query))
                 except (ValueError, RuntimeError) as e:
                     return self.send_json({'error': str(e)}, 400)
+            if p.startswith('/api/wall/'):                          # Trending: "Memory wall", your clips round you (wall.py)
+                try:
+                    return self.wall(p[len('/api/wall/'):], parse_qs(u.query))
+                except (ValueError, RuntimeError) as e:
+                    return self.send_json({'error': str(e)}, 400)
+                except subprocess.CalledProcessError:
+                    return self.send_json({'error': 'One of your clips could not be used. Take out the last one you added, and try again.'}, 400)
             if p == '/api/upload':                                  # raw body = the video file
                 name = re.sub(r'[^\w.\-]+', '_', parse_qs(u.query).get('name', ['clip.mp4'])[0])[-80:] or 'clip.mp4'
                 pid = uuid.uuid4().hex[:12]
@@ -1131,7 +1188,7 @@ class H(BaseHTTPRequestHandler):
                     shutil.rmtree(os.path.join(work, 'snapshots'), ignore_errors=True)   # only this preview's frames
                 if t['id'] == 'custom':
                     off = float(o.get('start') or 0)
-                    edits = dict(captions=o.get('captions_style') or 'bold',
+                    edits = dict(captions=o.get('captions_style') or 'bold', look=o.get('captions_look') or {},
                                  segments=[dict(sg, t0=max(float(sg['t0']) - off, 0), t1=max(float(sg['t1']) - off, 0)) for sg in o.get('segments', [])])
                     os.makedirs(work, exist_ok=True)
                     ef = os.path.join(work, 'edits.json'); json.dump(edits, open(ef, 'w'), indent=1)
@@ -1379,7 +1436,7 @@ def main(port=8765, open_browser=True):
         return
     if who:                                                # another program lives here: the next free one
         port = next((p for p in range(port + 1, port + 40) if not taken(p)), port)
-    srv = SERVER['srv'] = ThreadingHTTPServer(('127.0.0.1', port), H)
+    srv = SERVER['srv'] = AppServer(('127.0.0.1', port), H)
     url = f'http://127.0.0.1:{port}'
     print(f'reelfx app running at {url}  (Ctrl+C to stop)', flush=True)
     if open_browser:

@@ -304,6 +304,13 @@ def main(argv=None):
     me = sub.add_parser('meet', help='a paper-sticker "this is me" reel from one photo and a few blanks: no video, no AI')
     me.add_argument('blanks', nargs='?', help='a JSON file: name, role, faces and any line you want to change'); me.add_argument('-o', '--output'); me.add_argument('--work'); me.add_argument('--page', help=argparse.SUPPRESS)
     me.add_argument('--draft', action='store_true'); me.add_argument('--no-render', action='store_true'); me.add_argument('--roles', action='store_true', help='the kinds of people it has lines for')
+    wa = sub.add_parser('wall', help='"Memory wall": your clips float round you as cards while the camera moves in, then only you and your words are left. No talking, no AI')
+    wa.add_argument('main', nargs='?', help='you at your desk or anywhere, the camera standing still'); wa.add_argument('clips', nargs='*', help='10 to 30 clips and photos for the cards, or a folder'); wa.add_argument('-o', '--output')
+    wa.add_argument('--word', default='', help='the big word on you, like 2026'); wa.add_argument('--line', default='', help='the line that comes under it at the end'); wa.add_argument('--size', choices=['s', 'm', 'l'], default='m')
+    wa.add_argument('--shape', choices=['4:5', '16:9', '9:16'], default='4:5'); wa.add_argument('--seconds', type=int, choices=[10, 15, 20], default=15); wa.add_argument('--seed', type=int, default=0, help='another number: other places for the cards')
+    wa.add_argument('--clear', help='X0,Y0,X1,Y1 from 0 to 1: the part of the main clip no card may cover (default: the person it finds)'); wa.add_argument('--at', help='X,Y from 0 to 1: where on the main clip the word goes')
+    wa.add_argument('--song', help='your own sound'); wa.add_argument('--song-from', type=float, default=0, help='the second it starts at'); wa.add_argument('--work'); wa.add_argument('--page', help=argparse.SUPPRESS)
+    wa.add_argument('--draft', action='store_true'); wa.add_argument('--no-render', action='store_true')
     ow = sub.add_parser('own'); ow.add_argument('job')       # (Pro's whole edit without a template: see own.run)
     pr = sub.add_parser('pro'); pr.add_argument('job')       # (the app's Pro chat: see maker.run)
     ex = sub.add_parser('export', help='export an edit from the new editor (its timeline, with captions) as an MP4')
@@ -322,6 +329,9 @@ def main(argv=None):
     if a.cmd == 'meet':
         from . import meet
         meet.main(a); return
+    if a.cmd == 'wall':
+        from . import wall
+        wall.main(a); return
     if a.cmd == 'own':
         from . import own
         own.main(a.job); return

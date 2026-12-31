@@ -341,7 +341,6 @@ window.motionTools = (() => {
     $('motionRevert').hidden = true;
     $('motionRange').textContent = S.format+' · '+start.toFixed(2)+'–'+end.toFixed(2)+'s';
     prompt.value = '';
-    prompt.placeholder = draft.length ? 'Change the colour or animate the title…' : 'A mint bar grows under “Launch day”, then a gold counter rises to 100%.';
     skill.value='free';skillHelp();
     $('srcVid').pause(); $('outVid').pause(); $('pvVid').pause();
     if ($('hfp').style.display==='block') $('hfp').pause();

@@ -364,7 +364,7 @@ def plan(request, demos, duration):
     pos = min(72 if canvas['format']=='9:16' else 86, max(18 if canvas['format']=='9:16' else 10, y or 70))
     segs = []
     if request.get('captions',True) and style != 'none':
-        segs.append(dict(type='text',style=style,label=captions[style],t0=0,t1=duration,captionY=pos,accent=accent))
+        segs.append(dict(type='text',style=style,label=captions[style],t0=0,t1=duration,cap=dict(x=.5,y=round(pos/100,3),accent=accent)))
 
     def rows(key, limit):
         values = ai_data.get(key)
