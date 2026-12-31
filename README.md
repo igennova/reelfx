@@ -125,7 +125,9 @@ A template is the whole edit in one go. Effects (transitions where the picture b
 **⚡ Fast** templates never cut you out of the background, so they export in a fraction of the time. **Pro** ones cut you out for words behind your head and 3D scenes.
 Every template exports 9:16, 4:5 and 16:9. All of them, with every option: [the guide](docs/GUIDE.md#templates).
 
-**Trending: Meet me.** The paper-sticker "this is me" reel, made from one photo and a short form. No video and no AI needed: open the app and pick **Meet me**, or run `reelfx meet me.json`.
+**Trending: Meet me.** The paper-sticker "this is me" reel, made from one photo and a short form. No video and no AI needed: open the app, go to **Trending** and pick **Meet me**, or run `reelfx meet me.json`.
+
+**Trending: Memory wall.** Your clips and photos float round you while the camera slowly moves in, until only you and your words are left. For a year, a trip or a launch. Add one still clip of you and 10 or more clips; no talking and no AI needed. In the app under **Trending**, or `reelfx wall me.mp4 clips/ --word 2026 --line "THANK YOU"`.
 
 ## Make your own template
 
