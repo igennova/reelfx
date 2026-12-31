@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import subprocess
 import sys
 import tempfile
@@ -84,6 +85,26 @@ with tempfile.TemporaryDirectory() as tmp:
     b.mkdir()
     assets.mkdir()
     wide, tall = fixture(folder), fixture(folder, vertical=True)
+
+    # A second format can be queued before the first export has created a file.
+    # A live preview in between must not claim a number or change its edits.
+    (folder / 'edit_03_custom.mp4').touch()
+    with patch.object(server, 'project_dir', return_value=tmp), \
+         patch.object(server, 'input_file', return_value=(wide, {'duration': 1.2})), \
+         patch.object(server, 'new_job', return_value='queued') as jobs:
+        for shape, live, style in [('9:16', False, 'bold'), ('16:9', True, 'mintglass'), ('16:9', False, 'pop')]:
+            req = dict(id='abcd1234', template='custom', format=shape, live=live, captions_style=style)
+            handler = SimpleNamespace(path='/api/render', ours=lambda: True, body=lambda: req,
+                                      send_json=lambda response, *args: response)
+            result = server.H.do_POST(handler)
+            assert result == {'job': 'queued'}, result
+        first, preview, second = [call.kwargs for call in jobs.call_args_list]
+        assert Path(first['out']).name == 'edit_04_custom.mp4'
+        assert Path(second['out']).name == 'edit_05_custom.mp4'
+        for job_args, style in [(first, 'bold'), (preview, 'mintglass'), (second, 'pop')]:
+            job_args['before']()
+            edits = json.loads((Path(job_args['work']) / 'edits.json').read_text())
+            assert edits['captions'] == style
 
     # Reproduce a cancellation after the worker exits, while collecting the result.
     job = dict(kind='render', status='running')

@@ -66,6 +66,20 @@ def project_dir(pid):
     return os.path.join(PROJ, pid)
 
 
+_edit_lock = threading.Lock()
+_edit_numbers = {}
+
+
+def next_edit(folder, template):
+    """Reserve an export number even when earlier jobs have not written their MP4 yet."""
+    with _edit_lock:
+        existing = (int(m[1]) for f in os.listdir(folder)
+                    if (m := re.fullmatch(r'edit_(\d+)_.*\.(?:mp4|srt)', f)))
+        n = max(_edit_numbers.get(folder, 0), max(existing, default=0)) + 1
+        _edit_numbers[folder] = n
+        return f'edit_{n:02d}_{template}'
+
+
 from ..util import HF as _HF
 HF_VER = _HF.rsplit('@', 1)[-1]          # the pinned HyperFrames version: its player matches the pages it built
 _HF_DIST = {}
@@ -1149,18 +1163,20 @@ class H(BaseHTTPRequestHandler):
                 if not idea and not os.path.exists(os.path.join(work, 'own.json')):
                     return self.send_json({'error': 'Pick an idea first.'}, 400)
                 os.makedirs(work, exist_ok=True); ef, jf, res = (os.path.join(work, x) for x in ('edits.json', 'own_job.json', 'own_result.json'))
-                with open(ef, 'w') as f:
-                    json.dump(dict(captions='none', segments=[]), f)
                 args = ['custom'] + common_args(dict(o, captions=True), inp, work) + ['--no-render', '--edits', ef, '--cut-silence'] + (['--replan'] if os.path.exists(inp + '.fixes.json') else [])
-                n = len([f for f in os.listdir(d) if f.startswith('edit_') and f.endswith('.mp4')]) + 1; name = f'edit_{n:02d}_own'
-                with open(jf, 'w', encoding='utf-8') as f:
-                    json.dump(dict(args=args, work=work, prompt=framing.instruction(o) + '\n' + str(o.get('prompt') or '')[:4000], idea=idea, reframe=bool(o.get('reframe')) and not idea, history=o.get('history') or [], ref=os.path.join(d, 'ref') if o.get('ref') else None,
-                                   pictures=[os.path.join(images_dir(pid), x['name']) for x in images(pid) if not x['clip']], video=os.path.join(d, name + '.mp4'), out=res), f, ensure_ascii=False)
+                name = next_edit(d, 'own')
+                spec = dict(args=args, work=work, prompt=framing.instruction(o) + '\n' + str(o.get('prompt') or '')[:4000], idea=idea, reframe=bool(o.get('reframe')) and not idea, history=o.get('history') or [], ref=os.path.join(d, 'ref') if o.get('ref') else None,
+                            pictures=[os.path.join(images_dir(pid), x['name']) for x in images(pid) if not x['clip']], video=os.path.join(d, name + '.mp4'), out=res)
+                def own_before():
+                    with open(ef, 'w') as f:
+                        json.dump(dict(captions='none', segments=[]), f)
+                    with open(jf, 'w', encoding='utf-8') as f:
+                        json.dump(spec, f, ensure_ascii=False)
                 def own_done():
                     with open(res, encoding='utf-8') as f:
                         r = json.load(f)
                     return dict(r, video=f'/files/{pid}/{name}.mp4', srt=f'/files/{pid}/{name}.srt' if os.path.exists(os.path.join(d, name + '.srt')) else None)
-                return self.send_json({'job': new_job('own', pid, ['own', jf], after=own_done, work=work, env=framing.environment(o))})
+                return self.send_json({'job': new_job('own', pid, ['own', jf], before=own_before, after=own_done, work=work, env=framing.environment(o))})
             if p == '/api/render':
                 o = self.body(); pid = o['id']; t = BY_ID[o['template']]
                 env = framing.environment(o, bool(o.get('preview')))
@@ -1174,24 +1190,26 @@ class H(BaseHTTPRequestHandler):
                     o['live'], every = True, o.get('segments') or []
                     mades, theirs = [s for s in every if s.get('type') == 'made'], [s for s in every if s.get('type') == 'sfx' and s.get('pro')]
                     o['segments'] = [s for s in every if s not in mades and s not in theirs]
-                n = len([f for f in os.listdir(project_dir(pid)) if f.startswith('edit_') and f.endswith('.mp4')]) + 1
-                out = os.path.join(project_dir(pid), f'preview_{t["id"]}_{int(time.time())}.mp4' if o.get('preview') else f'edit_{n:02d}_{t["id"]}.mp4')
-                work = os.path.join(project_dir(pid), 'work_' + t['id'])
-                if o.get('clip') not in (None, '') and not o.get('preview') and not o.get('live'):   # one of the best clips, as its own short
+                d = project_dir(pid)
+                work = os.path.join(d, 'work_' + t['id'])
+                live = bool(o.get('live'))                     # live preview: build the edit page only; the app plays it
+                if live:
+                    out = None
+                elif o.get('preview'):
+                    out = os.path.join(d, f'preview_{t["id"]}_{time.time_ns()}.mp4')
+                elif o.get('clip') not in (None, ''):          # one of the best clips, as its own short
                     at = lambda s: f'{int(s) // 60}m{int(s) % 60:02d}s'          # named by its place in the video: its number can change
                     part = f'{at(float(o["start"]))}-{at(float(o["end"]))}'
                     out = os.path.join(project_dir(pid), f'short_{part}_{t["id"]}.mp4')
                     work = os.path.join(project_dir(pid), f'work_{t["id"]}_short_{part}')
-                live = bool(o.get('live'))                     # live preview: build the edit page only; the app plays it
+                else:
+                    out = os.path.join(d, next_edit(d, t['id']) + '.mp4')
                 args = t['cmd'] + common_args(o, inp, work) + (['--no-render'] if live else ['-o', out] + (['--draft'] if o.get('preview') else ['--save-srt']))
-                if o.get('preview') and not live:
-                    shutil.rmtree(os.path.join(work, 'snapshots'), ignore_errors=True)   # only this preview's frames
                 if t['id'] == 'custom':
                     off = float(o.get('start') or 0)
                     edits = dict(captions=o.get('captions_style') or 'bold', look=o.get('captions_look') or {},
                                  segments=[dict(sg, t0=max(float(sg['t0']) - off, 0), t1=max(float(sg['t1']) - off, 0)) for sg in o.get('segments', [])])
-                    os.makedirs(work, exist_ok=True)
-                    ef = os.path.join(work, 'edits.json'); json.dump(edits, open(ef, 'w'), indent=1)
+                    ef = os.path.join(work, 'edits.json')
                     args += ['--edits', ef]
                     if o.get('cut'):
                         args.append('--cut-silence')
@@ -1222,6 +1240,12 @@ class H(BaseHTTPRequestHandler):
                                                        for sg in o.get('segments') or [] if sg.get('type') in over.TOP]
                 def before():
                     project.made_from(work, what); over.save(work, mine); own_changes.save(work, o.get('mine') if t['id'] != 'custom' else None, off)
+                    # Only touch shared files after the preceding render has released this work folder.
+                    if o.get('preview') and not live:
+                        shutil.rmtree(os.path.join(work, 'snapshots'), ignore_errors=True)
+                    if t['id'] == 'custom':
+                        with open(ef, 'w', encoding='utf-8') as f:
+                            json.dump(edits, f, indent=1)
                 def timeline():                                # what the app's timeline shows: nothing is worth failing the edit for
                     try:
                         r, end = rows.read(work, off, meta['duration']), float(o.get('end') or meta['duration'])
@@ -1236,7 +1260,6 @@ class H(BaseHTTPRequestHandler):
                 own = dict(work=work, before=before)
                 if o.get('words') or o.get('card') or o.get('hook') or cards or os.path.exists(inp + '.fixes.json'):
                     args.append('--replan')                    # (word fixes: the captions are re-planned from the fixed transcript)
-                rel = os.path.relpath(out, project_dir(pid))
                 if pro:
                     jf, res = os.path.join(project_dir(pid), 'pro.json'), os.path.join(project_dir(pid), 'pro_result.json')
                     with open(jf, 'w', encoding='utf-8') as f:
@@ -1251,6 +1274,7 @@ class H(BaseHTTPRequestHandler):
                     wrel = os.path.relpath(work, project_dir(pid)).replace(os.sep, '/')
                     return self.send_json({'job': new_job('live', pid, args, env=dict(env, REELFX_LIVE='1'), **own,
                                                           after=lambda: dict(page=f'/files/{pid}/{wrel}/index.html?live=1&v={int(time.time() * 1000)}', live=True, rows=timeline()))})
+                rel = os.path.relpath(out, project_dir(pid))
                 def after(work=work):
                     snaps = sorted(f for f in os.listdir(os.path.join(work, 'snapshots')) if f.endswith('.png')) if os.path.isdir(os.path.join(work, 'snapshots')) else []
                     sub = os.path.splitext(rel)[0] + '.srt'
