@@ -41,8 +41,12 @@ effect = charts[key]
 assert effect['data']['labels'] == manual['labels'] and 'Manual worker' not in effect['js']
 assert maker.problem(effect) is None and maker.problem(dict(effect, js='fetch("x")'))
 assert motion.comparison(dict(manual, unit='location'))[0] != key
-_, escaped = motion.comparison(dict(manual, labels=['</script>', 'AI']))
-assert r'<\/script>' in maker.html(escaped, 360, 640, 1, [], [])
+_, escaped = motion.comparison(dict(manual, labels=['</script>', '<!--<script>']))
+embedded = maker.html(dict(escaped, js='if (1 < 2) {}'), 360, 640, 1, [], [])
+script = embedded.split('<script>')[-1].split('</script>')[0]
+assert '<' not in script and r'1 \u003c 2' in script
+payload, _ = json.JSONDecoder().raw_decode(script.split(', D = ', 1)[1])
+assert payload['data'] == escaped['data']
 
 for cues, reason, overlay in [
     ([dict(manual, duration=.999)], 'at least a second', False),

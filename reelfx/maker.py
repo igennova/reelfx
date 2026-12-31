@@ -103,8 +103,9 @@ def html(e, W, H, dur, words, where):
     """The effect's own page: the back layer on top and the front layer under it, in one tall picture."""
     faces = ''.join(f'@font-face{{font-family:"{n}";src:url("assets/fonts/{f}");font-weight:100 900}}' for n, f in FONTS.items())
     hide = 'window, self, globalThis, parent, top, frames, navigator'
-    code = json.dumps(e.get('js') or '').replace('</', '<\\/')
-    data = json.dumps(dict(W=W, H=H, dur=dur, words=words, where=where, data=e.get('data')), ensure_ascii=False).replace('</', '<\\/')
+    # Keep both JSON strings out of the HTML parser's script escape states.
+    code = json.dumps(e.get('js') or '').replace('<', r'\u003c')
+    data = json.dumps(dict(W=W, H=H, dur=dur, words=words, where=where, data=e.get('data')), ensure_ascii=False).replace('<', r'\u003c')
     return f'''<!doctype html>
 <html lang="en" data-resolution="portrait"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="{CSP}">
 <script src="{project.GSAP}"></script>
